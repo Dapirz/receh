@@ -30,7 +30,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.*
 import id.receh.app.R
-import java.time.LocalDate
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import java.time.LocalTime
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.YearMonth
 
 @Composable
@@ -212,12 +222,22 @@ fun DaftarAkun(vm: Vm, b: Buku, latar: Color) = vm.akun.forEach { (a, n) ->
     }
 }
 
+/** Baris menu di Lainnya. */
+@Composable
+private fun Menu(ikon: Int, judul: String, isi: String, klik: () -> Unit) = Row(
+    Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(W.Naik).clickable(role = Role.Button, onClick = klik).padding(16.dp, 10.dp),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) { Ik(ikon); Column { T(judul, teks(15.sp, 600)); T(isi, teks(13.sp, warna = W.Redup)) } }
+
 @Composable
 fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, BAWAH)) {
     Box(Modifier.height(48.dp), Alignment.CenterStart) { T("Lainnya", teks(18.sp, 600)) }
     Judul("Akun", Modifier.offset(y = (-12).dp))
     T("Catatan, saldo, dan saran tiap akun terpisah. Namanya bisa diganti lewat ikon akun di layar Catatan.", teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
     DaftarAkun(vm, b, W.Naik)
+    Judul("Kategori")
+    Menu(R.drawable.ic_receipt, "Atur kategori", "Ganti nama, ikon, dan urutan") { vm.lembar = Lembar.AturKategori(Jenis.Keluar) }
+    BagianPengingat(vm)
     Judul("Warna tema")
     Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
         Tema.entries.forEach { t ->
@@ -235,11 +255,50 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
         }
     }
     Judul("Mode libur")
-    T("Nyalakan saat pulang ke rumah atau libur semester. Hari libur tidak ikut dihitung ke rata-rata.", teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 12.dp))
+    T("Nyalakan saat pulang ke rumah atau libur semester. Pengingat berhenti dan hari libur tidak ikut dihitung ke rata-rata.", teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 12.dp))
     if (b.liburAktif == null) Tombol("Mulai libur hari ini", Modifier.fillMaxWidth(), false) { vm.mulaiLibur() }
     else Tombol("Akhiri libur", Modifier.fillMaxWidth()) { vm.lembar = Lembar.AkhiriLibur }
     Judul("Data")
-    T("Semua catatan hanya ada di HP ini. Kalau aplikasinya dihapus, catatannya ikut hilang.", teks(warna = W.Redup), Modifier.padding(top = 2.dp))
+    BagianData(vm, b)
     Judul("Dibuat dengan")
     T("Ikon Fluent Emoji dari Microsoft (MIT) dan Phosphor Icons (MIT). Huruf Anybody dan Onest (OFL). Efek kaca dari AndroidLiquidGlass oleh Kyant (Apache 2.0).", teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
+}
+
+@Composable
+private fun BagianPengingat(vm: Vm) {
+    val ctx = LocalContext.current
+    var ditolak by remember { mutableStateOf(false) }
+    var boleh by remember { mutableStateOf(Pengingat.bolehNotifikasi(ctx)) }
+    // bisa berubah di pengaturan HP selagi Receh terbuka
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { boleh = Pengingat.bolehNotifikasi(ctx) }
+    fun pilihJam() {
+        val j = vm.pengingat ?: LocalTime.of(20, 0)
+        TimePickerDialog(ctx, R.style.Receh_Tanggal, { _, h, m -> vm.aturPengingat(LocalTime.of(h, m)) }, j.hour, j.minute, true).show()
+    }
+    val izin = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ditolak = !it; boleh = Pengingat.bolehNotifikasi(ctx); if (it) pilihJam() }
+    Judul("Pengingat harian")
+    val jam = vm.pengingat
+    Menu(R.drawable.ic_bell, jam?.let { "Setiap hari pukul %02d.%02d".format(it.hour, it.minute) } ?: "Belum dinyalakan", if (jam == null) "Diingatkan mencatat sekali sehari" else "Tekan untuk ganti jam") {
+        if (Pengingat.bolehNotifikasi(ctx)) pilihJam()
+        else if (Build.VERSION.SDK_INT >= 33) izin.launch(Manifest.permission.POST_NOTIFICATIONS) else ditolak = true
+    }
+    if (!boleh && (ditolak || jam != null)) {
+        T("Notifikasi Receh dimatikan di HP ini, jadi pengingatnya tidak akan muncul.", teks(13.sp, warna = W.Minus), Modifier.padding(top = 8.dp))
+        Tombol("Buka pengaturan notifikasi", Modifier.padding(top = 8.dp).fillMaxWidth(), false) {
+            ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        }
+    }
+    if (jam != null) Tombol("Matikan pengingat", Modifier.padding(top = 8.dp).fillMaxWidth(), false) { vm.aturPengingat(null) }
+}
+
+@Composable
+private fun BagianData(vm: Vm, b: Buku) {
+    val simpan = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::cadangkan) }
+    val buka = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::periksaCadangan) }
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(vm::eksporCsv) }
+    T("Semua catatan hanya ada di HP ini. Simpan cadangan sesekali, lalu taruh salinannya di luar HP.", teks(warna = W.Redup), Modifier.padding(top = 2.dp))
+    Menu(R.drawable.ic_download_simple, "Simpan cadangan", vm.cadanganTerakhir?.let { "Terakhir: ${it.teks(vm.hariIni)}" } ?: "Belum pernah") { simpan.launch("receh-${vm.hariIni}.db") }
+    Menu(R.drawable.ic_upload_simple, "Pulihkan cadangan", "Mengganti semua isi Receh") { buka.launch(arrayOf("*/*")) }
+    Menu(R.drawable.ic_arrow_right, "Pindah dari Money Manager", "Masuk ke ${b.akun.nama}") { vm.lembar = Lembar.MulaiImpor }
+    Menu(R.drawable.ic_file_csv, "Simpan untuk Excel", "Catatan ${b.akun.nama} dalam file CSV") { csv.launch("receh-${b.akun.nama.replace(Regex("[^\\p{L}\\p{N}]+"), "-")}-${vm.hariIni}.csv") }
 }

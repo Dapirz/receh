@@ -42,10 +42,10 @@ private fun Modifier.langsungKetik(ya: Boolean): Modifier {
 }
 
 @Composable
-private fun Kotak(isi: String, label: String, langsung: Boolean = true, selesai: () -> Unit = {}, ubah: (String) -> Unit) = BasicTextField(
+private fun Kotak(isi: String, label: String, langsung: Boolean = true, sebaris: Boolean = true, selesai: () -> Unit = {}, ubah: (String) -> Unit) = BasicTextField(
     isi, ubah,
     Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Dasar, RoundedCornerShape(14.dp)).langsungKetik(langsung).padding(16.dp).semantics { contentDescription = label },
-    textStyle = teks(17.sp), singleLine = true, cursorBrush = SolidColor(W.Terang),
+    textStyle = teks(17.sp), singleLine = sebaris, cursorBrush = SolidColor(W.Terang),
     keyboardOptions = KeyboardOptions(androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
     keyboardActions = KeyboardActions(onDone = { selesai() }),
     decorationBox = { dalam -> Box { if (isi.isEmpty()) T(label, teks(17.sp, warna = W.Redup), baris = 1); dalam() } },
@@ -133,7 +133,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         is Lembar.IsiTempel -> {
             var isi by remember { mutableStateOf(l.lama?.teks.orEmpty()) }
             Kepala(vm, "Catatan tempel")
-            Kotak(isi, "Misalnya bayar kos tanggal 5", selesai = { vm.simpanTempel(l.lama, isi) }) { isi = it.take(120) }
+            Kotak(isi, "Misalnya bayar kos tanggal 5", sebaris = false) { isi = it.take(1000) }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 if (l.lama != null) Tombol("Hapus", utama = false, latar = W.Dasar) { vm.hapusTempel(l.lama) }
                 Tombol("Simpan", Modifier.weight(1f), aktif = isi.isNotBlank()) { vm.simpanTempel(l.lama, isi) }
@@ -162,6 +162,91 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Penjelasan("${l.catatan.tgl.teks(vm.hariIni)}, ${b.namaDompet(l.catatan.dompet)}")
             T(plus(l.catatan.sen), angka(27.sp, 700), Modifier.padding(top = 10.dp))
             Tombol("Hapus penyesuaian", tombol, false, latar = W.Dasar) { vm.hapus(l.catatan.id) }
+        }
+        is Lembar.AturKategori -> {
+            Kepala(vm, "Atur kategori")
+            Pilihan(listOf("Pengeluaran" to (l.jenis == Jenis.Keluar), "Pemasukan" to (l.jenis == Jenis.Masuk)), Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) {
+                vm.lembar = Lembar.AturKategori(if (it == 0) Jenis.Keluar else Jenis.Masuk)
+            }
+            val (sembunyi, tampil) = b.kategori.filter { it.jenis == l.jenis }.partition { it.arsip }
+            tampil.forEachIndexed { i, k ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Ubah", role = Role.Button) { vm.lembar = Lembar.IsiKategori(l.jenis, k) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    GambarKategori(k.ikon, 30.dp)
+                    T(k.nama, teks(16.sp, 500), Modifier.weight(1f), 1)
+                    Row {
+                        TombolIkon(R.drawable.ic_arrow_up, "Naikkan ${k.nama}", aktif = i > 0) { vm.geserKategori(k, -1) }
+                        TombolIkon(R.drawable.ic_arrow_down, "Turunkan ${k.nama}", aktif = i < tampil.lastIndex) { vm.geserKategori(k, 1) }
+                    }
+                }
+            }
+            TombolPutus("Tambah kategori") { vm.lembar = Lembar.IsiKategori(l.jenis, null) }
+            if (sembunyi.isNotEmpty()) {
+                T("Disembunyikan", teks(15.sp, 600), Modifier.padding(top = 20.dp))
+                Penjelasan("Tekan untuk memunculkannya lagi. Riwayatnya tetap ada.")
+                sembunyi.forEach { k ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { vm.tampilkanKategori(k) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        GambarKategori(k.ikon, 26.dp); T(k.nama, teks(warna = W.Redup), baris = 1)
+                    }
+                }
+            }
+        }
+        is Lembar.IsiKategori -> {
+            var nama by remember { mutableStateOf(l.lama?.nama.orEmpty()) }
+            var ikon by remember { mutableStateOf(l.lama?.ikon ?: "lain") }
+            Kepala(vm, if (l.lama == null) "Kategori baru" else "Ubah kategori")
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                GambarKategori(ikon, 48.dp)
+                Box(Modifier.weight(1f)) { Kotak(nama, "Nama kategori", l.lama == null, selesai = { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }) { nama = it.take(24) } }
+            }
+            Column(Modifier.padding(top = 14.dp).heightIn(max = 270.dp).clip(RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+                IKON.keys.chunked(6).forEach { baris ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        baris.forEach { i ->
+                            Box(
+                                Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(W.Dasar).then(if (i == ikon) Modifier.border(2.dp, W.Terang, RoundedCornerShape(12.dp)) else Modifier)
+                                    .clickable(onClickLabel = "Pilih ikon", role = Role.RadioButton) { ikon = i }.semantics { contentDescription = "Ikon $i" },
+                                Alignment.Center,
+                            ) { GambarKategori(i, 30.dp) }
+                        }
+                        repeat(6 - baris.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                if (l.lama != null && b.kategori.count { it.jenis == l.jenis && !it.arsip } > 1) Tombol(if (b.catatan.any { it.kategori == l.lama.id }) "Sembunyikan" else "Hapus", utama = false, latar = W.Dasar) { vm.hapusKategori(l.lama) }
+                Tombol("Simpan", Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }
+            }
+        }
+        Lembar.MulaiImpor -> {
+            val pilih = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::impor) }
+            Kepala(vm, "Pindah dari Money Manager")
+            Penjelasan("1. Di Money Manager, buka More, lalu Backup, dan simpan cadangannya ke HP.\n2. Pilih file .sqlite itu di sini. File Excel tidak bisa dipakai.")
+            T("Semua masuk ke ${b.akun.nama}. Kalau diulang, yang sudah pernah masuk dilewati. Data di Money Manager tidak berubah.", teks(), Modifier.padding(top = 10.dp))
+            Tombol("Pilih file", tombol) { pilih.launch(arrayOf("*/*")) }
+        }
+        is Lembar.SelesaiImpor -> {
+            val h = l.hasil
+            Kepala(vm, if (h.baru == 0) "Tidak ada yang baru" else "Selesai dipindah")
+            Penjelasan("Cocokkan angka ini dengan Money Manager.")
+            (listOf("Catatan masuk ke ${h.akun}" to ribu(h.baru), "Total pemasukan" to rp(h.masuk), "Total pengeluaran" to rp(h.keluar)) +
+                listOf("Sudah ada, dilewati" to h.sudahAda, "Sudah dihapus di sana, dilewati" to h.terhapus, "Jenis tidak dikenal, dilewati" to h.takDikenal).filter { it.second > 0 }.map { it.first to ribu(it.second) } +
+                h.saldo.map { "Saldo ${it.first.nama}" to rp(it.second) }).forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).garisBawah(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(k, m = Modifier.weight(1f)); T(v, angka(), baris = 1) }
+            }
+            T("Kalau saldonya tidak sama dengan uang aslimu, isi yang benar sekarang.", teks(warna = W.Redup), Modifier.padding(top = 12.dp))
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                Tombol("Nanti", utama = false, latar = W.Dasar) { vm.lembar = null }
+                Tombol("Isi uang di ${h.saldo.first().first.nama}", Modifier.weight(1f)) { vm.lembar = Lembar.Sesuaikan(h.saldo.first().first) }
+            }
+        }
+        is Lembar.Pulihkan -> {
+            Kepala(vm, "Pulihkan cadangan ini?")
+            Penjelasan("Isinya ${ribu(l.isi.catatan)} catatan dari ${l.isi.akun}" + (l.isi.terakhir?.let { ", terakhir ${LocalDate.parse(it).teks(vm.hariIni).replaceFirstChar(Char::lowercase)}" } ?: "") + ".")
+            T("Semua isi Receh sekarang, ${ribu(vm.akun.sumOf { it.second })} catatan, akan diganti.", teks(tebal = 500, warna = W.Minus), Modifier.padding(top = 10.dp))
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                Tombol("Batal", utama = false, latar = W.Dasar) { vm.lembar = null }
+                Tombol("Ganti dan pulihkan", Modifier.weight(1f)) { vm.pulihkan(l.isi) }
+            }
         }
         Lembar.AkhiriLibur -> {
             var isi by remember { mutableStateOf("") }

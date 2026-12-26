@@ -260,7 +260,7 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Box(
     Modifier.fillMaxWidth().background(W.Gelap).navigationBarsPadding().height(292.dp).padding(horizontal = 12.dp, vertical = 10.dp),
 ) {
     when (f.langkah) {
-        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
+        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
         Langkah.Dompet -> Kisi(b.dompet.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {
             val lain = b.dompet.filter { it.id != f.dompet }

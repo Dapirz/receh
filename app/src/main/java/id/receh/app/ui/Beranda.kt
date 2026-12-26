@@ -111,6 +111,7 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>) {
                 T("Isi uangmu sekarang dulu", teks(17.sp, 600))
                 T("Biar saldonya benar dari awal dan tidak langsung minus.", teks(warna = W.Redup), Modifier.padding(top = 4.dp, bottom = 14.dp))
                 Tombol("Isi uang di ${b.dompet.first().nama}", Modifier.fillMaxWidth()) { vm.lembar = Lembar.Sesuaikan(b.dompet.first()) }
+                Tombol("Pindah dari Money Manager", Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.MulaiImpor }
             }
         }
         return

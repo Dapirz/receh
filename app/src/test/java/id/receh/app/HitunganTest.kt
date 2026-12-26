@@ -93,4 +93,30 @@ class HitunganTest {
         val isi = Isian(tgl = kini, sen = 9_00, kategori = 3, dompet = 2).pakai(s)
         assertEquals("Sarapan", isi.nama); assertEquals(9_00L, isi.total); assertEquals(3L, isi.kategori); assertEquals(2L, isi.dompet)
     }
+
+    @Test fun `jumlah dari Money Manager`() {
+        assertEquals(17_133_33L, keSen("17133.33")); assertEquals(1_000_000_000L, keSen("1.0E7")); assertEquals(0L, keSen("0.0")); assertEquals(17_000_00L, keSen(" 17000.0 "))
+        org.junit.Assert.assertThrows(GagalBaca::class.java) { keSen("abc") }
+        org.junit.Assert.assertThrows(GagalBaca::class.java) { keSen("9e99") }
+    }
+
+    @Test fun `nama kategori tanpa emoji`() {
+        assertEquals("bayar bulanan", rapikanNama("🔥bayar bulanan")); assertEquals("Social Life", rapikanNama("👬🏻 Social Life"))
+        assertEquals("Makan & minum", rapikanNama("Makan & minum")); assertEquals("🎁", rapikanNama("🎁"))
+        assertEquals(kunciKategori("Tak terduga"), kunciKategori("🖼 hal tak terduga"))
+    }
+
+    @Test fun `jam pengingat berikutnya`() {
+        val jam = java.time.LocalTime.of(20, 0)
+        assertEquals(kini.atTime(20, 0), berikutnya(kini.atTime(19, 59), jam))
+        assertEquals(kini.plusDays(1).atTime(20, 0), berikutnya(kini.atTime(20, 0), jam))
+    }
+
+    @Test fun `csv untuk Excel`() {
+        val b = buku(listOf(c(Jenis.Keluar, 15_000, "Sate; \"pedas\""), c(Jenis.Masuk, 1, "=1+1", kat = null).copy(sen = 17_133_33)))
+        val baris = keCsv(b).lines()
+        assertTrue(baris[0].startsWith("\uFEFFTanggal;"))
+        assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000", baris[1])
+        assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33"))
+    }
 }

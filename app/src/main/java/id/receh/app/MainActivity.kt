@@ -1,5 +1,6 @@
 package id.receh.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
 import android.view.View
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) bukaForm(intent)
         setContent { vm.buku?.let { Aplikasi(vm, it) } }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
@@ -72,6 +74,17 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        bukaForm(intent)
+    }
+
+    /** Dari notifikasi: langsung ke isian baru, tanpa membuang isian yang sedang dikerjakan. */
+    private fun bukaForm(i: Intent) {
+        if (i.getBooleanExtra(BUKA_FORM, false) && vm.isian == null) { vm.segarkanHari(); vm.baru(vm.hariIni) }
+        i.removeExtra(BUKA_FORM)
     }
 
     override fun onResume() {

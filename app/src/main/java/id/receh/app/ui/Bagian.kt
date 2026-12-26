@@ -165,25 +165,47 @@ fun Modifier.arsir() = drawBehind {
     }
 }
 
-fun gambar(ikon: String) = when (ikon) {
-    "makan" -> R.drawable.k_makan
-    "sosial" -> R.drawable.k_sosial
-    "hewan" -> R.drawable.k_hewan
-    "transport" -> R.drawable.k_transport
-    "terduga" -> R.drawable.k_terduga
-    "belanja" -> R.drawable.k_belanja
-    "bayar" -> R.drawable.k_bayar
-    "jajan" -> R.drawable.k_jajan
-    "sehat" -> R.drawable.k_sehat
-    "belajar" -> R.drawable.k_belajar
-    "hadiah" -> R.drawable.k_hadiah
-    "admin" -> R.drawable.k_admin
-    "barang" -> R.drawable.k_barang
-    "kiriman" -> R.drawable.k_kiriman
-    "gaji" -> R.drawable.k_gaji
-    "bonus" -> R.drawable.k_bonus
-    else -> R.drawable.k_lain
-}
+val IKON = linkedMapOf(
+    "makan" to R.drawable.k_makan,
+    "jajan" to R.drawable.k_jajan,
+    "kopi" to R.drawable.k_kopi,
+    "rokok" to R.drawable.k_rokok,
+    "transport" to R.drawable.k_transport,
+    "bensin" to R.drawable.k_bensin,
+    "bus" to R.drawable.k_bus,
+    "pesawat" to R.drawable.k_pesawat,
+    "belanja" to R.drawable.k_belanja,
+    "barang" to R.drawable.k_barang,
+    "baju" to R.drawable.k_baju,
+    "rumah" to R.drawable.k_rumah,
+    "listrik" to R.drawable.k_listrik,
+    "air" to R.drawable.k_air,
+    "cucian" to R.drawable.k_cucian,
+    "hp" to R.drawable.k_hp,
+    "laptop" to R.drawable.k_laptop,
+    "bayar" to R.drawable.k_bayar,
+    "admin" to R.drawable.k_admin,
+    "kartu" to R.drawable.k_kartu,
+    "koin" to R.drawable.k_koin,
+    "sehat" to R.drawable.k_sehat,
+    "klinik" to R.drawable.k_klinik,
+    "cukur" to R.drawable.k_cukur,
+    "olahraga" to R.drawable.k_olahraga,
+    "belajar" to R.drawable.k_belajar,
+    "sosial" to R.drawable.k_sosial,
+    "acara" to R.drawable.k_acara,
+    "nonton" to R.drawable.k_nonton,
+    "game" to R.drawable.k_game,
+    "hewan" to R.drawable.k_hewan,
+    "hadiah" to R.drawable.k_hadiah,
+    "terduga" to R.drawable.k_terduga,
+    "kiriman" to R.drawable.k_kiriman,
+    "gaji" to R.drawable.k_gaji,
+    "bonus" to R.drawable.k_bonus,
+    "lain" to R.drawable.k_lain,
+)
+
+fun gambar(ikon: String) = IKON[ikon] ?: R.drawable.k_lain
 
 @Composable
 fun GambarKategori(ikon: String, ukuran: Dp = 28.dp) = Image(painterResource(gambar(ikon)), null, Modifier.size(ukuran))

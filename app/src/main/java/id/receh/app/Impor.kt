@@ -1,0 +1,129 @@
+package id.receh.app
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.io.InputStream
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+
+/** Pesannya langsung ditampilkan ke pengguna. */
+class GagalBaca(pesan: String) : Exception(pesan)
+
+class BarisLama(
+    val uid: String, val jenis: Jenis, val sen: Long, val tgl: LocalDate, val waktu: Long,
+    val nama: String, val ket: String, val dompet: String, val kategori: String?,
+)
+
+/** Isi cadangan Money Manager (Realbyte) yang sudah dirapikan. */
+class IsiLama(
+    val catatan: List<BarisLama>,
+    /** uid ke nama */
+    val dompet: Map<String, String>,
+    val kategori: Map<String, String>,
+    val tempel: List<String>,
+    val terhapus: Int,
+    val takDikenal: Int,
+)
+
+class HasilImpor(val akun: String, val baru: Int, val sudahAda: Int, val masuk: Long, val keluar: Long, val terhapus: Int, val takDikenal: Int, val saldo: List<Pair<Dompet, Long>>)
+
+/** "17133.33" menjadi 1713333, tanpa lewat pecahan biner. */
+fun keSen(teks: String): Long = try {
+    BigDecimal(teks.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
+} catch (e: ArithmeticException) {
+    throw GagalBaca("Ada jumlah yang tidak bisa dibaca di file itu.")
+} catch (e: NumberFormatException) {
+    throw GagalBaca("Ada jumlah yang tidak bisa dibaca di file itu.")
+}
+
+/** Buang emoji: "🔥bayar bulanan" menjadi "bayar bulanan". */
+fun rapikanNama(s: String): String {
+    val b = StringBuilder()
+    s.codePoints().forEach { c -> if (c < 0x2000 || Character.isLetterOrDigit(c)) b.appendCodePoint(c) }
+    return b.trim().replace(Regex("\\s+"), " ").ifEmpty { s.trim() }
+}
+
+/** Nama kategori lama yang maksudnya sama dengan bawaan Receh. */
+private val SEPADAN = mapOf("hal tak terduga" to "tak terduga")
+fun kunciKategori(s: String) = rapikanNama(s).lowercase().let { SEPADAN[it] ?: it }
+
+fun tebakIkon(nama: String): String {
+    val n = nama.lowercase()
+    return listOf(
+        "refil" to "kiriman", "kirim" to "kiriman", "gaji" to "gaji", "bonus" to "bonus", "utang" to "kartu", "cash" to "koin",
+        "makan" to "makan", "kopi" to "kopi", "jajan" to "jajan", "bensin" to "bensin", "listrik" to "listrik", "pulsa" to "hp",
+        "kuota" to "hp", "kos" to "rumah", "baju" to "baju", "laundry" to "cucian", "obat" to "sehat", "game" to "game", "nonton" to "nonton",
+    ).firstOrNull { it.first in n }?.second ?: "lain"
+}
+
+/** Salin ke penyimpanan sementara lalu pastikan benar-benar database SQLite yang utuh. */
+fun salinDatabase(ctx: Context, sumber: InputStream): File {
+    val f = File.createTempFile("masuk", ".db", ctx.cacheDir)
+    try {
+        sumber.use { i -> f.outputStream().use { i.copyTo(it) } }
+        val kepala = ByteArray(16)
+        val n = f.inputStream().use { it.read(kepala) }
+        if (n < 16 || String(kepala, 0, 15, Charsets.US_ASCII) != "SQLite format 3") throw GagalBaca("File itu bukan file cadangan.")
+        return f
+    } catch (e: Exception) {
+        f.delete()
+        throw e
+    }
+}
+
+fun hapusSementara(f: File) { listOf("", "-journal", "-wal", "-shm").forEach { File(f.path + it).delete() } }
+
+fun SQLiteDatabase.punyaTabel(vararg nama: String): Boolean =
+    rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }.containsAll(nama.toList())
+
+fun bacaMoneyManager(f: File): IsiLama {
+    val db = SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)
+    return db.use {
+        if (!db.punyaTabel("INOUTCOME", "ASSETS", "ZCATEGORY")) throw GagalBaca("Ini bukan cadangan Money Manager.")
+        fun peta(sql: String) = db.rawQuery(sql, null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0).orEmpty().trim(), c.getString(1).orEmpty().trim()) } }
+        val dompet = peta("SELECT uid, NIC_NAME FROM ASSETS")
+        val kategori = peta("SELECT uid, NAME FROM ZCATEGORY")
+        val isi = ArrayList<BarisLama>()
+        var terhapus = 0
+        var lain = 0
+        db.rawQuery(
+            "SELECT uid, DO_TYPE, ZMONEY, WDATE, ZDATE, ZCONTENT, ZDATA, assetUid, ctgUid, currencyUid, IS_DEL FROM INOUTCOME ORDER BY WDATE, CAST(ZDATE AS INTEGER), AID", null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                fun s(i: Int) = c.getString(i).orEmpty().trim()
+                // jenis lain (transfer, kartu kredit) dan mata uang asing belum dipastikan artinya: hitung, jangan ditebak
+                val jenis = when (s(1)) { "0" -> Jenis.Masuk; "1" -> Jenis.Keluar; "7" -> Jenis.Sesuai; else -> null }
+                when {
+                    s(10) == "1" -> terhapus++
+                    jenis == null || s(9) != "IDR_IDR" || s(0).isEmpty() || s(7) !in dompet -> lain++
+                    else -> {
+                        val sen = keSen(s(2))
+                        if (sen < 0) { lain++; continue }
+                        val tgl = try { LocalDate.parse(s(3)) } catch (e: java.time.DateTimeException) { throw GagalBaca("Ada tanggal yang tidak bisa dibaca di file itu.") }
+                        isi += BarisLama(s(0), jenis, sen, tgl, s(4).toLongOrNull() ?: 0, s(5), s(6), s(7), s(8).takeIf { jenis != Jenis.Sesuai })
+                    }
+                }
+            }
+        }
+        val tempel = if (!db.punyaTabel("MEMO")) emptyList() else
+            db.rawQuery("SELECT title, content FROM MEMO WHERE pinned = 1 AND coalesce(isDel, 0) <> 1 ORDER BY id", null).use { c ->
+                buildList { while (c.moveToNext()) add(listOf(c.getString(0), c.getString(1)).filter { !it.isNullOrBlank() }.joinToString("\n") { it.trim() }) }
+            }.filter { it.isNotEmpty() }
+        if (isi.isEmpty()) throw GagalBaca("Tidak ada catatan di file itu.")
+        IsiLama(isi, dompet, kategori, tempel, terhapus, lain)
+    }
+}
+
+/** Semua catatan satu akun untuk dibuka di Excel. Titik koma dan BOM supaya terbaca benar di pengaturan Indonesia. */
+fun keCsv(b: Buku): String = buildString {
+    append('\uFEFF').append("Tanggal;Jenis;Kategori;Dompet;Ke;Catatan;Keterangan;Jumlah\r\n")
+    // teks yang diawali tanda rumus diberi petik supaya Excel tidak menjalankannya
+    fun s(t: String) = (if (t.isNotEmpty() && t[0] in "=+-@\t\r") "'$t" else t).let { "\"" + it.replace("\"", "\"\"") + "\"" }
+    for (c in b.catatan.asReversed()) {
+        val jenis = when (c.jenis) { Jenis.Keluar -> "Keluar"; Jenis.Masuk -> "Masuk"; Jenis.Transfer -> "Transfer"; Jenis.Sesuai -> "Penyesuaian" }
+        val jumlah = BigDecimal.valueOf(c.sen, 2).let { if (c.sen % 100 == 0L) it.setScale(0) else it }.toPlainString().replace('.', ',')
+        append(listOf(c.tgl.toString(), jenis, s(b.kategori(c.kategori)?.nama.orEmpty()), s(b.namaDompet(c.dompet)), s(b.namaDompet(c.ke)), s(c.nama), s(c.ket), jumlah).joinToString(";")).append("\r\n")
+    }
+}

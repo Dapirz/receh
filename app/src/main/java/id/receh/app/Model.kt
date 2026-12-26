@@ -17,7 +17,7 @@ enum class Jenis(val kode: String) {
 
 data class Akun(val id: Long, val nama: String, val warna: Int)
 data class Dompet(val id: Long, val nama: String)
-data class Kategori(val id: Long, val jenis: Jenis, val nama: String, val ikon: String)
+data class Kategori(val id: Long, val jenis: Jenis, val nama: String, val ikon: String, val arsip: Boolean = false)
 data class Libur(val id: Long, val mulai: LocalDate, val selesai: LocalDate?)
 data class Tempel(val id: Long, val teks: String)
 
@@ -134,6 +134,8 @@ fun rp(sen: Long): String {
     val pecahan = if (a % 100 == 0L) "" else "," + (a % 100).toString().padStart(2, '0')
     return (if (sen < 0) "-" else "") + utuh + pecahan
 }
+
+fun ribu(n: Int) = rp(n * 100L)
 
 /** Angka dalam ribuan untuk ruang sempit. */
 fun ribuan(sen: Long): String = rp((sen + 50_000) / 100_000 * 100)

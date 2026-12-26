@@ -1,7 +1,7 @@
 package id.receh.app
 
 import android.app.Application
-import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,13 +84,18 @@ sealed interface Lembar {
     data class Sesuaikan(val dompet: Dompet) : Lembar
     data class Penyesuaian(val catatan: Catatan) : Lembar
     data object AkhiriLibur : Lembar
+    data class AturKategori(val jenis: Jenis) : Lembar
+    data class IsiKategori(val jenis: Jenis, val lama: Kategori?) : Lembar
+    data object MulaiImpor : Lembar
+    data class SelesaiImpor(val hasil: HasilImpor) : Lembar
+    data class Pulihkan(val isi: IsiCadangan) : Lembar
 }
 
 class Pesan(val teks: String, val urungkan: (() -> Unit)?)
 
 class Vm(app: Application) : AndroidViewModel(app) {
-    private val data = Data(app)
-    private val setelan = app.getSharedPreferences("setelan", Context.MODE_PRIVATE)
+    private var data = Data(app)
+    private val setelan = setelan(app)
     private val io = Dispatchers.IO.limitedParallelism(1)
 
     var hariIni: LocalDate by mutableStateOf(LocalDate.now()); private set
@@ -105,10 +110,13 @@ class Vm(app: Application) : AndroidViewModel(app) {
     var lembar: Lembar? by mutableStateOf(null)
     var pesan: Pesan? by mutableStateOf(null); private set
     var pakaiLembaran by mutableStateOf(false)
+    var pengingat by mutableStateOf(Pengingat.jam(app)); private set
+    var cadanganTerakhir by mutableStateOf(setelan.getString("cadangan", null)?.let(LocalDate::parse)); private set
     private var sibuk = false
 
     init {
         W.tema = Tema.entries.firstOrNull { it.name == setelan.getString("tema", null) } ?: Tema.Hitam
+        Pengingat.jadwalkan(app)
         jalankan { }
     }
 
@@ -132,6 +140,8 @@ class Vm(app: Application) : AndroidViewModel(app) {
                 akun = a
                 buku = b
                 sesudah()
+            } catch (e: GagalBaca) {
+                beri(e.message!!)
             } catch (e: Exception) {
                 Log.e("Receh", "Gagal menulis atau membaca data", e)
                 beri("Gagal, datanya tidak berubah. Coba lagi.")
@@ -203,7 +213,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
         jalankan({
             isian = null
             lembar = null
-            beri("Terhapus ${rp(c.sen)}") { jalankan { tambah(b.akun.id, c) } }
+            beri("Terhapus ${rp(c.sen)}") { jalankan { hapus(b.akun.id, id, false) } }
         }) { hapus(b.akun.id, id) }
     }
 
@@ -249,6 +259,69 @@ class Vm(app: Application) : AndroidViewModel(app) {
         val l = b.liburAktif ?: return
         val c = asli?.let { selisih(b.dompet.first(), it, "Selesai libur") }
         jalankan({ lembar = null; beri("Selamat mencatat lagi") }) { akhiriLibur(b.akun.id, l, hariIni, c) }
+    }
+
+    fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String) {
+        val n = nama.trim()
+        val b = buku ?: return
+        if (n.isEmpty()) return
+        if (b.kategori.any { it.id != lama?.id && it.jenis == jenis && it.nama.equals(n, true) }) return beri("Kategori $n sudah ada")
+        jalankan({ lembar = Lembar.AturKategori(jenis) }) { simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon) }
+    }
+
+    fun hapusKategori(k: Kategori) = jalankan({ lembar = Lembar.AturKategori(k.jenis) }) { hapusKategori(k.id) }
+    fun tampilkanKategori(k: Kategori) = jalankan { tampilkanKategori(k.id) }
+
+    fun geserKategori(k: Kategori, arah: Int) {
+        val semua = buku!!.kategori
+        val tampil = semua.filter { it.jenis == k.jenis && !it.arsip }
+        val tukar = tampil.getOrNull(tampil.indexOf(k) + arah) ?: return
+        jalankan { urutkanKategori(semua.map { if (it == k) tukar.id else if (it == tukar) k.id else it.id }) }
+    }
+
+    fun aturPengingat(jam: java.time.LocalTime?) {
+        Pengingat.atur(getApplication(), jam)
+        pengingat = jam
+    }
+
+    private fun masukan(u: Uri) = getApplication<Application>().contentResolver.openInputStream(u) ?: throw GagalBaca("File itu tidak bisa dibuka.")
+    private fun tulisKe(u: Uri, isi: (java.io.OutputStream) -> Unit) =
+        (getApplication<Application>().contentResolver.openOutputStream(u, "wt") ?: throw GagalBaca("Tidak bisa menyimpan ke tempat itu.")).use(isi)
+
+    fun impor(u: Uri) {
+        val a = buku?.akun ?: return
+        lembar = null
+        beri("Membaca file Money Manager")
+        var hasil: HasilImpor? = null
+        jalankan({ pesan = null; lembar = Lembar.SelesaiImpor(hasil!!) }) {
+            val f = salinDatabase(getApplication(), masukan(u))
+            try { hasil = impor(a, bacaMoneyManager(f)) } catch (e: android.database.sqlite.SQLiteDatabaseCorruptException) { throw GagalBaca("File itu rusak.") } finally { hapusSementara(f) }
+        }
+    }
+
+    fun cadangkan(u: Uri) = jalankan({
+        setelan.edit().putString("cadangan", hariIni.toString()).apply()
+        cadanganTerakhir = hariIni
+        beri("Cadangan tersimpan")
+    }) {
+        val f = java.io.File(getApplication<Application>().cacheDir, "cadangan.db")
+        try { cadangkan(f); tulisKe(u) { o -> f.inputStream().use { it.copyTo(o) } } } finally { f.delete() }
+    }
+
+    fun eksporCsv(u: Uri) = buku!!.let { b -> jalankan({ beri("File Excel tersimpan") }) { tulisKe(u) { it.write(keCsv(b).toByteArray()) } } }
+
+    fun periksaCadangan(u: Uri) {
+        var isi: IsiCadangan? = null
+        jalankan({ lembar = Lembar.Pulihkan(isi!!) }) { isi = Cadangan.periksa(getApplication(), masukan(u)) }
+    }
+
+    fun pulihkan(c: IsiCadangan) {
+        lembar = null
+        rincian = null
+        jalankan({ beri("Data dipulihkan") }) {
+            close()
+            try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
+        }
     }
 
     override fun onCleared() = data.close()

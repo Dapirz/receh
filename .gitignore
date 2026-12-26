@@ -5,5 +5,6 @@ local.properties
 kunci/
 *.apk
 *.sqlite
+!app/src/androidTest/assets/contoh.sqlite
 *.xlsx
 .idea/
