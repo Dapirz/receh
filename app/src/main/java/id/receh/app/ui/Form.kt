@@ -1,0 +1,351 @@
+package id.receh.app.ui
+
+import android.app.DatePickerDialog
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.receh.app.Buku
+import id.receh.app.Isian
+import id.receh.app.Jenis
+import id.receh.app.LEMBAR
+import id.receh.app.Langkah
+import id.receh.app.R
+import id.receh.app.Vm
+import id.receh.app.pecah
+import id.receh.app.rp
+import id.receh.app.saran
+import id.receh.app.teks
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.min
+
+@Composable
+fun Form(vm: Vm, b: Buku, f: Isian) {
+    val fokus = LocalFocusManager.current
+    val ctx = LocalContext.current
+    fun ubah(i: Isian) { vm.isian = i }
+    /** Saat mengedit, memilih sesuatu tidak melompat ke bagian lain. */
+    fun lanjut(i: Isian) = ubah(if (i.id == 0L) i.lanjut() else i.copy(langkah = Langkah.Tidak))
+    fun ke(l: Langkah) { fokus.clearFocus(); ubah(f.copy(langkah = l)) }
+    BackHandler { vm.isian = null }
+
+    val mengetik = f.langkah == Langkah.Nama || f.langkah == Langkah.Ket
+    var bawahNama by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxSize().background(W.Dasar).clickable(interactionSource = null, indication = null) { fokus.clearFocus() }.statusBarsPadding().then(if (mengetik) Modifier.imePadding() else Modifier)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                TombolIkon(R.drawable.ic_arrow_left, "Kembali tanpa menyimpan") { vm.isian = null }
+                val jenis = listOf(Jenis.Masuk to "Masuk", Jenis.Keluar to "Keluar", Jenis.Transfer to "Transfer")
+                Pilihan(jenis.map { it.second to (it.first == f.jenis) }, Modifier.weight(1f)) {
+                    if (jenis[it].first != f.jenis) {
+                        fokus.clearFocus()
+                        ubah(f.copy(jenis = jenis[it].first, kategori = null, ke = null).let { n -> if (n.id == 0L) n.lanjut() else n.copy(langkah = if (n.jenis == Jenis.Transfer) Langkah.Ke else Langkah.Kategori) })
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 20.dp)) {
+                // saat mengetik, jumlahnya mengecil supaya saran muat di atas keyboard
+                Jumlah(f, if (mengetik) Modifier.height(70.dp) else Modifier.weight(1f)) { ke(Langkah.Jumlah) }
+                Isi("Tanggal", f.tgl.teks(vm.hariIni), false) {
+                    fokus.clearFocus()
+                    val t = f.tgl
+                    DatePickerDialog(ctx, R.style.Receh_Tanggal, { _, y, m, d -> vm.isian?.let { ubah(it.copy(tgl = LocalDate.of(y, m + 1, d))) } }, t.year, t.monthValue - 1, t.dayOfMonth).apply {
+                        datePicker.maxDate = vm.hariIni.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        datePicker.firstDayOfWeek = java.util.Calendar.MONDAY
+                    }.show()
+                }
+                if (f.jenis == Jenis.Transfer) {
+                    Isi("Dari", b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
+                    Isi("Ke", b.namaDompet(f.ke), f.langkah == Langkah.Ke) { ke(Langkah.Ke) }
+                } else {
+                    val k = b.kategori(f.kategori)
+                    Isi("Kategori", k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon) { ke(Langkah.Kategori) }
+                    Isi("Dompet", b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
+                }
+                Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
+                    Ketik("Catatan", f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
+                }
+                Ketik("Keterangan", f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) }) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
+                Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
+                    if (f.id != 0L) {
+                        Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
+                        Tombol("Salin", utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
+                    }
+                    Tombol("Simpan", Modifier.weight(1f), aktif = f.siap) { fokus.clearFocus(); vm.simpan(false) }
+                    if (f.id == 0L) Tombol("Lanjut", utama = false, aktif = f.siap) { fokus.clearFocus(); vm.simpan(true) }
+                }
+            }
+            if (!mengetik) Panel(vm, b, f, ::lanjut)
+        }
+        if (f.langkah == Langkah.Nama) {
+            val hasil = remember(b, f.jenis, f.nama) { saran(b.catatan, f.jenis, f.nama) }
+            // 54 dp adalah tinggi baris atas
+            if (hasil.isNotEmpty()) Column(
+                Modifier.padding(start = 106.dp, end = 20.dp, top = with(LocalDensity.current) { bawahNama.toDp() } + 54.dp)
+                    .fillMaxWidth().clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(W.Atas).verticalScroll(rememberScrollState()),
+            ) {
+                hasil.forEach { c ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { ubah(f.pakai(c)) }.padding(horizontal = 12.dp),
+                        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+                    ) {
+                        T(tandai(c.nama, f.nama.trim()), teks(15.sp, 500), Modifier.weight(1f), 1)
+                        T(b.tempat(c), teks(13.sp, warna = W.Redup), baris = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun tandai(s: String, q: String) = buildAnnotatedString {
+    append(s)
+    val i = s.indexOf(q, ignoreCase = true)
+    if (i >= 0) addStyle(SpanStyle(W.Masuk, fontWeight = FontWeight(700)), i, i + q.length)
+}
+
+/** Jumlah besar dengan lembaran uang yang ikut bertambah di belakangnya. */
+@Composable
+private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
+    val lembar = remember(f.total) { pecah(f.total) }
+    BoxWithConstraints(
+        m.fillMaxWidth().garisBawah(if (f.langkah == Langkah.Jumlah) W.Terang else Color.Transparent, 1.5.dp)
+            .clickable(onClickLabel = "Ubah jumlah", onClick = klik).semantics { contentDescription = "Jumlah ${rp(f.total)}" },
+        Alignment.BottomCenter,
+    ) {
+        val n = lembar.size
+        val tinggi = maxHeight - 58.dp
+        if (tinggi > 34.dp) {
+            val h = minOf(tinggi, 70.dp)
+            val jarak = if (n > 1) min(36f, 190f / (n - 1)) else 0f
+            lembar.forEachIndexed { i, w ->
+                key(i) {
+                    val tengah = i - (n - 1) / 2f
+                    val jatuh = remember(w) { Animatable(0f) }
+                    LaunchedEffect(w) { jatuh.animateTo(1f, spring(.7f, Spring.StiffnessMediumLow)) }
+                    Box(
+                        Modifier.align(Alignment.TopCenter).graphicsLayer {
+                            translationX = (tengah * jarak).dp.toPx()
+                            translationY = (abs(tengah) * 2 + (1 - jatuh.value) * 90).dp.toPx() + (tinggi - h).toPx() * .6f + 6.dp.toPx()
+                            rotationZ = tengah * min(5f, 36f / n)
+                            alpha = jatuh.value.coerceIn(0f, 1f)
+                            shadowElevation = 5.dp.toPx()
+                            shape = RoundedCornerShape(8.dp)
+                            clip = true
+                        }.size(h * 2, h).uang(W.Lembar[w], RoundedCornerShape(8.dp), 78f),
+                    )
+                }
+            }
+        }
+        val gaya = angka(44.sp, 700, if (f.jenis == Jenis.Masuk) W.Masuk else W.Tinta).copy(
+            textAlign = TextAlign.Center, shadow = androidx.compose.ui.graphics.Shadow(W.Dasar, blurRadius = 18f),
+        )
+        androidx.compose.foundation.text.BasicText(
+            buildAnnotatedString {
+                withStyle(SpanStyle(W.Redup, fontSize = 20.sp)) { append(if (f.dasar > 0) "${rp(f.dasar)} + " else "Rp ") }
+                append(rp(if (f.dasar > 0) f.sen else f.total))
+            },
+            Modifier.fillMaxWidth().padding(bottom = 8.dp), gaya, maxLines = 1,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(20.sp, 44.sp),
+        )
+    }
+}
+
+@Composable
+private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, klik: () -> Unit) = Row(
+    Modifier.fillMaxWidth().height(48.dp).garisBawah(if (aktif) W.Terang else W.Garis, 1.5.dp).clickable(role = Role.Button, onClick = klik),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
+    if (ikon != null) { GambarKategori(ikon, 24.dp); Box(Modifier.width(8.dp)) }
+    T(isi, teks(16.sp), baris = 1)
+}
+
+@Composable
+private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: ImeAction, fokus: () -> Unit, selesai: () -> Unit, ubah: (String) -> Unit) {
+    val minta = remember { FocusRequester() }
+    var nilai by remember { mutableStateOf(TextFieldValue(isi, TextRange(isi.length))) }
+    if (nilai.text != isi) nilai = TextFieldValue(isi, TextRange(isi.length))
+    LaunchedEffect(aktif) { if (aktif) minta.requestFocus() }
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).garisBawah(if (aktif) W.Terang else W.Garis, 1.5.dp).clickable(interactionSource = null, indication = null) { minta.requestFocus() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
+        BasicTextField(
+            nilai,
+            { v ->
+                val t = v.text.replace("\n", " ")
+                if (t.length <= maks) {
+                    nilai = v.copy(text = t)
+                    if (t != isi) ubah(t)
+                }
+            },
+            Modifier.weight(1f).focusRequester(minta).onFocusChanged { if (it.isFocused && !aktif) fokus() }.semantics { contentDescription = label },
+            textStyle = teks(16.sp), singleLine = true, cursorBrush = SolidColor(W.Terang),
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = aksi),
+            keyboardActions = KeyboardActions(onNext = { selesai() }, onDone = { selesai() }),
+        )
+    }
+}
+
+@Composable
+private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Box(
+    Modifier.fillMaxWidth().background(W.Gelap).navigationBarsPadding().height(292.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+) {
+    when (f.langkah) {
+        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
+        Langkah.Dompet -> Kisi(b.dompet.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
+        Langkah.Ke -> {
+            val lain = b.dompet.filter { it.id != f.dompet }
+            if (lain.isEmpty()) Kosong("Baru ada satu dompet. Tambah dulu lewat menu Saldo.")
+            else Kisi(lain.map { Triple(it.id, it.nama, null) }, f.ke) { lanjut(f.copy(ke = it)) }
+        }
+        else -> Angka(vm) { vm.isian?.let(lanjut) }
+    }
+}
+
+@Composable
+private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik: (Long) -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp),
+) {
+    isi.chunked(3).forEach { baris ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
+            baris.forEach { (id, nama, ikon) ->
+                val ya = id == dipilih
+                Row(
+                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else W.Naik)
+                        .clickable(role = Role.Button) { klik(id) }.padding(horizontal = 7.dp),
+                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+                ) {
+                    if (ikon != null) GambarKategori(ikon, 26.dp) else Ik(R.drawable.ic_wallet, if (ya) W.DiTerang else W.Tinta, 20.dp)
+                    T(nama, teks(sempit(13, 13.dp), 500, if (ya) W.DiTerang else W.Tinta).copy(lineHeight = sempit(15, 16.dp)), Modifier.weight(1f), 2)
+                }
+            }
+            repeat(3 - baris.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
+    // selalu dari isian terbaru, supaya ketikan cepat tidak ada yang hilang
+    fun ubah(aksi: Isian.() -> Isian) { vm.isian = vm.isian?.aksi() }
+    val hapus: @Composable RowScope.() -> Unit = { Tuts(label = "Hapus angka", ikon = R.drawable.ic_backspace, lama = { ubah { copy(sen = 0, dasar = 0) } }) { ubah { hapusAngka() } } }
+    val ganti: @Composable RowScope.() -> Unit = {
+        Tuts(label = if (vm.pakaiLembaran) "Pakai angka" else "Pakai lembaran uang", ikon = if (vm.pakaiLembaran) R.drawable.ic_numpad else R.drawable.ic_money) { vm.pakaiLembaran = !vm.pakaiLembaran }
+    }
+    val baris = Modifier.weight(1f).fillMaxWidth()
+    if (vm.pakaiLembaran) {
+        LEMBAR.indices.chunked(4).forEachIndexed { r, isi ->
+            Row(baris, Arrangement.spacedBy(7.dp)) {
+                isi.forEach { i -> Tuts("${LEMBAR[i].first / 1000} rb", warna = W.Lembar[i]) { ubah { lembar(LEMBAR[i].first) } } }
+                if (r == 1) Tuts("500") { ubah { lembar(500) } }
+            }
+        }
+        Row(baris, Arrangement.spacedBy(7.dp)) {
+            hapus(); ganti()
+            Tuts("Selesai", lebar = 2f, utama = true, klik = selesai)
+        }
+    } else {
+        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "000")).forEachIndexed { r, isi ->
+            Row(baris, Arrangement.spacedBy(7.dp)) {
+                isi.forEach { n -> Tuts(n) { ubah { angka(n) } } }
+                when (r) {
+                    0 -> hapus()
+                    1 -> Tuts(label = "Tambah jumlah lain", ikon = R.drawable.ic_plus) { ubah { if (sen > 0) copy(dasar = total, sen = 0) else this } }
+                    2 -> ganti()
+                    else -> Tuts("Selesai", utama = true, klik = selesai)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RowScope.Tuts(
+    s: String = "", label: String? = null, ikon: Int? = null, warna: Color? = null, lebar: Float = 1f, utama: Boolean = false,
+    lama: (() -> Unit)? = null, klik: () -> Unit,
+) {
+    val view = LocalView.current
+    val bentuk = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.weight(lebar).fillMaxHeight()
+            .then(if (warna != null) Modifier.uang(warna, bentuk, 70f) else Modifier.clip(bentuk).background(if (utama) W.Terang else W.Naik))
+            .combinedClickable(role = Role.Button, onLongClick = lama) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                klik()
+            },
+        Alignment.Center,
+    ) {
+        if (ikon != null) Ik(ikon, label = label)
+        else T(s, if (utama) teks(16.sp, 600, W.DiTerang) else angka(if (warna != null) 17.sp else 21.sp, 600), baris = 1)
+    }
+}

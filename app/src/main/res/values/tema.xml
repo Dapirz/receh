@@ -1,0 +1,12 @@
+<resources>
+    <color name="dasar">#000000</color>
+    <style name="Receh" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dasar</item>
+        <item name="android:colorAccent">#DFF5E6</item>
+        <item name="android:windowSplashScreenBackground">@color/dasar</item>
+    </style>
+    <style name="Receh.Tanggal" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#8FE3B4</item>
+        <item name="android:colorBackground">#1B1D1F</item>
+    </style>
+</resources>

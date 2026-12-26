@@ -1,0 +1,96 @@
+package id.receh.app
+
+import java.time.LocalDate
+import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HitunganTest {
+    private val kini = LocalDate.of(2026, 12, 26)
+    private val cash = Dompet(1, "Cash")
+    private val simpan = Dompet(2, "Simpanan")
+    private var no = 0L
+    private fun c(j: Jenis, rupiah: Long, nama: String = "", tgl: LocalDate = kini, ke: Long? = null, kat: Long? = 1) = Catatan(++no, j, tgl, rupiah * 100, kat, 1, ke, nama, "")
+    private fun buku(isi: List<Catatan>, libur: List<Libur> = emptyList()) =
+        Buku(Akun(1, "A", 0), listOf(cash, simpan), listOf(Kategori(1, Jenis.Keluar, "Food", "makan")), isi.sortedWith(compareByDescending<Catatan> { it.tgl }.thenByDescending { it.id }), libur, emptyList())
+
+    @Test fun `saldo menghitung semua jenis`() {
+        val b = buku(listOf(c(Jenis.Sesuai, 100_000), c(Jenis.Masuk, 500_000), c(Jenis.Keluar, 75_000), c(Jenis.Transfer, 200_000, ke = 2), c(Jenis.Sesuai, -5_000)))
+        assertEquals(320_000_00L, b.saldo[1])
+        assertEquals(200_000_00L, b.saldo[2])
+        assertEquals("penyesuaian tidak dihitung", 3, b.terlihat)
+    }
+
+    @Test fun `tanpa data tidak ada saran`() {
+        assertTrue(saran(emptyList(), Jenis.Keluar, "sar").isEmpty())
+        assertTrue(saran(listOf(c(Jenis.Keluar, 1, "Sarapan")), Jenis.Keluar, "  ").isEmpty())
+    }
+
+    @Test fun `saran dari jenis yang sama, depan dulu lalu tersering`() {
+        val isi = buku(listOf(c(Jenis.Keluar, 1, "Makan malam"), c(Jenis.Keluar, 2, "Makan siang"), c(Jenis.Keluar, 3, "makan siang"), c(Jenis.Keluar, 4, "Uang makan"), c(Jenis.Keluar, 5, "Uang makan"), c(Jenis.Keluar, 6, "Uang makan"), c(Jenis.Masuk, 7, "Makanan dijual"))).catatan
+        assertEquals(listOf("makan siang", "Makan malam", "Uang makan"), saran(isi, Jenis.Keluar, "MAK").map { it.nama })
+        assertEquals("nominal dari yang terbaru", 300L, saran(isi, Jenis.Keluar, "mak").first().sen)
+        assertTrue("sudah persis sama", saran(isi, Jenis.Keluar, "Makan malam").isEmpty())
+    }
+
+    @Test fun `rata-rata melewati libur yang kosong`() {
+        val libur = listOf(Libur(1, LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 20)))
+        val b = buku(listOf(c(Jenis.Keluar, 100_000, tgl = LocalDate.of(2026, 12, 1)), c(Jenis.Keluar, 70_000, tgl = LocalDate.of(2026, 12, 15))), libur)
+        val r = ringkas(b, YearMonth.of(2026, 12), kini)
+        assertEquals(9, r.hariLibur)
+        assertEquals(10_000_00L, r.rata) // 170.000 dibagi 17 hari
+    }
+
+    @Test fun `rata-rata mulai dari catatan pertama dan libur berjalan ikut`() {
+        val b = buku(listOf(c(Jenis.Keluar, 50_000, tgl = LocalDate.of(2026, 12, 20))), listOf(Libur(1, LocalDate.of(2026, 12, 25), null)))
+        val r = ringkas(b, YearMonth.of(2026, 12), kini)
+        assertEquals(2, r.hariLibur)
+        assertEquals(10_000_00L, r.rata)
+        assertEquals(0L, ringkas(buku(emptyList()), YearMonth.of(2026, 11), kini).rata)
+    }
+
+    @Test fun `format rupiah`() {
+        assertEquals("0", rp(0)); assertEquals("999", rp(999_00)); assertEquals("1.000", rp(1_000_00))
+        assertEquals("-12.345.678", rp(-12_345_678_00)); assertEquals("17.133,33", rp(17_133_33)); assertEquals("0,05", rp(5))
+        assertEquals("15", ribuan(15_400_00)); assertEquals("16", ribuan(15_500_00)); assertEquals("1.481", ribuan(1_480_600_00))
+    }
+
+    @Test fun `pecah jadi lembaran`() {
+        assertEquals(listOf(1, 2, 3, 4, 5), pecah(87_000_00))
+        assertEquals(11, pecah(9_000_000_00).size)
+        assertTrue(pecah(500_00).isEmpty())
+        assertEquals(1, lembarUntuk(50_000_00)); assertEquals(2, lembarUntuk(49_999_00)); assertEquals(6, lembarUntuk(100_00))
+    }
+
+    @Test fun `papan angka dan tombol tambah`() {
+        var f = Isian(tgl = kini).angka("1").angka("5").angka("000")
+        assertEquals(15_000_00L, f.total)
+        assertEquals(1_500_00L, f.hapusAngka().total)
+        f = f.copy(dasar = f.total, sen = 0).angka("3").angka("000")
+        assertEquals(18_000_00L, f.total)
+        assertEquals(15_000_00L, f.hapusAngka().hapusAngka().hapusAngka().hapusAngka().total)
+        assertEquals("melebihi batas ditolak", f, f.angka("000").angka("000"). let { if (it.total > Isian.MAKS * 100) it else f })
+        assertEquals(0L, Isian(tgl = kini).angka("000").total)
+    }
+
+    @Test fun `urutan isi sama dengan aplikasi lama`() {
+        var f = Isian(tgl = kini)
+        assertEquals(Langkah.Jumlah, f.lanjut().langkah)
+        f = f.angka("5").lanjut(); assertEquals(Langkah.Kategori, f.langkah); assertFalse(f.siap)
+        f = f.copy(kategori = 1).lanjut(); assertEquals(Langkah.Dompet, f.langkah)
+        f = f.copy(dompet = 1).lanjut(); assertEquals(Langkah.Nama, f.langkah); assertTrue(f.siap)
+        val t = f.copy(jenis = Jenis.Transfer, kategori = null)
+        assertEquals(Langkah.Ke, t.lanjut().langkah)
+        assertFalse(t.copy(ke = 1).siap); assertTrue(t.copy(ke = 2).siap)
+    }
+
+    @Test fun `saran hanya mengisi yang kosong`() {
+        val s = c(Jenis.Keluar, 15_000, "Sarapan", kat = 7)
+        val kosong = Isian(tgl = kini).pakai(s)
+        assertEquals(15_000_00L, kosong.total); assertEquals(7L, kosong.kategori); assertEquals(1L, kosong.dompet)
+        val isi = Isian(tgl = kini, sen = 9_00, kategori = 3, dompet = 2).pakai(s)
+        assertEquals("Sarapan", isi.nama); assertEquals(9_00L, isi.total); assertEquals(3L, isi.kategori); assertEquals(2L, isi.dompet)
+    }
+}

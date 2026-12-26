@@ -1,0 +1,268 @@
+package id.receh.app.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.receh.app.Buku
+import id.receh.app.Catatan
+import id.receh.app.Jenis
+import id.receh.app.R
+import id.receh.app.rp
+import kotlin.math.PI
+import kotlin.math.sin
+
+@Composable
+fun T(s: String, gaya: TextStyle = teks(), m: Modifier = Modifier, baris: Int = Int.MAX_VALUE) =
+    BasicText(s, m, gaya, overflow = TextOverflow.Ellipsis, maxLines = baris)
+
+@Composable
+fun T(s: AnnotatedString, gaya: TextStyle = teks(), m: Modifier = Modifier, baris: Int = Int.MAX_VALUE) =
+    BasicText(s, m, gaya, overflow = TextOverflow.Ellipsis, maxLines = baris)
+
+/** Ukuran huruf untuk tempat sempit: ikut pengaturan huruf HP, tapi berhenti di [maks]. */
+@Composable
+fun sempit(ukuran: Int, maks: Dp) = with(LocalDensity.current) { if (ukuran.sp.toDp() > maks) maks.toSp() else ukuran.sp }
+
+/** Angka besar yang mengecil sendiri kalau tidak muat. */
+@Composable
+fun Besar(sen: Long, m: Modifier = Modifier, ukuran: Int = 44, warna: Color = W.Tinta) = BasicText(
+    buildAnnotatedString {
+        withStyle(SpanStyle(W.Redup, fontSize = (ukuran * .45f).sp)) { append("Rp ") }
+        append(rp(sen))
+    },
+    m, angka(ukuran.sp, 700, warna), maxLines = 1, autoSize = TextAutoSize.StepBased(18.sp, ukuran.sp),
+)
+
+@Composable
+fun Ik(@DrawableRes id: Int, warna: Color = W.Tinta, ukuran: Dp = 22.dp, label: String? = null) =
+    Image(painterResource(id), label, Modifier.size(ukuran), colorFilter = ColorFilter.tint(warna))
+
+/** Tombol ikon 48 dp. */
+@Composable
+fun TombolIkon(@DrawableRes id: Int, label: String, m: Modifier = Modifier, aktif: Boolean = true, klik: () -> Unit) =
+    Box(
+        m.size(48.dp).clip(CircleShape).alpha(if (aktif) 1f else .3f).clickable(aktif, onClickLabel = label, role = Role.Button, onClick = klik),
+        Alignment.Center,
+    ) { Ik(id, label = label) }
+
+@Composable
+fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, klik: () -> Unit) {
+    val warna = if (utama) W.DiTerang else W.Tinta
+    Row(
+        m.heightIn(min = 52.dp).alpha(if (aktif) 1f else .4f).clip(RoundedCornerShape(26.dp)).background(if (utama) W.Terang else latar)
+            .clickable(aktif, role = Role.Button, onClick = klik).padding(horizontal = 18.dp),
+        Arrangement.Center, Alignment.CenterVertically,
+    ) {
+        if (ikon != null) Ik(ikon, warna, 20.dp, if (s.isEmpty()) "Hapus" else null)
+        if (ikon != null && s.isNotEmpty()) Spacer(Modifier.width(7.dp))
+        if (s.isNotEmpty()) T(s, teks(16.sp, 600, warna), baris = 1)
+    }
+}
+
+/** Garis bergelombang seperti di lembaran uang, dihitung sekali untuk semua. */
+private val gelombang = Path().apply {
+    repeat(9) { k ->
+        for (i in 0..52) {
+            val x = i * 5f
+            val y = (45 + sin(x / 260 * PI * 4 + k * .33) * (30 - k * 2.6)).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+    }
+}
+
+fun DrawScope.garisUang(tinggi: Float = 90f) {
+    val s = density * tinggi / 90f
+    clipRect {
+        withTransform({ translate(0f, size.height / 2 - 45 * s); scale(s, s, Offset.Zero) }) {
+            var x = 0f
+            while (x * s < size.width) {
+                withTransform({ translate(x, 0f) }) { drawPath(gelombang, Color.White.copy(.13f), style = Stroke(.8f)) }
+                x += 260f
+            }
+        }
+    }
+}
+
+/** Latar lembaran uang. */
+fun Modifier.uang(warna: Color, bentuk: Shape, tinggi: Float = 90f, garis: Boolean = true) = clip(bentuk).drawBehind {
+    drawRect(Brush.linearGradient(listOf(lerp(warna, Color.White, .13f), warna, lerp(warna, Color.Black, .16f)), Offset.Zero, Offset(size.width, size.height * .4f)))
+    if (garis) {
+        garisUang(tinggi)
+        drawRect(Color.White.copy(.25f), size = Size(size.width, density))
+    }
+}
+
+fun Modifier.putus() = drawBehind {
+    drawRoundRect(
+        W.Garis, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+    )
+}
+
+fun Modifier.garisBawah(warna: Color = W.Garis, tebal: Dp = 1.dp) = drawBehind {
+    drawRect(warna, Offset(0f, size.height - tebal.toPx()), Size(size.width, tebal.toPx()))
+}
+
+/** Arsiran tanda libur. */
+fun Modifier.arsir() = drawBehind {
+    drawRect(W.Sel)
+    val l = 5.dp.toPx()
+    clipRect {
+        var x = -size.height
+        while (x < size.width) {
+            drawLine(W.Arsir, Offset(x, size.height), Offset(x + size.height, 0f), l)
+            x += l * 2.8f
+        }
+    }
+}
+
+fun gambar(ikon: String) = when (ikon) {
+    "makan" -> R.drawable.k_makan
+    "sosial" -> R.drawable.k_sosial
+    "hewan" -> R.drawable.k_hewan
+    "transport" -> R.drawable.k_transport
+    "terduga" -> R.drawable.k_terduga
+    "belanja" -> R.drawable.k_belanja
+    "bayar" -> R.drawable.k_bayar
+    "jajan" -> R.drawable.k_jajan
+    "sehat" -> R.drawable.k_sehat
+    "belajar" -> R.drawable.k_belajar
+    "hadiah" -> R.drawable.k_hadiah
+    "admin" -> R.drawable.k_admin
+    "barang" -> R.drawable.k_barang
+    "kiriman" -> R.drawable.k_kiriman
+    "gaji" -> R.drawable.k_gaji
+    "bonus" -> R.drawable.k_bonus
+    else -> R.drawable.k_lain
+}
+
+@Composable
+fun GambarKategori(ikon: String, ukuran: Dp = 28.dp) = Image(painterResource(gambar(ikon)), null, Modifier.size(ukuran))
+
+@Composable
+private fun GambarCatatan(b: Buku, c: Catatan, ukuran: Dp) {
+    if (c.jenis == Jenis.Transfer) Box(Modifier.size(ukuran), Alignment.Center) { Ik(R.drawable.ic_arrows_left_right, ukuran = 20.dp) }
+    else GambarKategori(b.kategori(c.kategori)?.ikon.orEmpty(), ukuran)
+}
+
+fun warnaCatatan(c: Catatan) = when (c.jenis) {
+    Jenis.Masuk -> Color(0xFF1D6F5C)
+    Jenis.Transfer -> Color(0xFF345A68)
+    else -> W.untuk(c.sen)
+}
+
+private fun judul(b: Buku, c: Catatan, tambahan: Color) = buildAnnotatedString {
+    append(b.judul(c))
+    if (c.ket.isNotBlank()) withStyle(SpanStyle(tambahan, 14.sp, androidx.compose.ui.text.font.FontWeight(400))) { append("  " + c.ket) }
+}
+
+private fun jumlah(c: Catatan) = if (c.jenis == Jenis.Masuk) plus(c.sen) else AnnotatedString(rp(c.sen))
+
+/** Jumlah dengan tanda plus. Plus di huruf Anybody terlalu kecil, jadi dipinjam dari Onest. */
+fun plus(sen: Long) = buildAnnotatedString {
+    if (sen > 0) withStyle(SpanStyle(fontFamily = Onest)) { append("+") }
+    append(rp(sen))
+}
+
+/** Baris catatan biasa. Garis kiri memakai warna lembaran sesuai besarnya. */
+@Composable
+fun Baris(b: Buku, c: Catatan, tambahan: String? = null, klik: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = klik),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Box(Modifier.size(5.dp, 32.dp).background(warnaCatatan(c), RoundedCornerShape(3.dp)))
+    GambarCatatan(b, c, 30.dp)
+    Column(Modifier.weight(1f)) {
+        T(judul(b, c, W.Redup), teks(15.sp, 500), baris = 1)
+        T(listOfNotNull(b.tempat(c), tambahan).joinToString(", "), teks(13.sp, warna = W.Redup), baris = 1)
+    }
+    T(jumlah(c), angka(16.sp, 500, if (c.jenis == Jenis.Masuk) W.Masuk else W.Tinta), baris = 1)
+}
+
+/** Tumpukan lembaran untuk catatan di satu hari. */
+@Composable
+fun Tumpukan(b: Buku, isi: List<Catatan>, klik: (Catatan) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy((-28).dp)) {
+    isi.forEachIndexed { i, c ->
+        val bentuk = RoundedCornerShape(14.dp)
+        Row(
+            Modifier.fillMaxWidth().height(if (i == isi.lastIndex) 52.dp else 78.dp).uang(warnaCatatan(c), bentuk)
+                .border(1.dp, Color.Black.copy(.18f), bentuk)
+                .clickable(role = Role.Button) { klik(c) }.padding(start = 12.dp, end = 16.dp),
+            Arrangement.spacedBy(11.dp),
+        ) {
+            Row(Modifier.height(50.dp).weight(1f), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+                GambarCatatan(b, c, 30.dp)
+                T(judul(b, c, Color.White.copy(.88f)), teks(16.sp, 600, Color.White), Modifier.weight(1f), 1)
+                T(jumlah(c), angka(18.sp, 600, Color.White), baris = 1)
+            }
+        }
+    }
+}
+
+@Composable
+fun Kosong(s: String, m: Modifier = Modifier) = Box(m.fillMaxWidth().putus().padding(16.dp, 20.dp)) { T(s, teks(warna = W.Redup)) }
+
+@Composable
+fun Judul(s: String, m: Modifier = Modifier) = T(s, teks(17.sp, 600), m.padding(top = 28.dp))
+
+@Composable
+fun Pilihan(isi: List<Pair<String, Boolean>>, m: Modifier = Modifier, klik: (Int) -> Unit) =
+    Row(m.clip(RoundedCornerShape(24.dp)).background(W.Gelap).padding(4.dp)) {
+        isi.forEachIndexed { i, (s, aktif) -> Segmen(s, aktif) { klik(i) } }
+    }
+
+@Composable
+private fun RowScope.Segmen(s: String, aktif: Boolean, klik: () -> Unit) = Box(
+    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (aktif) W.Naik else Color.Transparent)
+        .clickable(role = Role.Tab, onClick = klik),
+    Alignment.Center,
+) { T(s, teks(15.sp, if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }

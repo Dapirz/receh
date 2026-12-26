@@ -1,0 +1,152 @@
+package id.receh.app
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** Jenis catatan. [kode] yang disimpan di database, jangan diubah. */
+enum class Jenis(val kode: String) {
+    Keluar("out"), Masuk("in"), Transfer("tf"),
+
+    /** Penyesuaian saldo: sen boleh minus, tidak dihitung sebagai pemasukan atau pengeluaran. */
+    Sesuai("adj");
+
+    companion object {
+        fun dari(kode: String) = entries.first { it.kode == kode }
+    }
+}
+
+data class Akun(val id: Long, val nama: String, val warna: Int)
+data class Dompet(val id: Long, val nama: String)
+data class Kategori(val id: Long, val jenis: Jenis, val nama: String, val ikon: String)
+data class Libur(val id: Long, val mulai: LocalDate, val selesai: LocalDate?)
+data class Tempel(val id: Long, val teks: String)
+
+/** Satu catatan. Uang selalu dalam sen (rupiah x 100) supaya tidak ada selisih pembulatan. */
+data class Catatan(
+    val id: Long,
+    val jenis: Jenis,
+    val tgl: LocalDate,
+    val sen: Long,
+    val kategori: Long?,
+    val dompet: Long,
+    val ke: Long?,
+    val nama: String,
+    val ket: String,
+)
+
+/** Semua isi satu akun, dibaca sekali lalu dihitung di memori. [catatan] urut dari yang terbaru. */
+class Buku(
+    val akun: Akun,
+    val dompet: List<Dompet>,
+    val kategori: List<Kategori>,
+    val catatan: List<Catatan>,
+    val libur: List<Libur>,
+    val tempel: List<Tempel>,
+) {
+    private val kat = kategori.associateBy { it.id }
+    private val dom = dompet.associateBy { it.id }
+    private val perBulan = catatan.groupBy { YearMonth.from(it.tgl) }
+
+    val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan)
+    val terlihat = catatan.count { it.jenis != Jenis.Sesuai }
+    val pertama: LocalDate? = catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
+    val liburAktif = libur.firstOrNull { it.selesai == null }
+
+    fun kategori(id: Long?) = id?.let { kat[it] }
+    fun namaDompet(id: Long?) = id?.let { dom[it]?.nama }.orEmpty()
+    fun bulan(b: YearMonth) = perBulan[b].orEmpty()
+    fun judul(c: Catatan) = c.nama.ifBlank { if (c.jenis == Jenis.Transfer) "Transfer" else kategori(c.kategori)?.nama.orEmpty() }
+    fun tempat(c: Catatan) =
+        if (c.jenis == Jenis.Transfer) "${namaDompet(c.dompet)} ke ${namaDompet(c.ke)}" else kategori(c.kategori)?.nama.orEmpty()
+
+    fun sedangLibur(tgl: LocalDate, hariIni: LocalDate) =
+        libur.any { tgl >= it.mulai && tgl <= (it.selesai ?: hariIni) }
+}
+
+fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>): Map<Long, Long> {
+    val s = dompet.associate { it.id to 0L }.toMutableMap()
+    fun tambah(id: Long?, n: Long) { if (id != null) s[id] = (s[id] ?: 0) + n }
+    for (c in catatan) when (c.jenis) {
+        Jenis.Masuk, Jenis.Sesuai -> tambah(c.dompet, c.sen)
+        Jenis.Keluar -> tambah(c.dompet, -c.sen)
+        Jenis.Transfer -> { tambah(c.dompet, -c.sen); tambah(c.ke, c.sen) }
+    }
+    return s
+}
+
+fun List<Catatan>.jumlah(j: Jenis) = sumOf { if (it.jenis == j) it.sen else 0L }
+
+/**
+ * Saran catatan, hanya dari yang pernah dicatat dengan jenis yang sama. Yang depannya cocok
+ * didahulukan, lalu yang paling sering. Isinya catatan terakhir dengan nama itu.
+ */
+fun saran(catatan: List<Catatan>, jenis: Jenis, ketikan: String, maks: Int = 5): List<Catatan> {
+    val q = ketikan.trim().lowercase()
+    if (q.isEmpty()) return emptyList()
+    return catatan.asSequence()
+        .filter { it.jenis == jenis && it.nama.isNotBlank() }
+        .groupBy { it.nama.trim().lowercase() }
+        .filterKeys { q in it && it != q }
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, List<Catatan>>> { it.key.startsWith(q) }.thenByDescending { it.value.size })
+        .take(maks)
+        .map { it.value.first() }
+}
+
+class RingkasanBulan(val rata: Long, val hariLibur: Int)
+
+/** Rata-rata pengeluaran per hari: hari libur yang kosong dan hari sebelum catatan pertama tidak dihitung. */
+fun ringkas(buku: Buku, bulan: YearMonth, hariIni: LocalDate): RingkasanBulan {
+    val keluar = buku.bulan(bulan).filter { it.jenis == Jenis.Keluar }
+    val isi = buku.bulan(bulan).filter { it.jenis != Jenis.Sesuai }.map { it.tgl }.toSet()
+    val awal = maxOf(bulan.atDay(1), buku.pertama ?: bulan.atDay(1))
+    val akhir = minOf(bulan.atEndOfMonth(), hariIni)
+    var hari = 0
+    var libur = 0
+    var d = awal
+    while (d <= akhir) {
+        if (d !in isi && buku.sedangLibur(d, hariIni)) libur++ else hari++
+        d = d.plusDays(1)
+    }
+    return RingkasanBulan(if (hari == 0) 0 else keluar.sumOf { it.sen } / hari, libur)
+}
+
+/** Lembaran rupiah: nilai dalam rupiah dan warnanya. */
+val LEMBAR = listOf(
+    100_000L to 0xFFC23342, 50_000L to 0xFF2A66C4, 20_000L to 0xFF1F7D4B, 10_000L to 0xFF7748B3,
+    5_000L to 0xFFA35F22, 2_000L to 0xFF5E6B76, 1_000L to 0xFF6F751C,
+)
+
+fun lembarUntuk(sen: Long): Int = LEMBAR.indexOfFirst { sen >= it.first * 100 }.let { if (it < 0) LEMBAR.lastIndex else it }
+
+/** Pecah jumlah jadi lembaran dari yang terbesar, paling banyak [maks]. */
+fun pecah(sen: Long, maks: Int = 11): List<Int> {
+    var sisa = sen / 100
+    val hasil = ArrayList<Int>()
+    LEMBAR.forEachIndexed { i, (nilai, _) -> while (sisa >= nilai && hasil.size < maks) { hasil += i; sisa -= nilai } }
+    return hasil
+}
+
+/** 1500050 menjadi "15.000,50"; tanpa koma kalau sennya nol. */
+fun rp(sen: Long): String {
+    val a = Math.abs(sen)
+    val utuh = (a / 100).toString().reversed().chunked(3).joinToString(".").reversed()
+    val pecahan = if (a % 100 == 0L) "" else "," + (a % 100).toString().padStart(2, '0')
+    return (if (sen < 0) "-" else "") + utuh + pecahan
+}
+
+/** Angka dalam ribuan untuk ruang sempit. */
+fun ribuan(sen: Long): String = rp((sen + 50_000) / 100_000 * 100)
+
+private val HARI = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+private val BULAN = listOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
+private val BLN = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+
+fun LocalDate.bln() = BLN[monthValue - 1]
+fun YearMonth.bln() = BLN[monthValue - 1]
+fun YearMonth.teks(hariIni: LocalDate) = BULAN[monthValue - 1] + if (year == hariIni.year) "" else " $year"
+fun LocalDate.teks(hariIni: LocalDate): String = when (this) {
+    hariIni -> "Hari ini"
+    hariIni.minusDays(1) -> "Kemarin"
+    else -> "${HARI[dayOfWeek.value - 1]}, $dayOfMonth ${bln()}" + if (year == hariIni.year) "" else " $year"
+}
