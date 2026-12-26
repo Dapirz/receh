@@ -29,6 +29,8 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 - Catatan berulang dicatat oleh alarm pukul 07.00 atau saat aplikasi dibuka, mana yang lebih dulu, dengan tanggal aslinya. Tidak bergantung pada notifikasi atau mode libur.
 - Tanggal berulang selalu dihitung dari `mulai`, bukan dari catatan terakhir, supaya tanggal 31 tidak bergeser permanen ke 28.
 - Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
+- Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
+- `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
 - `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
 - Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.

@@ -1,0 +1,73 @@
+package id.receh.app.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+/** Cepat di awal, mengerem halus di akhir. Dipakai semua perpindahan supaya terasa satu aplikasi. */
+val Halus = CubicBezierEasing(.05f, .7f, .1f, 1f)
+
+/** Umpan balik saat ditekan: mengecil sedikit dan terang sebentar. Hanya digambar ulang, tidak menata ulang layar. */
+object Tekan : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = Titik(interactionSource)
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 1
+
+    private class Titik(private val sumber: InteractionSource) : Modifier.Node(), DrawModifierNode {
+        private val p = Animatable(0f)
+
+        override fun onAttach() {
+            coroutineScope.launch {
+                sumber.interactions.collect { i ->
+                    when (i) {
+                        is PressInteraction.Press -> launch { p.animateTo(1f, tween(80)) }
+                        // ketukan kilat tetap terlihat: naik dulu, baru turun
+                        is PressInteraction.Release, is PressInteraction.Cancel -> launch {
+                            if (i is PressInteraction.Release && p.value < .6f) p.animateTo(.8f, tween(50))
+                            p.animateTo(0f, spring(.7f, 500f))
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun ContentDrawScope.draw() {
+            val v = p.value
+            if (v == 0f) return drawContent()
+            // baris lebar mengecil sama banyaknya dalam piksel dengan tombol kecil
+            val s = 1f - v * (6.dp.toPx() / size.maxDimension).coerceAtMost(.08f)
+            scale(s) { this@draw.drawContent() }
+            drawRect(Color.White.copy((.07f * v).coerceIn(0f, 1f)))
+        }
+    }
+}
+
+/** Latar pilihan aktif yang meluncur di antara [n] kolom sama lebar. */
+@Composable
+fun Modifier.pil(ke: Int, n: Int, warna: Color, sudut: Dp): Modifier {
+    val x = animateFloatAsState(ke.toFloat(), spring(.82f, 520f), label = "pil")
+    return drawBehind {
+        val l = size.width / n
+        drawRoundRect(warna, Offset(x.value * l, 0f), Size(l, size.height), CornerRadius(sudut.toPx()))
+    }
+}

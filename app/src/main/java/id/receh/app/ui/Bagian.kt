@@ -286,13 +286,13 @@ fun Judul(s: String, m: Modifier = Modifier) = T(s, teks(17.sp, 600), m.padding(
 
 @Composable
 fun Pilihan(isi: List<Pair<String, Boolean>>, m: Modifier = Modifier, klik: (Int) -> Unit) =
-    Row(m.clip(RoundedCornerShape(24.dp)).background(W.Gelap).padding(4.dp)) {
+    Row(m.clip(RoundedCornerShape(24.dp)).background(W.Gelap).padding(4.dp).pil(isi.indexOfFirst { it.second }.coerceAtLeast(0), isi.size, W.Naik, 20.dp)) {
         isi.forEachIndexed { i, (s, aktif) -> Segmen(s, aktif) { klik(i) } }
     }
 
 @Composable
 private fun RowScope.Segmen(s: String, aktif: Boolean, klik: () -> Unit) = Box(
-    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (aktif) W.Naik else Color.Transparent)
+    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp))
         .clickable(role = Role.Tab, onClick = klik),
     Alignment.Center,
 ) { T(s, teks(sempit(15, 16.dp), if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }

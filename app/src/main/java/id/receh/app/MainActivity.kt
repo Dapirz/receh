@@ -11,8 +11,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -64,7 +74,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) bukaForm(intent)
-        setContent { vm.buku?.let { Aplikasi(vm, it) } }
+        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { vm.buku?.let { Aplikasi(vm, it) } } }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
         akar.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -99,37 +109,66 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     BackHandler(vm.tab != Tab.Catatan) { vm.tab = Tab.Catatan }
     // yang tertutup form atau lembar tidak ikut dibaca TalkBack
     val tertutup = if (vm.isian != null || vm.lembar != null) Modifier.clearAndSetSemantics { } else Modifier
-    Box(tertutup.fillMaxSize().layerBackdrop(kaca).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).geser(vm)) {
-        when (vm.tab) {
-            Tab.Catatan -> Beranda(vm, b)
-            Tab.Statistik -> Statistik(vm, b)
-            Tab.Saldo -> Saldo(vm, b)
-            Tab.Lainnya -> Lain(vm, b)
+    Box(tertutup.fillMaxSize().layerBackdrop(kaca).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).then(if (vm.tab == Tab.Statistik) Modifier.geser(vm) else Modifier)) {
+        AnimatedContent(
+            vm.tab,
+            transitionSpec = {
+                val arah = if (targetState > initialState) 1 else -1
+                fadeIn(tween(200, 40)) + slideInHorizontally(tween(320, easing = Halus)) { arah * it / 12 } togetherWith fadeOut(tween(80))
+            },
+            label = "tab",
+        ) {
+            when (it) {
+                Tab.Catatan -> Beranda(vm, b)
+                Tab.Statistik -> Statistik(vm, b)
+                Tab.Saldo -> Saldo(vm, b)
+                Tab.Lainnya -> Lain(vm, b)
+            }
         }
     }
     // supaya isi daftar tidak terbaca di celah bawah menu
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp).background(Brush.verticalGradient(0f to Color.Transparent, .55f to W.Dasar)))
-    Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.End) {
-        if (vm.tab == Tab.Catatan) Box(
-            Modifier.shadow(12.dp, CircleShape).size(62.dp).clip(CircleShape).background(W.Terang).clickable(onClickLabel = "Tambah catatan", role = Role.Button) { vm.baru() },
-            Alignment.Center,
-        ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, "Tambah catatan") }
-        Pemberitahuan(vm)
+    Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), horizontalAlignment = Alignment.End) {
+        AnimatedVisibility(vm.tab == Tab.Catatan, enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
+            Box(
+                Modifier.padding(bottom = 12.dp).shadow(12.dp, CircleShape).size(62.dp).clip(CircleShape).background(W.Terang).clickable(onClickLabel = "Tambah catatan", role = Role.Button) { vm.baru() },
+                Alignment.Center,
+            ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, "Tambah catatan") }
+        }
+        Pemberitahuan(vm, true)
         Menu(vm, kaca)
     }
-    vm.isian?.let {
-        Box(if (vm.lembar != null) Modifier.clearAndSetSemantics { } else Modifier) { Form(vm, b, it) }
-        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, 62.dp)) { Pemberitahuan(vm) }
-    }
+    LapisForm(vm, b)
+    if (vm.isian != null) Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, 62.dp)) { Pemberitahuan(vm, false) }
     LembarBawah(vm, b)
 }
 
-/** Geser kiri atau kanan untuk ganti bulan. */
+/** Form naik dari bawah saat dibuka dan turun lagi saat ditutup. */
+@Composable
+private fun LapisForm(vm: Vm, b: Buku) {
+    val f = vm.isian
+    // isi terakhir tetap digambar selama animasi menutup
+    var terakhir by remember { mutableStateOf(f) }
+    if (f != null) terakhir = f
+    AnimatedVisibility(
+        f != null, Modifier.fillMaxSize(),
+        enter = slideInVertically(tween(340, easing = Halus)) { it / 5 } + fadeIn(tween(80)),
+        exit = slideOutVertically(tween(220)) { it / 6 } + fadeOut(tween(180)),
+    ) {
+        Box(if (vm.lembar != null || f == null) Modifier.clearAndSetSemantics { } else Modifier) {
+            (f ?: terakhir)?.let { Form(vm, b, it) }
+            // sentuhan saat menutup tidak boleh membuka form lagi
+            if (f == null) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } })
+        }
+    }
+}
+
+/** Geser kiri atau kanan untuk ganti bulan di Statistik. Di Catatan, halamannya sendiri yang digeser. */
 private fun Modifier.geser(vm: Vm) = pointerInput(vm) {
     var x = 0f
     detectHorizontalDragGestures(
         onDragStart = { x = 0f },
-        onDragEnd = { if (abs(x) > 70.dp.toPx() && (vm.tab == Tab.Catatan || vm.tab == Tab.Statistik)) vm.geserBulan(if (x < 0) 1 else -1) },
+        onDragEnd = { if (abs(x) > 70.dp.toPx()) vm.geserBulan(if (x < 0) 1 else -1) },
     ) { _, d -> x += d }
 }
 
@@ -140,7 +179,7 @@ private fun Menu(vm: Vm, kaca: LayerBackdrop) = Row(
         shape = { RoundedCornerShape(34.dp) },
         effects = { vibrancy(); blur(9.dp.toPx()); lens(16.dp.toPx(), 30.dp.toPx()) },
         onDrawSurface = { drawRect(W.Atas.copy(.6f)) },
-    ).padding(6.dp),
+    ).padding(6.dp).pil(vm.tab.ordinal, Tab.entries.size, Color.White.copy(.10f), 28.dp),
 ) {
     Tab.entries.forEach { t ->
         val ya = t == vm.tab
@@ -151,7 +190,7 @@ private fun Menu(vm: Vm, kaca: LayerBackdrop) = Row(
             Tab.Lainnya -> if (ya) R.drawable.ic_dots_three_fill else R.drawable.ic_dots_three
         }
         Column(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(if (ya) Color.White.copy(.10f) else Color.Transparent)
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(28.dp))
                 .clickable(role = Role.Tab) { vm.tab = t; vm.rincian = null }.semantics { selected = ya },
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
@@ -162,17 +201,29 @@ private fun Menu(vm: Vm, kaca: LayerBackdrop) = Row(
 }
 
 @Composable
-private fun Pemberitahuan(vm: Vm) = vm.pesan?.let { p ->
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp).background(W.Tinta, RoundedCornerShape(27.dp)).padding(start = 20.dp, end = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
+private fun Pemberitahuan(vm: Vm, bawah: Boolean) {
+    val kini = vm.pesan
+    var terakhir by remember { mutableStateOf(kini) }
+    if (kini != null) terakhir = kini
+    val arah = if (bawah) 1 else -1
+    AnimatedVisibility(
+        kini != null,
+        enter = expandVertically(tween(260, easing = Halus), clip = false) + slideInVertically(tween(260, easing = Halus)) { arah * it / 2 } + fadeIn(tween(160)),
+        exit = shrinkVertically(tween(200), clip = false) + fadeOut(tween(120)),
     ) {
-        T(p.teks, teks(15.sp, 500, W.DiTerang), Modifier.weight(1f).padding(vertical = 6.dp))
-        p.urungkan?.let { u ->
-            Box(Modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button) { vm.tutupPesan(); u() }.padding(horizontal = 14.dp), Alignment.Center) { T("Urungkan", teks(15.sp, 700, W.DiTerang)) }
+        val p = terakhir ?: return@AnimatedVisibility
+        Row(
+            Modifier.padding(bottom = 12.dp).fillMaxWidth().heightIn(min = 54.dp).background(W.Tinta, RoundedCornerShape(27.dp)).padding(start = 20.dp, end = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            T(p.teks, teks(15.sp, 500, W.DiTerang), Modifier.weight(1f).padding(vertical = 6.dp))
+            p.urungkan?.let { u ->
+                // hanya sekali, walau ditekan lagi saat pesannya sedang menghilang
+                Box(Modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button) { if (vm.pesan === p) { vm.tutupPesan(); u() } }.padding(horizontal = 14.dp), Alignment.Center) { T("Urungkan", teks(15.sp, 700, W.DiTerang)) }
+            }
         }
     }
-} ?: Unit
+}
 
 @Composable
 private fun LembarBawah(vm: Vm, b: Buku) {
@@ -181,18 +232,18 @@ private fun LembarBawah(vm: Vm, b: Buku) {
     var terakhir by remember { mutableStateOf(l) }
     if (l != null) terakhir = l
     BackHandler(l != null) { vm.lembar = null }
-    AnimatedVisibility(l != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+    AnimatedVisibility(l != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(.72f)).clickable(interactionSource = null, indication = null) { vm.lembar = null })
     }
     AnimatedVisibility(
         l != null, Modifier.fillMaxSize(),
-        enter = slideInVertically(spring(.85f, Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(tween(120)), exit = slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(160)),
+        enter = slideInVertically(tween(360, easing = Halus)) { it / 2 } + fadeIn(tween(120)), exit = slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(200)),
     ) {
         Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 40.dp), Alignment.BottomCenter) {
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(W.Naik)
                     .clickable(interactionSource = null, indication = null) { }
-                    .imePadding().navigationBarsPadding().then(if (terakhir is Lembar.Cari || terakhir is Lembar.PilihFoto) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
+                    .imePadding().navigationBarsPadding().animateContentSize(tween(260, easing = Halus)).then(if (terakhir is Lembar.Cari || terakhir is Lembar.PilihFoto) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
             ) { terakhir?.let { IsiLembar(vm, b, it) } }
         }
     }

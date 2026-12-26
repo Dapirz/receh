@@ -4,6 +4,13 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.core.content.FileProvider
@@ -254,7 +261,7 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
 
 @Composable
 private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, ekor: @Composable () -> Unit = {}, klik: () -> Unit) = Row(
-    Modifier.fillMaxWidth().height(48.dp).garisBawah(if (aktif) W.Terang else W.Garis, 1.5.dp).clickable(role = Role.Button, onClick = klik),
+    Modifier.fillMaxWidth().height(48.dp).garisBawah(animateColorAsState(if (aktif) W.Terang else W.Garis, label = "garis").value, 1.5.dp).clickable(role = Role.Button, onClick = klik),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
@@ -270,7 +277,7 @@ private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: I
     if (nilai.text != isi) nilai = TextFieldValue(isi, TextRange(isi.length))
     LaunchedEffect(aktif) { if (aktif) minta.requestFocus() }
     Row(
-        Modifier.fillMaxWidth().height(48.dp).garisBawah(if (aktif) W.Terang else W.Garis, 1.5.dp).clickable(interactionSource = null, indication = null) { minta.requestFocus() },
+        Modifier.fillMaxWidth().height(48.dp).garisBawah(animateColorAsState(if (aktif) W.Terang else W.Garis, label = "garis").value, 1.5.dp).clickable(interactionSource = null, indication = null) { minta.requestFocus() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
@@ -293,10 +300,13 @@ private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: I
 }
 
 @Composable
-private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Box(
+private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = AnimatedContent(
+    f.langkah.takeIf { it == Langkah.Kategori || it == Langkah.Dompet || it == Langkah.Ke },
     Modifier.fillMaxWidth().background(W.Gelap).navigationBarsPadding().height(292.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-) {
-    when (f.langkah) {
+    transitionSpec = { fadeIn(tween(180, 50)) + slideInVertically(tween(260, easing = Halus)) { it / 14 } togetherWith fadeOut(tween(70)) },
+    label = "panel",
+) { langkah ->
+    when (langkah) {
         Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
         Langkah.Dompet -> Kisi(b.dompet.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {

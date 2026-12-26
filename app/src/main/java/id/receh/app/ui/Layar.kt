@@ -1,6 +1,16 @@
 package id.receh.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,7 +82,20 @@ private fun isiRentang(vm: Vm, b: Buku, jenis: Jenis, kategori: Long? = null): L
 
 @Composable
 fun Statistik(vm: Vm, b: Buku) {
-    vm.rincian?.let { id -> b.kategori(id)?.let { return Rincian(vm, b, it) } }
+    // posisi gulir daftar tetap ada saat kembali dari rincian
+    val daftar = rememberLazyListState()
+    AnimatedContent(
+        vm.rincian,
+        transitionSpec = {
+            val arah = if (targetState != null) 1 else -1
+            fadeIn(tween(200, 40)) + slideInHorizontally(tween(320, easing = Halus)) { arah * it / 8 } togetherWith fadeOut(tween(90)) + slideOutHorizontally(tween(320, easing = Halus)) { -arah * it / 16 }
+        },
+        label = "rincian",
+    ) { id -> b.kategori(id)?.let { Rincian(vm, b, it) } ?: RingkasanStatistik(vm, b, daftar) }
+}
+
+@Composable
+private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
     val ctx = LocalContext.current
     val masuk = vm.statistik == Jenis.Masuk
     val sebutan = if (masuk) "pemasukan" else "pengeluaran"
@@ -80,8 +103,8 @@ fun Statistik(vm: Vm, b: Buku) {
     val semua = isi.sumOf { it.sen }
     val kelompok = remember(isi) { isi.groupBy { it.kategori }.mapNotNull { (k, c) -> b.kategori(k)?.let { it to c } }.sortedByDescending { it.second.sumOf { c -> c.sen } } }
     val maks = kelompok.firstOrNull()?.second?.sumOf { it.sen } ?: 1
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
-        item {
+    LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
+        item("atas") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 PilihWaktu(vm)
                 Pilihan(listOf("Keluar" to !masuk, "Masuk" to masuk), Modifier.width(168.dp)) { vm.statistik = if (it == 0) Jenis.Keluar else Jenis.Masuk }
@@ -100,8 +123,9 @@ fun Statistik(vm: Vm, b: Buku) {
         }
         items(kelompok, key = { it.first.id }) { (k, c) ->
             val jumlah = c.sumOf { it.sen }
+            val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
             Row(
-                Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.rincian = k.id }.padding(vertical = 4.dp),
+                Modifier.animateItem().padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.rincian = k.id }.padding(vertical = 4.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 GambarKategori(k.ikon, 36.dp)
@@ -113,7 +137,7 @@ fun Statistik(vm: Vm, b: Buku) {
                         }
                         T(rp(jumlah), angka(), baris = 1)
                     }
-                    Row(Modifier.padding(top = 6.dp).fillMaxWidth((jumlah.toFloat() / maks).coerceAtLeast(.03f)).height(20.dp), Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.padding(top = 6.dp).fillMaxWidth(lebar).height(20.dp), Arrangement.spacedBy(2.dp)) {
                         c.groupBy { lembarUntuk(it.sen) }.toSortedMap().forEach { (w, a) ->
                             Box(Modifier.weight(a.sumOf { it.sen }.toFloat()).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f))
                         }
@@ -121,7 +145,8 @@ fun Statistik(vm: Vm, b: Buku) {
                 }
             }
         }
-        item {
+        item("bawah") {
+          Column(Modifier.animateItem()) {
             if (isi.isNotEmpty()) {
                 T("Warna batang menunjukkan besar tiap catatan", teks(13.sp, warna = W.Redup), Modifier.padding(top = 20.dp))
                 FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(13.dp), Arrangement.spacedBy(6.dp)) {
@@ -139,6 +164,7 @@ fun Statistik(vm: Vm, b: Buku) {
             }
             if (vm.jangka != Jangka.Bebas) Judul(if (vm.jangka == Jangka.Tahun) "Per bulan di ${vm.bulan.year}" else "Enam bulan terakhir")
             Bulanan(vm, b, vm.statistik, null)
+          }
         }
     }
 }
@@ -156,13 +182,14 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?) {
     Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(164.dp), Arrangement.spacedBy(if (setahun) 5.dp else 10.dp), Alignment.Bottom) {
         isi.forEach { (m, v) ->
             val ya = m == vm.bulan && !setahun
+            val tinggi by animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
             // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk
             Column(
                 Modifier.weight(1f).then(if (setahun) Modifier.clip(RoundedCornerShape(6.dp)).clickable(m <= YearMonth.from(vm.hariIni), role = Role.Button) { vm.bulan = m; vm.jangka = Jangka.Bulan }.semantics(true) { contentDescription = "${m.teks(vm.hariIni)}, ${rp(v)}" } else Modifier),
                 Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
             ) {
                 if (!setahun) T(if (v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni)) "libur" else ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
-                Box(Modifier.fillMaxWidth().height(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f).dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
+                Box(Modifier.fillMaxWidth().height(tinggi.dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
                 T(if (setahun) m.bln().take(1) else m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
             }
         }

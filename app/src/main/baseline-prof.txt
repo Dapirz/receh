@@ -1,0 +1,7 @@
+# Kode yang langsung dikompilasi saat dipasang, supaya gerakan pertama tidak tersendat.
+HSPLid/receh/app/**->**(**)**
+Lid/receh/app/**;
+HSPLcom/kyant/**->**(**)**
+Lcom/kyant/**;
+HSPLandroidx/compose/**->**(**)**
+Landroidx/compose/**;
