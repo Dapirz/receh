@@ -65,12 +65,12 @@ data class Isian(
     fun lembar(rupiah: Long) = if (total / 100 + rupiah > MAKS) this else copy(sen = sen + rupiah * 100)
 
     /** Isi dari saran: namanya selalu, sisanya hanya yang masih kosong. */
-    fun pakai(c: Catatan) = copy(
+    fun pakai(c: Catatan, bisa: (Long) -> Boolean = { true }) = copy(
         nama = c.nama,
         kategori = kategori ?: c.kategori,
         sen = if (total == 0L) c.sen else sen,
-        ke = if (jenis == Jenis.Transfer && dompet == null && ke == null) c.ke else ke,
-        dompet = dompet ?: c.dompet,
+        ke = if (jenis == Jenis.Transfer && dompet == null && ke == null) c.ke?.takeIf(bisa) else ke,
+        dompet = dompet ?: c.dompet.takeIf(bisa),
     )
 
     fun catatan() = Catatan(
@@ -92,6 +92,7 @@ sealed interface Lembar {
     data class PilihFoto(val kamera: () -> Unit, val galeri: () -> Unit) : Lembar
     data class IsiTempel(val lama: Tempel?) : Lembar
     data class IsiDompet(val lama: Dompet?) : Lembar
+    data class GabungDompet(val dari: Dompet) : Lembar
     data class Sesuaikan(val dompet: Dompet) : Lembar
     data class Penyesuaian(val catatan: Catatan) : Lembar
     data object AkhiriLibur : Lembar
@@ -314,8 +315,22 @@ class Vm(app: Application) : AndroidViewModel(app) {
         val n = nama.trim()
         val b = buku ?: return
         if (n.isEmpty()) return
-        if (b.dompet.any { it.id != lama?.id && it.nama.equals(n, true) }) return beri("Dompet $n sudah ada")
+        b.dompet.firstOrNull { it.id != lama?.id && it.nama.equals(n, true) }?.let { return beri(if (it in b.dompetSembunyi) "Dompet ${it.nama} ada di daftar tersembunyi" else "Dompet ${it.nama} sudah ada") }
         jalankan({ lembar = null }) { if (lama == null) tambahDompet(b.akun.id, n) else namaiDompet(lama.id, n) }
+    }
+
+    fun sembunyikanDompet(d: Dompet, ya: Boolean) = jalankan({
+        lembar = null
+        beri(if (ya) "${d.nama} disembunyikan" else "${d.nama} muncul lagi") { jalankan { sembunyikanDompet(d.id, !ya) } }
+    }) { sembunyikanDompet(d.id, ya) }
+
+    fun gabungkanDompet(dari: Dompet, ke: Dompet) {
+        lateinit var g: Gabungan
+        jalankan({
+            lembar = null
+            saring = saring.copy(dompet = saring.dompet - dari.id)
+            beri("${dari.nama} digabung ke ${ke.nama}") { jalankan { urungkanGabung(g) } }
+        }) { g = gabungkanDompet(dari.id, ke.id) }
     }
 
     fun hapusDompet(d: Dompet) = jalankan({ lembar = null }) { hapusDompet(d.id) }
@@ -341,7 +356,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
     fun akhiriLibur(asli: Long?) {
         val b = buku ?: return
         val l = b.liburAktif ?: return
-        val c = asli?.let { selisih(b.dompet.first(), it, "Selesai libur") }
+        val c = asli?.let { selisih(b.dompetAktif.first(), it, "Selesai libur") }
         jalankan({ lembar = null; beri("Selamat mencatat lagi") }) { akhiriLibur(b.akun.id, l, hariIni, c) }
     }
 

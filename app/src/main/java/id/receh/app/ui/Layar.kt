@@ -234,16 +234,16 @@ fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding =
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("Saldo", teks(18.sp, 600)); TombolAkun(vm, b) }
         Besar(total, Modifier.padding(top = 14.dp), warna = if (total < 0) W.Minus else W.Tinta)
         T("uang ${b.akun.nama} sekarang", teks(warna = W.Redup), Modifier.padding(top = 4.dp))
-        b.dompet.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {
+        b.dompetAktif.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {
             Column(Modifier.padding(top = 18.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp, 16.dp)) {
                 T("${it.nama} minus", teks(15.sp, 600, W.Minus))
                 T("Biasanya ada pemasukan yang lupa dicatat. Hitung uangmu yang asli, lalu tekan Sesuaikan.", m = Modifier.padding(top = 3.dp))
             }
         }
     }
-    items(b.dompet, key = { "d${it.id}" }) { d ->
+    items(b.dompetAktif, key = { "d${it.id}" }) { d ->
         Column(
-            Modifier.padding(top = 12.dp).fillMaxWidth().uang(W.DompetWarna[b.dompet.indexOf(d) % W.DompetWarna.size], RoundedCornerShape(20.dp), 120f)
+            Modifier.animateItem().padding(top = 12.dp).fillMaxWidth().uang(W.DompetWarna[b.dompet.indexOf(d) % W.DompetWarna.size], RoundedCornerShape(20.dp), 120f)
                 .clickable(onClickLabel = "Ubah dompet") { vm.lembar = Lembar.IsiDompet(d) }.padding(18.dp, 14.dp, 14.dp, 16.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -256,10 +256,21 @@ fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding =
             T(rp(b.saldo[d.id] ?: 0), angka(27.sp, 700), Modifier.padding(top = 8.dp), 1)
         }
     }
-    item {
+    item("bawah") {
+      Column(Modifier.animateItem()) {
         TombolPutus("Tambah dompet") { vm.lembar = Lembar.IsiDompet(null) }
+        if (b.dompetSembunyi.isNotEmpty()) {
+            Judul("Disembunyikan")
+            T("Tekan untuk memunculkannya lagi. Riwayatnya tetap ada.", teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 4.dp))
+            b.dompetSembunyi.forEach { d ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Munculkan", role = Role.Button) { vm.sembunyikanDompet(d, false) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Ik(R.drawable.ic_wallet, W.Redup); T(d.nama, teks(warna = W.Redup), baris = 1)
+                }
+            }
+        }
         Judul("Riwayat penyesuaian")
         if (sesuai.isEmpty()) T("Belum ada. Tekan Sesuaikan untuk mengisi saldo awal.", teks(warna = W.Redup))
+      }
     }
     items(sesuai, key = { it.id }) { c ->
         Row(

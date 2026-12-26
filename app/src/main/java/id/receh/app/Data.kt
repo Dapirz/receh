@@ -25,6 +25,12 @@ private const val TABEL_CATATAN = """CREATE TABLE catatan(id INTEGER PRIMARY KEY
                 nama TEXT NOT NULL, ket TEXT NOT NULL, dibuat INTEGER NOT NULL, sumber_uid TEXT, dihapus INTEGER NOT NULL DEFAULT 0,
                 CHECK((jenis = 'tf') = (ke IS NOT NULL)), CHECK(ke IS NULL OR ke <> dompet), UNIQUE(akun, sumber_uid))"""
 
+/** Yang diperlukan untuk mengurungkan penggabungan. [pindah]: tabel, kolom, dan id baris yang dipindahkan. */
+class Gabungan(
+    val dari: Long, val ke: Long, val nama: String, val arsip: Int, val arsipKe: Int,
+    val transfer: List<Long>, val aturan: List<Long>, val pindah: List<Triple<String, String, List<Long>>>,
+)
+
 /** Database di HP. Kalau skema berubah: naikkan VERSI dan tulis langkahnya di onUpgrade, jangan hapus tabel. */
 class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nama, null, VERSI) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
@@ -40,6 +46,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             "CREATE TABLE tempel(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), teks TEXT NOT NULL)",
         ).forEach(db::execSQL)
         versi3(db)
+        versi4(db)
         listOf("Akun 1" to 0xFF7748B3, "Akun 2" to 0xFFA35F22).forEach { (nama, warna) ->
             val a = db.insertOrThrow("akun", null, nilai("nama" to nama, "warna" to warna.toInt()))
             db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
@@ -60,7 +67,11 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             db.execSQL("UPDATE kategori SET urut = id")
         }
         if (lama < 3) versi3(db)
+        if (lama < 4) versi4(db)
     }
+
+    /** 0 dipakai, 1 disembunyikan, 2 sudah digabung ke dompet lain dan tidak pernah tampil. */
+    private fun versi4(db: SQLiteDatabase) = db.execSQL("ALTER TABLE dompet ADD COLUMN arsip INTEGER NOT NULL DEFAULT 0")
 
     /**
      * Catatan berulang dan foto. Aturan yang dihentikan hanya dimatikan, supaya bisa diurungkan. Foto disimpan di
@@ -84,7 +95,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         val id = akun.id.toString()
         return Buku(
             akun,
-            baca("SELECT id, nama FROM dompet WHERE akun = ? ORDER BY id", id) { Dompet(getLong(0), getString(1)) },
+            baca("SELECT id, nama, arsip FROM dompet WHERE akun = ? AND arsip < 2 ORDER BY id", id) { Dompet(getLong(0), getString(1), getInt(2) == 1) },
             baca("SELECT id, jenis, nama, ikon, arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) { Kategori(getLong(0), Jenis.dari(getString(1)), getString(2), getString(3), getInt(4) == 1) },
             baca("SELECT id, jenis, tgl, sen, kategori, dompet, ke, nama, ket, ulang, foto FROM catatan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", id) {
                 Catatan(getLong(0), Jenis.dari(getString(1)), LocalDate.parse(getString(2)), getLong(3), angka(4), getLong(5), angka(6), getString(7), getString(8), angka(9), angka(10))
@@ -200,6 +211,50 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     fun tambahDompet(akun: Long, nama: String) { writableDatabase.insertOrThrow("dompet", null, nilai("akun" to akun, "nama" to nama)) }
     fun namaiDompet(id: Long, nama: String) { writableDatabase.update("dompet", nilai("nama" to nama), "id = ?", arrayOf("$id")) }
 
+    fun sembunyikanDompet(id: Long, ya: Boolean) { writableDatabase.update("dompet", nilai("arsip" to if (ya) 1 else 0), "id = ?", arrayOf("$id")) }
+
+    /**
+     * Pindahkan semua catatan dan aturan berulang dari [dari] ke [ke]. Transfer di antara keduanya dihapus karena
+     * uangnya tidak ke mana-mana, jadi jumlah saldo keduanya tetap. Barisnya tetap ada supaya bisa diurungkan.
+     */
+    fun gabungkanDompet(dari: Long, ke: Long): Gabungan {
+        require(dari != ke)
+        val s = arrayOf("$dari", "$ke")
+        lateinit var g: Gabungan
+        writableDatabase.transaksi {
+            fun id(sql: String, vararg a: String) = baca(sql, *a) { getLong(0) }
+            val akun = id("SELECT akun FROM dompet WHERE id IN (?, ?) AND arsip < 2", *s)
+            require(akun.size == 2 && akun[0] == akun[1])
+            val antara = "((dompet = ?1 AND ke = ?2) OR (dompet = ?2 AND ke = ?1))"
+            val (nama, arsip) = baca("SELECT nama, arsip FROM dompet WHERE id = ?", "$dari") { getString(0) to getInt(1) }.first()
+            g = Gabungan(
+                dari, ke, nama, arsip, baca("SELECT arsip FROM dompet WHERE id = ?", "$ke") { getInt(0) }.first(),
+                id("SELECT id FROM catatan WHERE dihapus = 0 AND $antara", *s), id("SELECT id FROM ulang WHERE aktif = 1 AND $antara", *s),
+                listOf("catatan", "ulang").flatMap { t ->
+                    listOf(
+                        Triple(t, "dompet", id("SELECT id FROM $t WHERE dompet = ?1 AND ke IS NOT ?2", *s)),
+                        Triple(t, "ke", id("SELECT id FROM $t WHERE ke = ?1 AND dompet <> ?2", *s)),
+                    )
+                },
+            )
+            update("catatan", nilai("dihapus" to 1), "id IN (${g.transfer.joinToString()})", null)
+            update("ulang", nilai("aktif" to 0), "id IN (${g.aturan.joinToString()})", null)
+            g.pindah.forEach { (t, kolom, isi) -> update(t, nilai(kolom to ke), "id IN (${isi.joinToString()})", null) }
+            // namanya dilepas supaya bisa dipakai lagi
+            update("dompet", nilai("arsip" to 2, "nama" to "#gabung$dari"), "id = ?", arrayOf("$dari"))
+            sembunyikanDompet(ke, false)
+        }
+        return g
+    }
+
+    fun urungkanGabung(g: Gabungan) = writableDatabase.transaksi {
+        update("dompet", nilai("arsip" to g.arsip, "nama" to g.nama), "id = ?", arrayOf("${g.dari}"))
+        update("dompet", nilai("arsip" to g.arsipKe), "id = ?", arrayOf("${g.ke}"))
+        g.pindah.forEach { (t, kolom, isi) -> update(t, nilai(kolom to g.dari), "id IN (${isi.joinToString()})", null) }
+        update("catatan", nilai("dihapus" to 0), "id IN (${g.transfer.joinToString()})", null)
+        update("ulang", nilai("aktif" to 1), "id IN (${g.aturan.joinToString()})", null)
+    }
+
     /** Gagal kalau dompetnya masih dipakai catatan, dijaga oleh foreign key. Yang sudah dihapus ikut dibersihkan. */
     fun hapusDompet(id: Long) = writableDatabase.transaksi {
         delete("catatan", "dihapus = 1 AND (dompet = ? OR ke = ?)", arrayOf("$id", "$id"))
@@ -286,7 +341,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 3 }
+    companion object { const val VERSI = 4 }
 }
 
 private fun Cursor.angka(i: Int): Long? = if (isNull(i)) null else getLong(i)

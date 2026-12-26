@@ -144,11 +144,49 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         is Lembar.IsiDompet -> {
             var isi by remember { mutableStateOf(l.lama?.nama.orEmpty()) }
             Kepala(vm, if (l.lama == null) "Dompet baru" else "Ubah dompet")
-            Kotak(isi, "Misalnya GoPay", selesai = { vm.simpanDompet(l.lama, isi) }) { isi = it.take(20) }
+            Kotak(isi, "Misalnya GoPay", l.lama == null, selesai = { vm.simpanDompet(l.lama, isi) }) { isi = it.take(20) }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 // dompet yang sudah punya catatan tidak bisa dihapus supaya riwayatnya utuh
-                if (l.lama != null && b.dompet.size > 1 && (b.catatan + b.ulang.map { it.isi }).none { it.dompet == l.lama.id || it.ke == l.lama.id }) Tombol("Hapus", utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
+                if (l.lama != null && b.dompet.any { it.id != l.lama.id && !it.arsip } && (b.catatan + b.ulang.map { it.isi }).none { it.dompet == l.lama.id || it.ke == l.lama.id }) Tombol("Hapus", utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
                 Tombol("Simpan", Modifier.weight(1f), aktif = isi.isNotBlank()) { vm.simpanDompet(l.lama, isi) }
+            }
+            if (l.lama != null) {
+                val d = l.lama
+                val saldo = b.saldo[d.id] ?: 0
+                val alasan = when {
+                    b.dompet.none { it.id != d.id && !it.arsip } -> "Ini satu-satunya dompet, jadi tidak bisa disembunyikan atau digabung."
+                    saldo != 0L -> "Belum bisa disembunyikan karena masih berisi ${rp(saldo)}. Pindahkan dulu lewat Transfer, atau tekan Sesuaikan."
+                    b.ulang.any { it.isi.dompet == d.id || it.isi.ke == d.id } -> "Belum bisa disembunyikan karena masih dipakai catatan berulang."
+                    else -> null
+                }
+                Row(Modifier.padding(top = 9.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+                    Tombol("Sembunyikan", Modifier.weight(1f), false, alasan == null, latar = W.Dasar) { vm.sembunyikanDompet(d, true) }
+                    Tombol("Gabungkan", Modifier.weight(1f), false, b.dompetAktif.any { it.id != d.id }, latar = W.Dasar) { vm.lembar = Lembar.GabungDompet(d) }
+                }
+                T(alasan ?: "Yang disembunyikan tidak muncul di pilihan, riwayatnya tetap ada.", teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
+            }
+        }
+        is Lembar.GabungDompet -> {
+            val d = l.dari
+            var ke by remember(d) { mutableStateOf(b.dompetAktif.filter { it.id != d.id }.singleOrNull()) }
+            Kepala(vm, "Gabungkan ${d.nama}")
+            Penjelasan("Pilih dompet yang menerima semua catatan ${d.nama}.")
+            FlowRow(Modifier.padding(top = 12.dp).fillMaxWidth(), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
+                b.dompetAktif.filter { it.id != d.id }.forEach { x -> Cip(x.nama, x == ke) { ke = x } }
+            }
+            ke?.let { x ->
+                val punya = b.catatan.filter { it.dompet == d.id || it.ke == d.id }
+                val antara = punya.count { it.jenis == Jenis.Transfer && (it.dompet == x.id || it.ke == x.id) }
+                val a = b.saldo[x.id] ?: 0
+                T("Saldo ${x.nama} dari ${rp(a)} menjadi ${rp(a + (b.saldo[d.id] ?: 0))}", teks(15.sp, 600), Modifier.padding(top = 16.dp))
+                T(
+                    "${ribu(punya.size - antara)} catatan dipindahkan" + (if (antara > 0) ", dan ${ribu(antara)} transfer di antara keduanya dihapus karena uangnya tidak ke mana-mana" else "") + ". Setelah itu ${d.nama} hilang dari daftar. Hanya bisa diurungkan sesaat setelahnya.",
+                    teks(warna = W.Redup), Modifier.padding(top = 4.dp),
+                )
+            }
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                Tombol("Batal", utama = false, latar = W.Dasar) { vm.lembar = Lembar.IsiDompet(d) }
+                Tombol("Gabungkan", Modifier.weight(1f), aktif = ke != null) { ke?.let { vm.gabungkanDompet(d, it) } }
             }
         }
         is Lembar.Sesuaikan -> {
@@ -252,7 +290,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         }
         Lembar.AkhiriLibur -> {
             var isi by remember { mutableStateOf("") }
-            val d = b.dompet.first()
+            val d = b.dompetAktif.first()
             Kepala(vm, "Selesai libur?")
             Penjelasan("Berapa uangmu di ${d.nama} sekarang? Pengeluaran selama libur tidak perlu diisi satu-satu.")
             val simpan = { isi.toLongOrNull()?.let { vm.akhiriLibur(it * 100) }; Unit }

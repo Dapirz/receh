@@ -247,4 +247,60 @@ class DataTest {
         f.writeText("bukan foto"); assertThrows(GagalBaca::class.java) { kecilkanFoto(ctx, android.net.Uri.fromFile(f)) }
         f.delete()
     }
+
+    private fun mentah(): String {
+        val s = StringBuilder()
+        listOf("dompet", "catatan", "ulang").forEach { t -> d.readableDatabase.rawQuery("SELECT * FROM $t ORDER BY id", null).use { c -> while (c.moveToNext()) s.append(t).append((0 until c.columnCount).map { c.getString(it) }).append('\n') } }
+        return s.toString()
+    }
+
+    @Test fun gabungkanDompetDanUrungkan() {
+        val i = akun(0).id
+        listOf("GoPay", "Dana").forEach { d.tambahDompet(i, it) }
+        val (cash, gopay, dana) = d.buku(akun(0)).dompet
+        val food = d.buku(akun(0)).kategori.first().id
+        fun catat(j: Jenis, sen: Long, dari: Dompet, ke: Dompet? = null) = d.tambah(i, Catatan(0, j, kini, sen, if (j == Jenis.Keluar) food else null, dari.id, ke?.id, "x", ""))
+        catat(Jenis.Sesuai, 500_00, cash); catat(Jenis.Sesuai, -20_00, gopay)
+        catat(Jenis.Transfer, 200_00, cash, gopay); catat(Jenis.Transfer, 30_00, gopay, cash)
+        catat(Jenis.Transfer, 50_00, gopay, dana); catat(Jenis.Transfer, 5_00, dana, gopay)
+        catat(Jenis.Keluar, 40_00, gopay)
+        d.hapus(i, catat(Jenis.Transfer, 7_00, cash, gopay)); d.hapus(i, catat(Jenis.Keluar, 9_00, gopay))
+        val pindah = d.buatAturan(i, Catatan(0, Jenis.Keluar, kini, 10_00, food, gopay.id, null, "tiap", ""), Pola.Bulan1, kini)
+        d.buatAturan(i, Catatan(0, Jenis.Transfer, kini, 11_00, null, cash.id, gopay.id, "isi", ""), Pola.Bulan1, kini)
+        val asal = mentah(); val sebelum = d.buku(akun(0))
+
+        val g = d.gabungkanDompet(gopay.id, cash.id)
+        val b = d.buku(akun(0))
+        assertEquals(listOf("Cash", "Dana"), b.dompet.map { it.nama })
+        assertEquals(sebelum.saldo.getValue(cash.id) + sebelum.saldo.getValue(gopay.id), b.saldo[cash.id])
+        assertEquals(sebelum.saldo[dana.id], b.saldo[dana.id])
+        assertEquals("hanya dua transfer antara keduanya yang hilang", sebelum.catatan.size - 2, b.catatan.size)
+        assertEquals(sebelum.catatan.jumlah(Jenis.Keluar), b.catatan.jumlah(Jenis.Keluar))
+        assertEquals(listOf(pindah), b.ulang.map { it.id }); assertEquals(cash.id, b.ulang.single().isi.dompet)
+        assertEquals(cash.id, d.catatUlang(kini.plusMonths(1)).single().dompet)
+        d.readableDatabase.rawQuery("PRAGMA foreign_key_check", null).use { assertEquals(0, it.count) }
+        // namanya bisa dipakai lagi setelah digabung
+        d.tambahDompet(i, "GoPay"); d.hapusDompet(d.buku(akun(0)).dompet.last().id)
+
+        d.batalkan(d.buku(akun(0)).catatan.first().id); d.writableDatabase.execSQL("DELETE FROM catatan WHERE tgl > '$kini'"); d.writableDatabase.execSQL("UPDATE ulang SET terakhir = '$kini'")
+        d.urungkanGabung(g)
+        assertEquals("sama persis seperti sebelum digabung", asal, mentah())
+        assertThrows(IllegalArgumentException::class.java) { d.gabungkanDompet(cash.id, d.buku(akun(1)).dompet.first().id) }
+        assertEquals("yang ditolak tidak mengubah apa pun", asal, mentah())
+    }
+
+    @Test fun sembunyikanDompet() {
+        val i = akun(0).id
+        d.tambahDompet(i, "GoPay"); val gopay = d.buku(akun(0)).dompet.last()
+        d.sembunyikanDompet(gopay.id, true)
+        var b = d.buku(akun(0))
+        assertEquals(listOf("Cash"), b.dompetAktif.map { it.nama }); assertEquals(listOf("GoPay"), b.dompetSembunyi.map { it.nama })
+        // begitu berisi uang, misalnya dari impor, muncul lagi
+        d.tambah(i, Catatan(0, Jenis.Sesuai, kini, 5_00, null, gopay.id, null, "x", ""))
+        b = d.buku(akun(0))
+        assertEquals(2, b.dompetAktif.size); assertEquals(0, b.dompetSembunyi.size); assertEquals("GoPay", b.namaDompet(gopay.id))
+        // digabung ke yang tersembunyi tidak menyisakan akun tanpa dompet
+        d.gabungkanDompet(b.dompet.first().id, gopay.id)
+        assertEquals(listOf(false), d.buku(akun(0)).dompet.map { it.arsip })
+    }
 }

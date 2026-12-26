@@ -16,7 +16,7 @@ enum class Jenis(val kode: String) {
 }
 
 data class Akun(val id: Long, val nama: String, val warna: Int)
-data class Dompet(val id: Long, val nama: String)
+data class Dompet(val id: Long, val nama: String, val arsip: Boolean = false)
 data class Kategori(val id: Long, val jenis: Jenis, val nama: String, val ikon: String, val arsip: Boolean = false)
 data class Libur(val id: Long, val mulai: LocalDate, val selesai: LocalDate?)
 data class Tempel(val id: Long, val teks: String)
@@ -53,6 +53,9 @@ class Buku(
     private val perBulan = catatan.groupBy { YearMonth.from(it.tgl) }
 
     val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan)
+    /** Yang bisa dipilih. Dompet tersembunyi yang ternyata berisi uang muncul lagi, supaya tidak ada saldo yang hilang dari pandangan. */
+    val dompetAktif = dompet.filter { !it.arsip || saldo[it.id] != 0L }
+    val dompetSembunyi = dompet - dompetAktif.toSet()
     val terlihat = catatan.count { it.jenis != Jenis.Sesuai }
     val pertama: LocalDate? = awal ?: catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
     val liburAktif = libur.firstOrNull { it.selesai == null }

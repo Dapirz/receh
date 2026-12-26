@@ -184,7 +184,7 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>, bulan: Yea
             Column(Modifier.animateItem().padding(top = 24.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp)) {
                 T("Isi uangmu sekarang dulu", teks(17.sp, 600))
                 T("Biar saldonya benar dari awal dan tidak langsung minus.", teks(warna = W.Redup), Modifier.padding(top = 4.dp, bottom = 14.dp))
-                Tombol("Isi uang di ${b.dompet.first().nama}", Modifier.fillMaxWidth()) { vm.lembar = Lembar.Sesuaikan(b.dompet.first()) }
+                Tombol("Isi uang di ${b.dompetAktif.first().nama}", Modifier.fillMaxWidth()) { vm.lembar = Lembar.Sesuaikan(b.dompetAktif.first()) }
                 Tombol("Pindah dari Money Manager", Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.MulaiImpor }
             }
         }

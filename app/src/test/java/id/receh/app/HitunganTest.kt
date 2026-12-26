@@ -161,6 +161,12 @@ class HitunganTest {
         assertEquals(3, b.saring(Saring()).catatan.size)
     }
 
+    @Test fun `saran tidak memilih dompet tersembunyi`() {
+        val lama = c(Jenis.Keluar, 10, "Kopi")
+        assertEquals(1L, Isian(tgl = kini).pakai(lama).dompet)
+        assertEquals(null, Isian(tgl = kini).pakai(lama) { it != 1L }.dompet)
+    }
+
     @Test fun `pencarian dengan periode dompet kategori dan jumlah`() {
         val b = buku(listOf(c(Jenis.Keluar, 10_000, "Nasi", d("2026-11-01")), c(Jenis.Keluar, 25_000, "Nasi"), c(Jenis.Keluar, 90_000, "Sepatu", kat = 7), c(Jenis.Sesuai, 25_000, "Nasi")))
         assertTrue(Cari(q = "  ").hasil(b).isEmpty())

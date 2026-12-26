@@ -194,7 +194,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
             ) {
                 hasil.forEach { c ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { ubah(f.pakai(c)) }.padding(horizontal = 12.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { ubah(f.pakai(c) { id -> b.dompetAktif.any { it.id == id } }) }.padding(horizontal = 12.dp),
                         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                     ) {
                         T(tandai(c.nama, f.nama.trim()), teks(15.sp, 500), Modifier.weight(1f), 1)
@@ -308,9 +308,9 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
 ) { langkah ->
     when (langkah) {
         Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
-        Langkah.Dompet -> Kisi(b.dompet.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
+        Langkah.Dompet -> Kisi(b.dompetAktif.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {
-            val lain = b.dompet.filter { it.id != f.dompet }
+            val lain = b.dompetAktif.filter { it.id != f.dompet }
             if (lain.isEmpty()) Kosong("Baru ada satu dompet. Tambah dulu lewat menu Saldo.")
             else Kisi(lain.map { Triple(it.id, it.nama, null) }, f.ke) { lanjut(f.copy(ke = it)) }
         }
