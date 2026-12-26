@@ -42,7 +42,7 @@ private fun Modifier.langsungKetik(ya: Boolean): Modifier {
 }
 
 @Composable
-private fun Kotak(isi: String, label: String, langsung: Boolean = true, sebaris: Boolean = true, selesai: () -> Unit = {}, ubah: (String) -> Unit) = BasicTextField(
+fun Kotak(isi: String, label: String, langsung: Boolean = true, sebaris: Boolean = true, selesai: () -> Unit = {}, ubah: (String) -> Unit) = BasicTextField(
     isi, ubah,
     Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Dasar, RoundedCornerShape(14.dp)).langsungKetik(langsung).padding(16.dp).semantics { contentDescription = label },
     textStyle = teks(17.sp), singleLine = sebaris, cursorBrush = SolidColor(W.Terang),
@@ -53,9 +53,9 @@ private fun Kotak(isi: String, label: String, langsung: Boolean = true, sebaris:
 
 /** Kolom uang: yang disimpan hanya angkanya, titiknya cuma tampilan. */
 @Composable
-private fun KotakUang(isi: String, label: String, selesai: () -> Unit, ubah: (String) -> Unit) = BasicTextField(
+fun KotakUang(isi: String, label: String, selesai: () -> Unit, langsung: Boolean = true, ubah: (String) -> Unit) = BasicTextField(
     isi, { t -> ubah(t.filter { it in '0'..'9' }.trimStart('0').take(9).ifEmpty { if (t.any { it == '0' }) "0" else "" }) },
-    Modifier.padding(top = 14.dp).fillMaxWidth().background(W.Dasar, RoundedCornerShape(14.dp)).langsungKetik(true).padding(16.dp).semantics { contentDescription = label },
+    Modifier.padding(top = 14.dp).fillMaxWidth().background(W.Dasar, RoundedCornerShape(14.dp)).langsungKetik(langsung).padding(16.dp).semantics { contentDescription = label },
     textStyle = angka(26.sp, 600), singleLine = true, cursorBrush = SolidColor(W.Terang),
     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
     keyboardActions = KeyboardActions(onDone = { selesai() }),
@@ -113,22 +113,24 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Tombol("Simpan nama", tombol, aktif = nama.isNotBlank()) { vm.namaiAkun(nama) }
         }
         Lembar.Cari -> {
-            var q by remember { mutableStateOf("") }
-            val hasil = remember(b, q) {
-                val k = q.trim()
-                if (k.isEmpty()) emptyList() else b.catatan.filter { it.jenis != Jenis.Sesuai && "${b.judul(it)} ${it.ket} ${b.tempat(it)}".contains(k, true) }
-            }
             Kepala(vm, "Cari")
-            Kotak(q, "Catatan, keterangan, atau kategori") { q = it.take(60) }
-            T(
-                when {
-                    q.isBlank() -> "Ketik untuk mencari di semua bulan."
-                    hasil.isEmpty() -> "Tidak ditemukan"
-                    else -> "${hasil.size} catatan, keluar ${rp(hasil.jumlah(Jenis.Keluar))}"
-                },
-                teks(warna = W.Redup), Modifier.padding(top = 12.dp, bottom = 4.dp),
-            )
-            LazyColumn(Modifier.height(320.dp)) { items(hasil, key = { it.id }) { c -> Baris(b, c, c.tgl.teks(vm.hariIni)) { vm.buka(c) } } }
+            IsiCari(vm, b)
+        }
+        Lembar.Filter -> { Kepala(vm, "Filter"); IsiFilter(vm, b) }
+        Lembar.PilihPola -> { Kepala(vm, "Berulang"); IsiPola(vm) }
+        Lembar.DaftarUlang -> { Kepala(vm, "Catatan berulang"); IsiDaftarUlang(vm, b) }
+        is Lembar.PilihFoto -> { Kepala(vm, "Foto"); IsiFoto(vm, l) }
+        is Lembar.AturUlang -> {
+            val u = l.aturan
+            var isi by remember { mutableStateOf("${u.isi.sen / 100}") }
+            Kepala(vm, b.judul(u.isi))
+            Penjelasan("${u.pola.teks}, berikutnya ${u.berikut.teks(vm.hariIni)}. Mengubah jumlah tidak mengubah yang sudah tercatat.")
+            val simpan = { isi.toLongOrNull()?.takeIf { it > 0 }?.let { vm.ubahAturan(u, it * 100) }; Unit }
+            KotakUang(isi, "Jumlah", simpan, false) { isi = it }
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                Tombol("Hentikan", utama = false, latar = W.Dasar) { vm.hentikan(u) }
+                Tombol("Simpan", Modifier.weight(1f), aktif = (isi.toLongOrNull() ?: 0) > 0, klik = simpan)
+            }
         }
         is Lembar.IsiTempel -> {
             var isi by remember { mutableStateOf(l.lama?.teks.orEmpty()) }
@@ -145,7 +147,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Kotak(isi, "Misalnya GoPay", selesai = { vm.simpanDompet(l.lama, isi) }) { isi = it.take(20) }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 // dompet yang sudah punya catatan tidak bisa dihapus supaya riwayatnya utuh
-                if (l.lama != null && b.dompet.size > 1 && b.catatan.none { it.dompet == l.lama.id || it.ke == l.lama.id }) Tombol("Hapus", utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
+                if (l.lama != null && b.dompet.size > 1 && (b.catatan + b.ulang.map { it.isi }).none { it.dompet == l.lama.id || it.ke == l.lama.id }) Tombol("Hapus", utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
                 Tombol("Simpan", Modifier.weight(1f), aktif = isi.isNotBlank()) { vm.simpanDompet(l.lama, isi) }
             }
         }

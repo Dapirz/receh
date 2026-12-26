@@ -95,14 +95,14 @@ fun TombolIkon(@DrawableRes id: Int, label: String, m: Modifier = Modifier, akti
     ) { Ik(id, label = label) }
 
 @Composable
-fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, klik: () -> Unit) {
+fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, keterangan: String = "Hapus", klik: () -> Unit) {
     val warna = if (utama) W.DiTerang else W.Tinta
     Row(
         m.heightIn(min = 52.dp).alpha(if (aktif) 1f else .4f).clip(RoundedCornerShape(26.dp)).background(if (utama) W.Terang else latar)
             .clickable(aktif, role = Role.Button, onClick = klik).padding(horizontal = 18.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
-        if (ikon != null) Ik(ikon, warna, 20.dp, if (s.isEmpty()) "Hapus" else null)
+        if (ikon != null) Ik(ikon, warna, 20.dp, if (s.isEmpty()) keterangan else null)
         if (ikon != null && s.isNotEmpty()) Spacer(Modifier.width(7.dp))
         if (s.isNotEmpty()) T(s, teks(16.sp, 600, warna), baris = 1)
     }
@@ -227,6 +227,13 @@ private fun judul(b: Buku, c: Catatan, tambahan: Color) = buildAnnotatedString {
     if (c.ket.isNotBlank()) withStyle(SpanStyle(tambahan, 14.sp, androidx.compose.ui.text.font.FontWeight(400))) { append("  " + c.ket) }
 }
 
+/** Tanda kecil untuk catatan yang berulang atau punya foto. */
+@Composable
+private fun Tanda(b: Buku, c: Catatan, warna: Color) {
+    if (b.aturan(c) != null) Ik(R.drawable.ic_repeat, warna, 15.dp, "Berulang")
+    if (c.foto != null) Ik(R.drawable.ic_image, warna, 16.dp, "Ada foto")
+}
+
 private fun jumlah(c: Catatan) = if (c.jenis == Jenis.Masuk) plus(c.sen) else AnnotatedString(rp(c.sen))
 
 /** Jumlah dengan tanda plus. Plus di huruf Anybody terlalu kecil, jadi dipinjam dari Onest. */
@@ -244,7 +251,7 @@ fun Baris(b: Buku, c: Catatan, tambahan: String? = null, klik: () -> Unit) = Row
     Box(Modifier.size(5.dp, 32.dp).background(warnaCatatan(c), RoundedCornerShape(3.dp)))
     GambarCatatan(b, c, 30.dp)
     Column(Modifier.weight(1f)) {
-        T(judul(b, c, W.Redup), teks(15.sp, 500), baris = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { T(judul(b, c, W.Redup), teks(15.sp, 500), Modifier.weight(1f, false), 1); Tanda(b, c, W.Redup) }
         T(listOfNotNull(b.tempat(c), tambahan).joinToString(", "), teks(13.sp, warna = W.Redup), baris = 1)
     }
     T(jumlah(c), angka(16.sp, 500, if (c.jenis == Jenis.Masuk) W.Masuk else W.Tinta), baris = 1)
@@ -264,6 +271,7 @@ fun Tumpukan(b: Buku, isi: List<Catatan>, klik: (Catatan) -> Unit) = Column(Modi
             Row(Modifier.height(50.dp).weight(1f), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
                 GambarCatatan(b, c, 30.dp)
                 T(judul(b, c, Color.White.copy(.88f)), teks(16.sp, 600, Color.White), Modifier.weight(1f), 1)
+                Tanda(b, c, Color.White)
                 T(jumlah(c), angka(18.sp, 600, Color.White), baris = 1)
             }
         }
@@ -287,4 +295,4 @@ private fun RowScope.Segmen(s: String, aktif: Boolean, klik: () -> Unit) = Box(
     Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (aktif) W.Naik else Color.Transparent)
         .clickable(role = Role.Tab, onClick = klik),
     Alignment.Center,
-) { T(s, teks(15.sp, if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }
+) { T(s, teks(sempit(15, 16.dp), if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }

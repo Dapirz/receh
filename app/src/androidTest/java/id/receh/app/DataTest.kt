@@ -151,7 +151,9 @@ class DataTest {
         val b = d.buku(akun(0))
         assertEquals(listOf("Sarapan" to 15_000_00L), b.catatan.map { it.nama to it.sen })
         assertEquals(18, b.kategori.size); assertEquals("Food", b.kategori.first().nama)
-        d.hapus(b.akun.id, b.catatan.single().id)
+        val s = d.simpan(b.akun.id, b.catatan.single(), Pola.Harian, byteArrayOf(1))
+        assertEquals(s, d.buku(akun(0)).catatan.single())
+        d.hapus(b.akun.id, s.id)
         assertEquals(0, d.buku(akun(0)).catatan.size)
     }
 
@@ -166,5 +168,83 @@ class DataTest {
         b = d.buku(akun(0)); assertEquals("Kopi", b.kategori.last().nama)
         d.urutkanKategori(b.kategori.map { it.id }.reversed())
         assertEquals("Kopi", d.buku(akun(0)).kategori.first().nama)
+    }
+
+    @Test fun berulangTercatatSekaliDenganTanggalAsli() {
+        val a = d.buku(akun(0)); val i = a.akun.id
+        val s = d.simpan(i, c(a, 800_000_00, "Kos").copy(tgl = LocalDate.of(2026, 10, 31)), Pola.Bulan1, null)
+        // HP mati dua bulan: yang terlewat dicatat dengan tanggal aslinya
+        assertEquals(listOf(LocalDate.of(2026, 11, 30)), d.catatUlang(kini).map { it.tgl })
+        assertEquals("tidak dobel", 0, d.catatUlang(kini).size)
+        assertEquals(listOf(LocalDate.of(2026, 12, 31)), d.catatUlang(LocalDate.of(2027, 1, 1)).map { it.tgl })
+        val u = d.buku(akun(0)).ulang.single()
+        assertEquals(LocalDate.of(2027, 1, 31), u.berikut)
+        // yang dibatalkan tidak muncul lagi
+        d.batalkan(d.buku(akun(0)).catatan.first().id)
+        assertEquals(0, d.catatUlang(LocalDate.of(2027, 1, 1)).size)
+        assertEquals(2, d.buku(akun(0)).catatan.size)
+        // jumlah baru hanya untuk yang berikutnya
+        d.aturUlang(u.copy(isi = u.isi.copy(sen = 850_000_00)))
+        assertEquals(850_000_00L, d.catatUlang(LocalDate.of(2027, 1, 31)).single().sen)
+        assertEquals(800_000_00L, d.buku(akun(0)).catatan.last().sen)
+        d.hentikan(u.id)
+        assertEquals(0, d.catatUlang(LocalDate.of(2027, 12, 31)).size)
+        assertEquals("akun lain tidak tersentuh", 0, d.buku(akun(1)).catatan.size)
+        d.batalkanAturan(s.ulang!!)
+        assertEquals(0, d.buku(akun(0)).catatan.size)
+    }
+
+    @Test fun ubahPolaDanDompetDipakaiAturan() {
+        val a = d.buku(akun(0)); val i = a.akun.id
+        val s = d.simpan(i, c(a, 100), Pola.Harian, null)
+        d.simpan(i, s.copy(sen = 200), Pola.Bulan1, null)
+        assertEquals(Pola.Bulan1, d.aturan(i).single().pola)
+        d.simpan(i, s, null, null)
+        assertEquals(0, d.aturan(i).size)
+        // dijadwalkan saja, belum ada catatan
+        val dompet = d.run { tambahDompet(i, "Dana"); buku(akun(0)).dompet.last().id }
+        val u = d.buatAturan(i, c(a, 300).copy(tgl = kini.plusDays(3), dompet = dompet), Pola.Minggu1, kini.plusDays(2))
+        assertEquals(0, d.catatUlang(kini.plusDays(2)).size)
+        assertThrows(SQLiteConstraintException::class.java) { d.hapusDompet(dompet) }
+        d.hentikan(u); d.hapusDompet(dompet)
+        assertEquals(1, d.buku(akun(0)).dompet.size)
+    }
+
+    @Test fun duaKoneksiBersamaanTidakDobel() {
+        val a = d.buku(akun(0))
+        d.simpan(a.akun.id, c(a, 100).copy(tgl = kini.minusDays(30)), Pola.Harian, null)
+        val n = java.util.concurrent.atomic.AtomicInteger()
+        (1..2).map { Thread { Data(ctx, "tes.db").use { n.addAndGet(it.catatUlang(kini).size) } }.apply { start() } }.forEach { it.join() }
+        assertEquals(30, n.get()); assertEquals(31, d.buku(akun(0)).catatan.size)
+    }
+
+    @Test fun fotoIkutCadanganDanDibersihkan() {
+        val a = d.buku(akun(0)); val i = a.akun.id
+        val gambar = ByteArray(1_490_000) { (it % 251).toByte() }
+        val s = d.simpan(i, c(a, 100), null, gambar)
+        org.junit.Assert.assertArrayEquals(gambar, d.foto(s.foto!!))
+        val f = java.io.File(ctx.cacheDir, "uji-foto.db"); d.cadangkan(f)
+        // diganti: yang lama masih ada untuk Urungkan, lalu dibersihkan
+        val baru = d.simpan(i, s, null, byteArrayOf(1, 2))
+        assertEquals(gambar.size, d.foto(s.foto!!)!!.size)
+        d.bersihkanFoto(); assertNull(d.foto(s.foto!!)); assertEquals(2, d.foto(baru.foto!!)!!.size)
+        d.hapus(i, s.id); d.bersihkanFoto(); assertNull(d.foto(baru.foto!!))
+        d.close(); Cadangan.pulihkan(ctx, Cadangan.periksa(ctx, f.inputStream()), "tes.db"); d = Data(ctx, "tes.db")
+        org.junit.Assert.assertArrayEquals(gambar, d.foto(d.buku(akun(0)).catatan.single().foto!!))
+        f.delete()
+    }
+
+    @Test fun fotoBesarDikecilkan() {
+        val f = java.io.File(ctx.cacheDir, "uji.jpg")
+        val b = android.graphics.Bitmap.createBitmap(4000, 3000, android.graphics.Bitmap.Config.ARGB_8888)
+        val acak = java.util.Random(1); val titik = IntArray(4000 * 3000) { acak.nextInt() or (0xFF shl 24) }
+        b.setPixels(titik, 0, 4000, 0, 0, 4000, 3000)
+        f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        val h = kecilkanFoto(ctx, android.net.Uri.fromFile(f))
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(h, 0, h.size, o)
+        assertEquals(1600, o.outWidth); assertEquals(1200, o.outHeight); assert(h.size < 1_500_000)
+        f.writeText("bukan foto"); assertThrows(GagalBaca::class.java) { kecilkanFoto(ctx, android.net.Uri.fromFile(f)) }
+        f.delete()
     }
 }

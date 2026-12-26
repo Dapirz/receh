@@ -38,41 +38,65 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import java.time.LocalDate
 import java.time.LocalTime
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.YearMonth
 
+/** Judul waktu di Statistik: bulan, tahun, atau dua tanggal yang bisa diganti. */
+@Composable
+private fun PilihWaktu(vm: Vm) = when (vm.jangka) {
+    Jangka.Tahun -> Row(verticalAlignment = Alignment.CenterVertically) {
+        TombolIkon(R.drawable.ic_caret_left, "Tahun sebelumnya", Modifier.offset(x = (-12).dp)) { vm.geserTahun(-1) }
+        T("${vm.bulan.year}", teks(18.sp, 600), Modifier.offset(x = (-10).dp), 1)
+        TombolIkon(R.drawable.ic_caret_right, "Tahun berikutnya", Modifier.offset(x = (-8).dp), vm.bulan.year < vm.hariIni.year) { vm.geserTahun(1) }
+    }
+    Jangka.Bebas -> T("Rentang bebas", teks(18.sp, 600))
+    else -> PilihBulan(vm)
+}
+
+private fun Vm.sebutWaktu() = when (jangka) {
+    Jangka.Bulan -> "di ${bulan.teks(hariIni)}"
+    Jangka.Tahun -> "sepanjang ${bulan.year}"
+    Jangka.Bebas -> "dalam ${ribu(java.time.temporal.ChronoUnit.DAYS.between(dari, sampai).toInt() + 1)} hari"
+    Jangka.Minggu -> if (rentang.second == hariIni) "dalam 7 hari terakhir" else "di minggu terakhir ${bulan.teks(hariIni)}"
+}
+
+/** Catatan bernilai di rentang yang dipilih. Yang nol dibuang karena tidak punya bagian di grafik. */
+@Composable
+private fun isiRentang(vm: Vm, b: Buku, jenis: Jenis, kategori: Long? = null): List<Catatan> {
+    val (dari, sampai) = vm.rentang
+    return remember(b, dari, sampai, jenis, kategori) { b.catatan.filter { it.jenis == jenis && it.sen > 0 && it.tgl in dari..sampai && (kategori == null || it.kategori == kategori) } }
+}
+
 @Composable
 fun Statistik(vm: Vm, b: Buku) {
     vm.rincian?.let { id -> b.kategori(id)?.let { return Rincian(vm, b, it) } }
-    val akhir = minOf(vm.bulan.atEndOfMonth(), vm.hariIni)
-    val isi = remember(b, vm.bulan, vm.mingguan, vm.hariIni) {
-        if (vm.mingguan) b.catatan.filter { it.jenis == Jenis.Keluar && it.tgl > akhir.minusDays(7) && it.tgl <= akhir }
-        else b.bulan(vm.bulan).filter { it.jenis == Jenis.Keluar }
-    }
+    val ctx = LocalContext.current
+    val masuk = vm.statistik == Jenis.Masuk
+    val sebutan = if (masuk) "pemasukan" else "pengeluaran"
+    val isi = isiRentang(vm, b, vm.statistik)
     val semua = isi.sumOf { it.sen }
     val kelompok = remember(isi) { isi.groupBy { it.kategori }.mapNotNull { (k, c) -> b.kategori(k)?.let { it to c } }.sortedByDescending { it.second.sumOf { c -> c.sen } } }
     val maks = kelompok.firstOrNull()?.second?.sumOf { it.sen } ?: 1
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                PilihBulan(vm)
-                Pilihan(listOf("Minggu" to vm.mingguan, "Bulan" to !vm.mingguan), Modifier.width(168.dp)) { vm.mingguan = it == 0 }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                PilihWaktu(vm)
+                Pilihan(listOf("Keluar" to !masuk, "Masuk" to masuk), Modifier.width(168.dp)) { vm.statistik = if (it == 0) Jenis.Keluar else Jenis.Masuk }
+            }
+            Pilihan(Jangka.entries.map { it.judul to (it == vm.jangka) }, Modifier.padding(top = 8.dp).fillMaxWidth()) { vm.jangka = Jangka.entries[it] }
+            if (vm.jangka == Jangka.Bebas) Row(Modifier.padding(top = 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                TombolTanggal("Dari", vm.dari, vm, Modifier.weight(1f)) { pilihTanggal(ctx, vm.dari, vm.sampai) { vm.dari = it } }
+                TombolTanggal("Sampai", vm.sampai, vm, Modifier.weight(1f)) { pilihTanggal(ctx, vm.sampai, vm.hariIni, vm.dari) { vm.sampai = it } }
             }
             val atas = kelompok.firstOrNull()
             T(
-                if (atas == null) "Belum ada pengeluaran" else "${atas.first.nama} paling besar, ${(maks * 100 + semua / 2) / semua}% dari pengeluaran",
+                if (atas == null) "Belum ada $sebutan" else "${atas.first.nama} paling besar, ${(maks * 100 + semua / 2) / semua}% dari $sebutan",
                 angka(27.sp, 700), Modifier.padding(top = 16.dp),
             )
-            T(
-                "Rp ${rp(semua)} " + when {
-                    !vm.mingguan -> "di ${vm.bulan.teks(vm.hariIni)}"
-                    akhir == vm.hariIni -> "dalam 7 hari terakhir"
-                    else -> "di minggu terakhir ${vm.bulan.teks(vm.hariIni)}"
-                },
-                teks(warna = W.Redup), Modifier.padding(top = 6.dp),
-            )
+            T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
         }
         items(kelompok, key = { it.first.id }) { (k, c) ->
             val jumlah = c.sumOf { it.sen }
@@ -108,53 +132,65 @@ fun Statistik(vm: Vm, b: Buku) {
                     }
                 }
                 val kecil = isi.filter { it.sen < 20_000_00 }
-                if (kecil.isNotEmpty()) Column(Modifier.padding(top = 20.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp, 16.dp)) {
+                if (kecil.isNotEmpty() && !masuk) Column(Modifier.padding(top = 20.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp, 16.dp)) {
                     T("${kecil.size} dari ${isi.size} pengeluaran di bawah Rp\u00a020.000", teks(15.sp, 600))
                     T("Kalau dijumlah jadi Rp\u00a0${rp(kecil.sumOf { it.sen })}, atau ${kecil.sumOf { it.sen } * 100 / semua}% dari total.", teks(warna = W.Redup), Modifier.padding(top = 3.dp))
                 }
             }
-            Judul("Enam bulan terakhir")
-            Bulanan(vm, b, null)
+            if (vm.jangka != Jangka.Bebas) Judul(if (vm.jangka == Jangka.Tahun) "Per bulan di ${vm.bulan.year}" else "Enam bulan terakhir")
+            Bulanan(vm, b, vm.statistik, null)
         }
     }
 }
 
 @Composable
-private fun Bulanan(vm: Vm, b: Buku, kategori: Long?) {
-    val isi = remember(b, vm.bulan, kategori) {
-        (5 downTo 0).map { vm.bulan.minusMonths(it.toLong()) }.map { m -> m to b.bulan(m).filter { it.jenis == Jenis.Keluar && (kategori == null || it.kategori == kategori) }.sumOf { it.sen } }
+private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?) {
+    if (vm.jangka == Jangka.Bebas) return
+    val setahun = vm.jangka == Jangka.Tahun
+    val isi = remember(b, vm.bulan, jenis, kategori, setahun) {
+        val bulan = if (setahun) (1..12).map { YearMonth.of(vm.bulan.year, it) } else (5 downTo 0).map { vm.bulan.minusMonths(it.toLong()) }
+        bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) }.sumOf { it.sen } }
     }
     val maks = isi.maxOf { it.second }.coerceAtLeast(1)
-    T("dalam ribuan rupiah", teks(13.sp, warna = W.Redup))
-    Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(164.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
+    T(if (setahun) "Ketuk bulannya untuk melihat isinya" else "dalam ribuan rupiah", teks(13.sp, warna = W.Redup))
+    Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(164.dp), Arrangement.spacedBy(if (setahun) 5.dp else 10.dp), Alignment.Bottom) {
         isi.forEach { (m, v) ->
-            val ya = m == vm.bulan
-            Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
-                T(if (v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni)) "libur" else ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
-                Box(Modifier.fillMaxWidth().height((108f * v / maks).coerceAtLeast(3f).dp).background(if (ya) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
-                T(m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
+            val ya = m == vm.bulan && !setahun
+            // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk
+            Column(
+                Modifier.weight(1f).then(if (setahun) Modifier.clip(RoundedCornerShape(6.dp)).clickable(m <= YearMonth.from(vm.hariIni), role = Role.Button) { vm.bulan = m; vm.jangka = Jangka.Bulan }.semantics(true) { contentDescription = "${m.teks(vm.hariIni)}, ${rp(v)}" } else Modifier),
+                Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+            ) {
+                if (!setahun) T(if (v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni)) "libur" else ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
+                Box(Modifier.fillMaxWidth().height(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f).dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
+                T(if (setahun) m.bln().take(1) else m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
             }
         }
     }
 }
 
 @Composable
+private fun TombolTanggal(label: String, tgl: LocalDate, vm: Vm, m: Modifier, klik: () -> Unit) = Column(
+    m.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(W.Naik).clickable(role = Role.Button, onClick = klik).padding(14.dp, 8.dp),
+) { T(label, teks(13.sp, warna = W.Redup)); T(tgl.teks(vm.hariIni), teks(15.sp, 600), baris = 1) }
+
+@Composable
 private fun Rincian(vm: Vm, b: Buku, k: Kategori) {
     BackHandler { vm.rincian = null }
-    val isi = remember(b, vm.bulan, k) { b.bulan(vm.bulan).filter { it.jenis == Jenis.Keluar && it.kategori == k.id } }
+    val isi = isiRentang(vm, b, k.jenis, k.id)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 TombolIkon(R.drawable.ic_arrow_left, "Kembali", Modifier.offset(x = (-12).dp)) { vm.rincian = null }
-                PilihBulan(vm)
+                PilihWaktu(vm)
             }
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 GambarKategori(k.ikon, 48.dp)
                 Column { T(k.nama, teks(17.sp, 600)); Besar(isi.sumOf { it.sen }, ukuran = 34) }
             }
             Spacer(Modifier.height(18.dp))
-            Bulanan(vm, b, k.id)
-            if (isi.isEmpty()) Kosong("Tidak ada di bulan ini", Modifier.padding(top = 20.dp))
+            Bulanan(vm, b, k.jenis, k.id)
+            if (isi.isEmpty()) Kosong("Tidak ada ${vm.sebutWaktu()}", Modifier.padding(top = 20.dp))
         }
         isi.groupBy { it.tgl }.forEach { (tgl, c) ->
             item { T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.padding(top = 22.dp, bottom = 2.dp)) }
@@ -235,8 +271,9 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     Judul("Akun", Modifier.offset(y = (-12).dp))
     T("Catatan, saldo, dan saran tiap akun terpisah. Namanya bisa diganti lewat ikon akun di layar Catatan.", teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
     DaftarAkun(vm, b, W.Naik)
-    Judul("Kategori")
+    Judul("Pencatatan")
     Menu(R.drawable.ic_receipt, "Atur kategori", "Ganti nama, ikon, dan urutan") { vm.lembar = Lembar.AturKategori(Jenis.Keluar) }
+    Menu(R.drawable.ic_repeat, "Catatan berulang", if (b.ulang.isEmpty()) "Belum ada" else "${b.ulang.size} berjalan") { vm.lembar = Lembar.DaftarUlang }
     BagianPengingat(vm)
     Judul("Warna tema")
     Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {

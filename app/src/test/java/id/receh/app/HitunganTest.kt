@@ -119,4 +119,55 @@ class HitunganTest {
         assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000", baris[1])
         assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33"))
     }
+
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun deret(p: Pola, mulai: String, n: Int): List<String> {
+        val m = d(mulai)
+        return generateSequence(p.berikut(m, m)) { p.berikut(m, it) }.take(n).map { "$it" }.toList()
+    }
+
+    @Test fun `berulang bulanan tanggal 31 jatuh di hari terakhir lalu kembali ke 31`() {
+        assertEquals(listOf("2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"), deret(Pola.Bulan1, "2027-01-31", 4))
+        assertEquals(listOf("2028-02-29", "2028-03-30"), deret(Pola.Bulan1, "2028-01-30", 2))
+        assertEquals(listOf("2027-02-28", "2027-03-31"), deret(Pola.AkhirBulan, "2027-01-31", 2))
+        assertEquals("mulai di tengah bulan", listOf("2027-01-31"), deret(Pola.AkhirBulan, "2027-01-10", 1))
+        assertEquals(listOf("2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"), deret(Pola.Tahunan, "2028-02-29", 4))
+        assertEquals(listOf("2027-03-15", "2027-05-15"), deret(Pola.Bulan2, "2027-01-15", 2))
+    }
+
+    @Test fun `berulang harian dan mingguan`() {
+        // 2026-12-25 Jumat
+        assertEquals(listOf("2026-12-28", "2026-12-29"), deret(Pola.Kerja, "2026-12-25", 2))
+        assertEquals(listOf("2026-12-26", "2026-12-27", "2027-01-02"), deret(Pola.Pekan, "2026-12-25", 3))
+        assertEquals(listOf("2027-01-08", "2027-01-22"), deret(Pola.Minggu2, "2026-12-25", 2))
+        assertEquals(listOf("2026-12-26"), deret(Pola.Harian, "2026-12-25", 1))
+    }
+
+    @Test fun `semua pola selalu maju dan mulai bisa di masa depan`() {
+        for (p in Pola.entries) {
+            var t = d("2027-01-31")
+            repeat(60) { val n = p.berikut(d("2027-01-31"), t); assertTrue("$p $t $n", n > t); t = n }
+            if (p !in setOf(Pola.Kerja, Pola.Pekan)) assertEquals("$p", d("2027-01-31"), p.berikut(d("2027-01-31"), d("2027-01-30")))
+            assertEquals(p, Pola.dari(p.kode))
+        }
+    }
+
+    @Test fun `filter tidak mengubah saldo buku asli dan awal catatan`() {
+        val b = buku(listOf(c(Jenis.Keluar, 10, tgl = d("2026-01-01"), kat = 9), c(Jenis.Keluar, 20), c(Jenis.Transfer, 30, ke = 2, kat = null)))
+        val s = b.saring(Saring(kategori = setOf(1)))
+        assertEquals(1, s.catatan.size)
+        assertEquals(d("2026-01-01"), s.pertama)
+        assertEquals("transfer ikut dompet tujuannya", 1, b.saring(Saring(dompet = setOf(2))).catatan.size)
+        assertEquals(3, b.saring(Saring()).catatan.size)
+    }
+
+    @Test fun `pencarian dengan periode dompet kategori dan jumlah`() {
+        val b = buku(listOf(c(Jenis.Keluar, 10_000, "Nasi", d("2026-11-01")), c(Jenis.Keluar, 25_000, "Nasi"), c(Jenis.Keluar, 90_000, "Sepatu", kat = 7), c(Jenis.Sesuai, 25_000, "Nasi")))
+        assertTrue(Cari(q = "  ").hasil(b).isEmpty())
+        assertEquals(2, Cari(q = "nasi").hasil(b).size)
+        assertEquals(1, Cari(q = "nasi", dari = d("2026-12-01")).hasil(b).size)
+        assertEquals("batas ikut dihitung", 2, Cari(min = 10_000_00, maks = 25_000_00).hasil(b).size)
+        assertEquals(1, Cari(kategori = 7).hasil(b).size)
+        assertEquals(0, Cari(dompet = 2).hasil(b).size)
+    }
 }

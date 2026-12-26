@@ -34,7 +34,13 @@ data class Isian(
     val nama: String = "",
     val ket: String = "",
     val langkah: Langkah = Langkah.Jumlah,
+    val pola: Pola? = null,
+    val ulang: Long? = null,
+    val foto: Long? = null,
+    /** Foto yang belum disimpan, sudah dikecilkan. */
+    val fotoBaru: ByteArray? = null,
 ) {
+    val adaFoto get() = foto != null || fotoBaru != null
     val total get() = dasar + sen
     val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else kategori != null
 
@@ -69,7 +75,7 @@ data class Isian(
 
     fun catatan() = Catatan(
         id, jenis, tgl, total, kategori.takeIf { jenis != Jenis.Transfer }, dompet!!,
-        ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(),
+        ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(), ulang, foto,
     )
 
     companion object { const val MAKS = 999_999_999L }
@@ -79,6 +85,11 @@ sealed interface Lembar {
     data class Hari(val tgl: LocalDate) : Lembar
     data object GantiAkun : Lembar
     data object Cari : Lembar
+    data object Filter : Lembar
+    data object PilihPola : Lembar
+    data object DaftarUlang : Lembar
+    data class AturUlang(val aturan: Ulang) : Lembar
+    data class PilihFoto(val kamera: () -> Unit, val galeri: () -> Unit) : Lembar
     data class IsiTempel(val lama: Tempel?) : Lembar
     data class IsiDompet(val lama: Dompet?) : Lembar
     data class Sesuaikan(val dompet: Dompet) : Lembar
@@ -90,6 +101,8 @@ sealed interface Lembar {
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
     data class Pulihkan(val isi: IsiCadangan) : Lembar
 }
+
+enum class Jangka(val judul: String) { Minggu("Minggu"), Bulan("Bulan"), Tahun("Tahun"), Bebas("Rentang") }
 
 class Pesan(val teks: String, val urungkan: (() -> Unit)?)
 
@@ -104,7 +117,11 @@ class Vm(app: Application) : AndroidViewModel(app) {
     var bulan: YearMonth by mutableStateOf(YearMonth.now())
     var tab by mutableStateOf(Tab.Catatan)
     var tampilan by mutableStateOf(Tampilan.Harian)
-    var mingguan by mutableStateOf(false)
+    var saring by mutableStateOf(Saring())
+    var jangka by mutableStateOf(Jangka.Bulan)
+    var statistik by mutableStateOf(Jenis.Keluar)
+    var dari: LocalDate by mutableStateOf(LocalDate.now().minusDays(29))
+    var sampai: LocalDate by mutableStateOf(LocalDate.now())
     var rincian: Long? by mutableStateOf(null)
     var isian: Isian? by mutableStateOf(null)
     var lembar: Lembar? by mutableStateOf(null)
@@ -117,7 +134,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
     init {
         W.tema = Tema.entries.firstOrNull { it.name == setelan.getString("tema", null) } ?: Tema.Hitam
         Pengingat.jadwalkan(app)
-        jalankan { }
+        jalankan { bersihkanFoto() }
     }
 
     fun pilihTema(t: Tema) {
@@ -131,8 +148,12 @@ class Vm(app: Application) : AndroidViewModel(app) {
         sibuk = true
         viewModelScope.launch {
             try {
+                val oto: List<Catatan>
                 val (a, b) = withContext(io) {
                     data.tulis()
+                    oto = data.catatUlang(LocalDate.now())
+                    CatatOtomatis.jadwalkan(getApplication(), data)
+                    CatatOtomatis.berubah = false
                     val semua = data.akun()
                     val dipilih = setelan.getLong("akun", 0)
                     semua to data.buku((semua.firstOrNull { it.first.id == dipilih } ?: semua.first()).first)
@@ -140,6 +161,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
                 akun = a
                 buku = b
                 sesudah()
+                if (oto.isNotEmpty()) beri(if (oto.size == 1) CatatOtomatis.teks(oto[0], data) else "${oto.size} catatan berulang tercatat") { jalankan { oto.forEach { batalkan(it.id) } } }
             } catch (e: GagalBaca) {
                 beri(e.message!!)
             } catch (e: Exception) {
@@ -164,10 +186,26 @@ class Vm(app: Application) : AndroidViewModel(app) {
         if (baru != hariIni) {
             if (bulan == YearMonth.from(hariIni)) bulan = YearMonth.from(baru)
             hariIni = baru
+            jalankan { }
+        } else if (CatatOtomatis.berubah) jalankan { }
+    }
+
+    /** Rentang yang sedang ditampilkan di Statistik. */
+    val rentang: Pair<LocalDate, LocalDate>
+        get() = when (jangka) {
+            Jangka.Minggu -> minOf(bulan.atEndOfMonth(), hariIni).let { it.minusDays(6) to it }
+            Jangka.Bulan -> bulan.atDay(1) to bulan.atEndOfMonth()
+            Jangka.Tahun -> LocalDate.of(bulan.year, 1, 1) to LocalDate.of(bulan.year, 12, 31)
+            Jangka.Bebas -> dari to sampai
         }
+
+    fun geserTahun(n: Long) {
+        if (bulan.year + n <= hariIni.year) bulan = minOf(bulan.plusYears(n), YearMonth.from(hariIni))
     }
 
     fun geserBulan(n: Long) {
+        if (tab == Tab.Statistik && jangka == Jangka.Tahun) return geserTahun(n)
+        if (tab == Tab.Statistik && jangka == Jangka.Bebas) return
         val b = bulan.plusMonths(n)
         if (b <= YearMonth.from(hariIni)) bulan = b
     }
@@ -179,7 +217,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     fun buka(c: Catatan) {
         lembar = null
-        isian = Isian(c.id, c.jenis, c.tgl, 0, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak)
+        isian = Isian(c.id, c.jenis, c.tgl, 0, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto)
     }
 
     fun simpan(lagi: Boolean) {
@@ -187,25 +225,70 @@ class Vm(app: Application) : AndroidViewModel(app) {
         val f = isian?.takeIf { it.siap } ?: return
         val c = f.catatan()
         val a = b.akun.id
+        // tanggal yang belum datang: hanya dijadwalkan
+        if (f.pola != null && c.tgl > hariIni) {
+            var id = 0L
+            return jalankan({
+                if (lagi) isian = Isian(tgl = hariIni, jenis = c.jenis) else tutupIsian(null)
+                beri("Dijadwalkan mulai ${c.tgl.teks(hariIni)}") { jalankan { batalkanAturan(id) } }
+            }) { id = buatAturan(a, c, f.pola, c.tgl.minusDays(1)) }
+        }
+        lateinit var s: Catatan
         if (f.id != 0L) {
             val lama = b.catatan.first { it.id == f.id }
-            jalankan({ tutupIsian(c.tgl); beri("Perubahan tersimpan") { jalankan { ubah(a, lama) } } }) { ubah(a, c) }
-        } else {
-            var id = 0L
+            val aturan = b.aturan(lama)
             jalankan({
-                if (lagi) isian = Isian(tgl = c.tgl, jenis = c.jenis) else tutupIsian(c.tgl)
+                tutupIsian(c)
+                beri("Perubahan tersimpan") {
+                    jalankan {
+                        if (aturan != null) aturUlang(aturan) else if (f.pola != null) batalkanAturan(s.ulang!!, s.id)
+                        ubah(a, lama)
+                    }
+                }
+            }) { s = simpan(a, c.copy(ulang = c.ulang ?: lama.ulang.takeIf { f.pola == null }), f.pola, f.fotoBaru) }
+        } else {
+            jalankan({
+                if (lagi) isian = Isian(tgl = c.tgl, jenis = c.jenis) else tutupIsian(c)
                 val minus = c.jenis != Jenis.Masuk && (buku?.saldo?.get(c.dompet) ?: 0) < 0
-                beri(if (minus) "${b.namaDompet(c.dompet)} jadi minus, cek menu Saldo" else "Tersimpan ${rp(c.sen)}") { jalankan { hapus(a, id) } }
-            }) { id = tambah(a, c) }
+                val pesan = if (minus) "${b.namaDompet(c.dompet)} jadi minus, cek menu Saldo" else "Tersimpan ${rp(c.sen)}" + if (f.pola != null) ", ${f.pola.teks.lowercase()}" else ""
+                beri(pesan) { jalankan { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
+            }) { s = simpan(a, c, f.pola, f.fotoBaru) }
         }
     }
 
-    private fun tutupIsian(tgl: LocalDate) {
+    private fun tutupIsian(c: Catatan?) {
         isian = null
-        bulan = YearMonth.from(tgl)
+        bulan = YearMonth.from(c?.tgl ?: hariIni)
+        // jangan sampai catatan yang baru disimpan tersembunyi oleh filter
+        if (c != null && !saring.cocok(c)) saring = Saring()
         tab = Tab.Catatan
         if (tampilan != Tampilan.Kalender) tampilan = Tampilan.Harian
     }
+
+    fun pilihPola(p: Pola?) {
+        lembar = null
+        isian = isian?.let { it.copy(pola = p, tgl = if (p == null) minOf(it.tgl, hariIni) else it.tgl) }
+    }
+
+    fun ubahAturan(u: Ulang, sen: Long) = jalankan({ lembar = Lembar.DaftarUlang; beri("Berlaku mulai ${u.berikut.teks(hariIni)}") { jalankan { aturUlang(u) } } }) { aturUlang(u.copy(isi = u.isi.copy(sen = sen))) }
+    fun hentikan(u: Ulang) = jalankan({ lembar = null; beri("Pengulangan dihentikan") { jalankan { aturUlang(u) } } }) { hentikan(u.id) }
+
+    fun ambilFoto(u: Uri) {
+        viewModelScope.launch {
+            try {
+                val b = withContext(Dispatchers.IO) { kecilkanFoto(getApplication(), u) }
+                isian = isian?.copy(fotoBaru = b)
+            } catch (e: GagalBaca) {
+                beri(e.message!!)
+            } finally {
+                withContext(Dispatchers.IO) { fotoKamera(getApplication()).delete() }
+            }
+        }
+    }
+
+    fun hapusFoto() { lembar = null; isian = isian?.copy(foto = null, fotoBaru = null) }
+    fun kabari(teks: String) = beri(teks)
+    suspend fun foto(id: Long): ByteArray? = withContext(io) { data.foto(id) }
 
     fun hapus(id: Long) {
         val b = buku ?: return
@@ -213,14 +296,15 @@ class Vm(app: Application) : AndroidViewModel(app) {
         jalankan({
             isian = null
             lembar = null
-            beri("Terhapus ${rp(c.sen)}") { jalankan { hapus(b.akun.id, id, false) } }
+            beri("Terhapus ${rp(c.sen)}" + if (b.aturan(c) != null) ", pengulangannya tetap jalan" else "") { jalankan { hapus(b.akun.id, id, false) } }
         }) { hapus(b.akun.id, id) }
     }
 
-    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah) }
+    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null) }
 
     fun pilihAkun(id: Long) {
         setelan.edit().putLong("akun", id).apply()
+        saring = Saring()
         jalankan({ lembar = null; rincian = null; pesan = null }) { }
     }
 

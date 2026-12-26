@@ -32,6 +32,8 @@ data class Catatan(
     val ke: Long?,
     val nama: String,
     val ket: String,
+    val ulang: Long? = null,
+    val foto: Long? = null,
 )
 
 /** Semua isi satu akun, dibaca sekali lalu dihitung di memori. [catatan] urut dari yang terbaru. */
@@ -42,6 +44,9 @@ class Buku(
     val catatan: List<Catatan>,
     val libur: List<Libur>,
     val tempel: List<Tempel>,
+    /** Hanya aturan yang masih jalan. */
+    val ulang: List<Ulang> = emptyList(),
+    awal: LocalDate? = null,
 ) {
     private val kat = kategori.associateBy { it.id }
     private val dom = dompet.associateBy { it.id }
@@ -49,9 +54,11 @@ class Buku(
 
     val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan)
     val terlihat = catatan.count { it.jenis != Jenis.Sesuai }
-    val pertama: LocalDate? = catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
+    val pertama: LocalDate? = awal ?: catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
     val liburAktif = libur.firstOrNull { it.selesai == null }
 
+    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama) else this
+    fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }
     fun kategori(id: Long?) = id?.let { kat[it] }
     fun namaDompet(id: Long?) = id?.let { dom[it]?.nama }.orEmpty()
     fun bulan(b: YearMonth) = perBulan[b].orEmpty()

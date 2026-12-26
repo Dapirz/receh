@@ -60,17 +60,26 @@ object Pengingat {
     }
 }
 
-/** Alarm harian, dan jadwal ulang setelah HP menyala, jam berubah, atau aplikasi diperbarui. */
+/** Alarm harian, catatan berulang, dan jadwal ulang setelah HP menyala, jam berubah, atau aplikasi diperbarui. */
 class TerimaAlarm : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         Pengingat.jadwalkan(ctx)
-        if (i.action != INGATKAN) return
         val tunggu = goAsync()
         Thread {
             try {
                 Data(ctx).use { d ->
+                    if (i.action == BATALKAN) {
+                        d.batalkan(i.getLongExtra("id", 0))
+                        CatatOtomatis.berubah = true
+                        ctx.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("no", 0))
+                        return@use
+                    }
+                    val baru = d.catatUlang(java.time.LocalDate.now())
+                    if (baru.isNotEmpty()) CatatOtomatis.berubah = true
+                    CatatOtomatis.beriTahu(ctx, baru, d)
+                    CatatOtomatis.jadwalkan(ctx, d)
                     // selama libur tidak mengganggu
-                    if (Pengingat.jam(ctx) != null && !d.sedangLibur(setelan(ctx).getLong("akun", 0))) Pengingat.tampilkan(ctx, d.jumlahHariIni(setelan(ctx).getLong("akun", 0), java.time.LocalDate.now()))
+                    if (i.action == INGATKAN && Pengingat.jam(ctx) != null && !d.sedangLibur(setelan(ctx).getLong("akun", 0))) Pengingat.tampilkan(ctx, d.jumlahHariIni(setelan(ctx).getLong("akun", 0), java.time.LocalDate.now()))
                 }
             } finally {
                 tunggu.finish()
@@ -78,5 +87,9 @@ class TerimaAlarm : BroadcastReceiver() {
         }.start()
     }
 
-    companion object { const val INGATKAN = "id.receh.app.INGATKAN" }
+    companion object {
+        const val INGATKAN = "id.receh.app.INGATKAN"
+        const val CATAT = "id.receh.app.CATAT"
+        const val BATALKAN = "id.receh.app.BATALKAN"
+    }
 }

@@ -118,7 +118,7 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
         Menu(vm, kaca)
     }
     vm.isian?.let {
-        Form(vm, b, it)
+        Box(if (vm.lembar != null) Modifier.clearAndSetSemantics { } else Modifier) { Form(vm, b, it) }
         Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, 62.dp)) { Pemberitahuan(vm) }
     }
     LembarBawah(vm, b)
@@ -192,7 +192,7 @@ private fun LembarBawah(vm: Vm, b: Buku) {
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(W.Naik)
                     .clickable(interactionSource = null, indication = null) { }
-                    .imePadding().navigationBarsPadding().then(if (terakhir is Lembar.Cari) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
+                    .imePadding().navigationBarsPadding().then(if (terakhir is Lembar.Cari || terakhir is Lembar.PilihFoto) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
             ) { terakhir?.let { IsiLembar(vm, b, it) } }
         }
     }

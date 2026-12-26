@@ -11,6 +11,9 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 | `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
 | `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
 | `Pengingat.kt` | Alarm harian dan notifikasi |
+| `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
+| `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
+| `Foto.kt` | Mengecilkan foto sebelum disimpan |
 | `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
 | `ui/` | Layar, form, lembar bawah, tema |
 | `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0) |
@@ -23,6 +26,9 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 - Dari Money Manager hanya jenis 0 (masuk), 1 (keluar), dan 7 (penyesuaian) dalam rupiah yang dibaca. Sisanya dihitung dan dilaporkan, tidak ditebak.
 - `contoh.sqlite` di `androidTest/assets` berisi data palsu. Jangan pernah memasukkan cadangan asli ke git.
 - Pengingat memakai alarm persis, karena yang tidak persis boleh mundur sampai satu jam. Selama mode libur pengingat diam.
+- Catatan berulang dicatat oleh alarm pukul 07.00 atau saat aplikasi dibuka, mana yang lebih dulu, dengan tanggal aslinya. Tidak bergantung pada notifikasi atau mode libur.
+- Tanggal berulang selalu dihitung dari `mulai`, bukan dari catatan terakhir, supaya tanggal 31 tidak bergeser permanen ke 28.
+- Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
 - Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
 - `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
 - Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.

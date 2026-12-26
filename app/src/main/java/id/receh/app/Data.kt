@@ -39,6 +39,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             "CREATE TABLE libur(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), mulai TEXT NOT NULL, selesai TEXT)",
             "CREATE TABLE tempel(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), teks TEXT NOT NULL)",
         ).forEach(db::execSQL)
+        versi3(db)
         listOf("Akun 1" to 0xFF7748B3, "Akun 2" to 0xFFA35F22).forEach { (nama, warna) ->
             val a = db.insertOrThrow("akun", null, nilai("nama" to nama, "warna" to warna.toInt()))
             db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
@@ -58,7 +59,22 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             db.execSQL("ALTER TABLE kategori ADD COLUMN arsip INTEGER NOT NULL DEFAULT 0")
             db.execSQL("UPDATE kategori SET urut = id")
         }
+        if (lama < 3) versi3(db)
     }
+
+    /**
+     * Catatan berulang dan foto. Aturan yang dihentikan hanya dimatikan, supaya bisa diurungkan. Foto disimpan di
+     * tabel sendiri: ikut ke cadangan tanpa diurus terpisah, dan tidak terbaca saat memuat daftar catatan.
+     */
+    private fun versi3(db: SQLiteDatabase) = listOf(
+        """CREATE TABLE ulang(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), aktif INTEGER NOT NULL DEFAULT 1,
+            pola TEXT NOT NULL, mulai TEXT NOT NULL, terakhir TEXT NOT NULL, jenis TEXT NOT NULL, sen INTEGER NOT NULL CHECK(sen > 0),
+            kategori INTEGER REFERENCES kategori(id), dompet INTEGER NOT NULL REFERENCES dompet(id), ke INTEGER REFERENCES dompet(id),
+            nama TEXT NOT NULL, ket TEXT NOT NULL)""",
+        "CREATE TABLE foto(id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL)",
+        "ALTER TABLE catatan ADD COLUMN ulang INTEGER REFERENCES ulang(id) ON DELETE SET NULL",
+        "ALTER TABLE catatan ADD COLUMN foto INTEGER REFERENCES foto(id)",
+    ).forEach(db::execSQL)
 
     fun akun(): List<Pair<Akun, Int>> = baca(
         "SELECT id, nama, warna, (SELECT count(*) FROM catatan c WHERE c.akun = akun.id AND c.jenis <> 'adj' AND c.dihapus = 0) FROM akun ORDER BY id",
@@ -70,20 +86,18 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             akun,
             baca("SELECT id, nama FROM dompet WHERE akun = ? ORDER BY id", id) { Dompet(getLong(0), getString(1)) },
             baca("SELECT id, jenis, nama, ikon, arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) { Kategori(getLong(0), Jenis.dari(getString(1)), getString(2), getString(3), getInt(4) == 1) },
-            baca("SELECT id, jenis, tgl, sen, kategori, dompet, ke, nama, ket FROM catatan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", id) {
-                Catatan(
-                    getLong(0), Jenis.dari(getString(1)), LocalDate.parse(getString(2)), getLong(3),
-                    if (isNull(4)) null else getLong(4), getLong(5), if (isNull(6)) null else getLong(6), getString(7), getString(8),
-                )
+            baca("SELECT id, jenis, tgl, sen, kategori, dompet, ke, nama, ket, ulang, foto FROM catatan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", id) {
+                Catatan(getLong(0), Jenis.dari(getString(1)), LocalDate.parse(getString(2)), getLong(3), angka(4), getLong(5), angka(6), getString(7), getString(8), angka(9), angka(10))
             },
             baca("SELECT id, mulai, selesai FROM libur WHERE akun = ? ORDER BY id", id) { Libur(getLong(0), LocalDate.parse(getString(1)), getString(2)?.let(LocalDate::parse)) },
             baca("SELECT id, teks FROM tempel WHERE akun = ? ORDER BY id", id) { Tempel(getLong(0), getString(1)) },
+            aturan(akun.id),
         )
     }
 
     private fun isi(c: Catatan) = nilai(
         "jenis" to c.jenis.kode, "tgl" to c.tgl.toString(), "sen" to c.sen, "kategori" to c.kategori,
-        "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket,
+        "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket, "ulang" to c.ulang, "foto" to c.foto,
     )
 
     fun tambah(akun: Long, c: Catatan): Long = writableDatabase.insertOrThrow(
@@ -96,6 +110,92 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     fun ubah(akun: Long, c: Catatan) = check(writableDatabase.update("catatan", isi(c), "id = ? AND akun = ?", arrayOf("${c.id}", "$akun")) == 1)
     fun hapus(akun: Long, id: Long, ya: Boolean = true) = check(writableDatabase.update("catatan", nilai("dihapus" to if (ya) 1 else 0), "id = ? AND akun = ?", arrayOf("$id", "$akun")) == 1)
 
+    /** Simpan catatan baru (id 0) atau perubahan, berikut foto dan aturan berulangnya. Mengembalikan catatan seperti yang tersimpan. */
+    fun simpan(akun: Long, c: Catatan, pola: Pola?, fotoBaru: ByteArray?): Catatan {
+        var s = c
+        writableDatabase.transaksi {
+            if (fotoBaru != null) s = s.copy(foto = insertOrThrow("foto", null, ContentValues().apply { put("data", fotoBaru) }))
+            val lama = c.ulang?.let { u -> aturan(akun).firstOrNull { it.id == u } }
+            when {
+                pola == lama?.pola -> Unit
+                pola == null -> hentikan(lama!!.id)
+                lama == null -> s = s.copy(ulang = buatAturan(akun, s, pola, s.tgl))
+                else -> aturUlang(lama.copy(pola = pola, mulai = s.tgl, terakhir = maxOf(lama.terakhir, s.tgl)))
+            }
+            if (s.id == 0L) s = s.copy(id = tambah(akun, s)) else ubah(akun, s)
+        }
+        return s
+    }
+
+    /** [terakhir] sehari sebelum mulai berarti belum ada yang dicatat. */
+    fun buatAturan(akun: Long, c: Catatan, pola: Pola, terakhir: LocalDate): Long = writableDatabase.insertOrThrow(
+        "ulang", null,
+        nilai(
+            "akun" to akun, "pola" to pola.kode, "mulai" to c.tgl.toString(), "terakhir" to terakhir.toString(), "jenis" to c.jenis.kode, "sen" to c.sen,
+            "kategori" to c.kategori, "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket,
+        ),
+    )
+
+    /** Aturan yang masih jalan, di satu akun atau di semua akun. */
+    fun aturan(akun: Long? = null): List<Ulang> =
+        baca("SELECT id, pola, mulai, terakhir, jenis, sen, kategori, dompet, ke, nama, ket FROM ulang WHERE aktif = 1 AND (? = '' OR akun = ?) ORDER BY id", "${akun ?: ""}", "${akun ?: 0}") {
+            val mulai = LocalDate.parse(getString(2))
+            Ulang(
+                getLong(0), Pola.dari(getString(1)), mulai, LocalDate.parse(getString(3)),
+                Catatan(0, Jenis.dari(getString(4)), mulai, getLong(5), angka(6), getLong(7), angka(8), getString(9), getString(10), getLong(0)),
+            )
+        }
+
+    /** Ubah pola, tanggal, atau jumlah aturan, dan nyalakan lagi kalau tadinya dihentikan. */
+    fun aturUlang(u: Ulang) {
+        writableDatabase.update("ulang", nilai("aktif" to 1, "pola" to u.pola.kode, "mulai" to u.mulai.toString(), "terakhir" to u.terakhir.toString(), "sen" to u.isi.sen), "id = ?", arrayOf("${u.id}"))
+    }
+
+    fun hentikan(id: Long) { writableDatabase.update("ulang", nilai("aktif" to 0), "id = ?", arrayOf("$id")) }
+
+    /** Urungkan aturan yang baru dibuat, berikut yang sudah telanjur dicatatnya. */
+    fun batalkanAturan(id: Long, kecuali: Long = 0) = writableDatabase.transaksi {
+        hentikan(id)
+        update("catatan", nilai("dihapus" to 1), "ulang = ? AND id <> ?", arrayOf("$id", "$kecuali"))
+    }
+
+    fun batalkan(id: Long) { writableDatabase.update("catatan", nilai("dihapus" to 1), "id = ?", arrayOf("$id")) }
+
+    /**
+     * Catat semua pengulangan yang sudah jatuh tempo sampai [hariIni], di semua akun. Aturannya dibaca di dalam
+     * transaksi, jadi alarm dan aplikasi yang jalan bersamaan tidak mencatat dua kali.
+     */
+    fun catatUlang(hariIni: LocalDate): List<Catatan> {
+        if (aturan().none { it.berikut <= hariIni }) return emptyList()
+        val hasil = ArrayList<Catatan>()
+        writableDatabase.transaksi {
+            val pemilik = baca("SELECT id, akun FROM ulang") { getLong(0) to getLong(1) }.toMap()
+            for (u in aturan()) {
+                var t = u.terakhir
+                // batas ini hanya tercapai kalau tanggal HP salah jauh
+                for (n in 1..400) {
+                    val b = u.pola.berikut(u.mulai, t)
+                    if (b > hariIni) break
+                    val c = u.isi.copy(tgl = b)
+                    hasil += c.copy(id = tambah(pemilik.getValue(u.id), c))
+                    t = b
+                }
+                if (t != u.terakhir) update("ulang", nilai("terakhir" to t.toString()), "id = ?", arrayOf("${u.id}"))
+            }
+        }
+        return hasil
+    }
+
+    fun namaKategori(id: Long?): String? = baca("SELECT nama FROM kategori WHERE id = ?", "${id ?: 0}") { getString(0) }.firstOrNull()
+
+    fun foto(id: Long): ByteArray? = baca("SELECT data FROM foto WHERE id = ?", "$id") { getBlob(0) }.firstOrNull()
+
+    /** Buang foto yang catatannya sudah dihapus atau diganti. Dipanggil saat aplikasi dibuka, waktu Urungkan sudah tidak ada. */
+    fun bersihkanFoto() = writableDatabase.transaksi {
+        execSQL("UPDATE catatan SET foto = NULL WHERE dihapus = 1 AND foto IS NOT NULL")
+        execSQL("DELETE FROM foto WHERE id NOT IN (SELECT foto FROM catatan WHERE foto IS NOT NULL)")
+    }
+
     fun namaiAkun(id: Long, nama: String) { writableDatabase.update("akun", nilai("nama" to nama), "id = ?", arrayOf("$id")) }
     fun tambahDompet(akun: Long, nama: String) { writableDatabase.insertOrThrow("dompet", null, nilai("akun" to akun, "nama" to nama)) }
     fun namaiDompet(id: Long, nama: String) { writableDatabase.update("dompet", nilai("nama" to nama), "id = ?", arrayOf("$id")) }
@@ -103,6 +203,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     /** Gagal kalau dompetnya masih dipakai catatan, dijaga oleh foreign key. Yang sudah dihapus ikut dibersihkan. */
     fun hapusDompet(id: Long) = writableDatabase.transaksi {
         delete("catatan", "dihapus = 1 AND (dompet = ? OR ke = ?)", arrayOf("$id", "$id"))
+        delete("ulang", "aktif = 0 AND (dompet = ? OR ke = ?)", arrayOf("$id", "$id"))
         delete("dompet", "id = ?", arrayOf("$id"))
     }
 
@@ -114,7 +215,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
 
     /** Yang pernah dipakai hanya disembunyikan dari pilihan, supaya riwayatnya tetap punya kategori. */
     fun hapusKategori(id: Long) = writableDatabase.transaksi {
-        val dipakai = baca("SELECT count(*) FROM catatan WHERE kategori = ?", "$id") { getInt(0) }.first() > 0
+        val dipakai = baca("SELECT (SELECT count(*) FROM catatan WHERE kategori = ?) + (SELECT count(*) FROM ulang WHERE kategori = ?)", "$id", "$id") { getInt(0) }.first() > 0
         if (dipakai) update("kategori", nilai("arsip" to 1), "id = ?", arrayOf("$id")) else delete("kategori", "id = ?", arrayOf("$id"))
     }
 
@@ -185,8 +286,10 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 2 }
+    companion object { const val VERSI = 3 }
 }
+
+private fun Cursor.angka(i: Int): Long? = if (isNull(i)) null else getLong(i)
 
 private inline fun SQLiteDatabase.transaksi(isi: SQLiteDatabase.() -> Unit) {
     beginTransaction()

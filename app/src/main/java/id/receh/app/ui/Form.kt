@@ -1,6 +1,14 @@
 package id.receh.app.ui
 
-import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.content.FileProvider
+import id.receh.app.Lembar
+import id.receh.app.fotoKamera
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -80,8 +88,6 @@ import id.receh.app.pecah
 import id.receh.app.rp
 import id.receh.app.saran
 import id.receh.app.teks
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -94,6 +100,18 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     fun lanjut(i: Isian) = ubah(if (i.id == 0L) i.lanjut() else i.copy(langkah = Langkah.Tidak))
     fun ke(l: Langkah) { fokus.clearFocus(); ubah(f.copy(langkah = l)) }
     BackHandler { vm.isian = null }
+
+    // didaftarkan di sini, bukan di lembarnya, supaya hasilnya tetap diterima setelah lembar ditutup
+    val alamat = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.foto", fotoKamera(ctx)) }
+    val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.ambilFoto(alamat) }
+    val galeri = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::ambilFoto) }
+    fun foto() {
+        fokus.clearFocus()
+        vm.lembar = Lembar.PilihFoto(
+            { vm.lembar = null; try { kamera.launch(alamat) } catch (e: ActivityNotFoundException) { vm.kabari("Tidak ada aplikasi kamera di HP ini") } },
+            { vm.lembar = null; galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        )
+    }
 
     val mengetik = f.langkah == Langkah.Nama || f.langkah == Langkah.Ket
     var bawahNama by remember { mutableFloatStateOf(0f) }
@@ -112,13 +130,22 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
             Column(Modifier.weight(1f).padding(horizontal = 20.dp)) {
                 // saat mengetik, jumlahnya mengecil supaya saran muat di atas keyboard
                 Jumlah(f, if (mengetik) Modifier.height(70.dp) else Modifier.weight(1f)) { ke(Langkah.Jumlah) }
-                Isi("Tanggal", f.tgl.teks(vm.hariIni), false) {
+                Isi(
+                    "Tanggal", f.tgl.teks(vm.hariIni), false,
+                    ekor = {
+                        Row(
+                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Atur pengulangan", role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
+                                .semantics(true) { contentDescription = f.pola?.teks ?: "Tidak berulang" }.padding(horizontal = 13.dp),
+                            Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+                        ) {
+                            if (f.pola != null) T(f.pola.teks.replace("Setiap ", "Tiap ").replace(Regex("^Tiap (?=\\d)"), ""), teks(sempit(14, 15.dp), 500, W.Masuk), baris = 1)
+                            Ik(R.drawable.ic_repeat, if (f.pola != null) W.Masuk else W.Redup)
+                        }
+                    },
+                ) {
                     fokus.clearFocus()
-                    val t = f.tgl
-                    DatePickerDialog(ctx, R.style.Receh_Tanggal, { _, y, m, d -> vm.isian?.let { ubah(it.copy(tgl = LocalDate.of(y, m + 1, d))) } }, t.year, t.monthValue - 1, t.dayOfMonth).apply {
-                        datePicker.maxDate = vm.hariIni.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        datePicker.firstDayOfWeek = java.util.Calendar.MONDAY
-                    }.show()
+                    // tanggal yang belum datang hanya untuk yang berulang
+                    pilihTanggal(ctx, f.tgl, if (f.pola != null && f.id == 0L) vm.hariIni.plusYears(1) else vm.hariIni) { t -> vm.isian?.let { ubah(it.copy(tgl = t)) } }
                 }
                 if (f.jenis == Jenis.Transfer) {
                     Isi("Dari", b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
@@ -131,7 +158,15 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
                     Ketik("Catatan", f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
                 }
-                Ketik("Keterangan", f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) }) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
+                Ketik("Keterangan", f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
+                    ekor = {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (f.adaFoto) "Lihat foto" else "Tambah foto", role = Role.Button) { foto() }, Alignment.Center) {
+                            val g = if (f.adaFoto) gambarFoto(vm, f.foto, f.fotoBaru) else null
+                            if (g != null) Image(g, "Foto catatan", Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                            else Ik(R.drawable.ic_camera, W.Redup, label = "Tambah foto")
+                        }
+                    },
+                ) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
                 Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
                     if (f.id != 0L) {
                         Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
@@ -218,17 +253,18 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
 }
 
 @Composable
-private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, klik: () -> Unit) = Row(
+private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, ekor: @Composable () -> Unit = {}, klik: () -> Unit) = Row(
     Modifier.fillMaxWidth().height(48.dp).garisBawah(if (aktif) W.Terang else W.Garis, 1.5.dp).clickable(role = Role.Button, onClick = klik),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
     if (ikon != null) { GambarKategori(ikon, 24.dp); Box(Modifier.width(8.dp)) }
-    T(isi, teks(16.sp), baris = 1)
+    T(isi, teks(16.sp), Modifier.weight(1f), 1)
+    ekor()
 }
 
 @Composable
-private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: ImeAction, fokus: () -> Unit, selesai: () -> Unit, ubah: (String) -> Unit) {
+private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: ImeAction, fokus: () -> Unit, selesai: () -> Unit, ekor: @Composable () -> Unit = {}, ubah: (String) -> Unit) {
     val minta = remember { FocusRequester() }
     var nilai by remember { mutableStateOf(TextFieldValue(isi, TextRange(isi.length))) }
     if (nilai.text != isi) nilai = TextFieldValue(isi, TextRange(isi.length))
@@ -252,6 +288,7 @@ private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: I
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = aksi),
             keyboardActions = KeyboardActions(onNext = { selesai() }, onDone = { selesai() }),
         )
+        ekor()
     }
 }
 

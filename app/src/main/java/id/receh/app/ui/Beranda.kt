@@ -38,7 +38,8 @@ val BAWAH = 190.dp
 @Composable
 fun PilihBulan(vm: Vm) = Row(verticalAlignment = Alignment.CenterVertically) {
     TombolIkon(R.drawable.ic_caret_left, "Bulan sebelumnya", Modifier.offset(x = (-12).dp)) { vm.geserBulan(-1) }
-    T(vm.bulan.teks(vm.hariIni), teks(18.sp, 600), Modifier.offset(x = (-10).dp), 1)
+    // tahun lain disingkat supaya tombol di kanannya tetap muat
+    T(if (vm.bulan.year == vm.hariIni.year) vm.bulan.teks(vm.hariIni) else "${vm.bulan.bln()} ${vm.bulan.year}", teks(sempit(18, 20.dp), 600), Modifier.offset(x = (-10).dp).semantics { contentDescription = vm.bulan.teks(vm.hariIni) }, 1)
     TombolIkon(R.drawable.ic_caret_right, "Bulan berikutnya", Modifier.offset(x = (-8).dp), vm.bulan < YearMonth.from(vm.hariIni)) { vm.geserBulan(1) }
 }
 
@@ -55,7 +56,8 @@ fun TombolAkun(vm: Vm, b: Buku) = Row(
 ) { Huruf(b.akun); Ik(R.drawable.ic_caret_up_down, ukuran = 20.dp) }
 
 @Composable
-fun Beranda(vm: Vm, b: Buku) {
+fun Beranda(vm: Vm, asli: Buku) {
+    val b = remember(asli, vm.saring) { asli.saring(vm.saring) }
     val isi = remember(b, vm.bulan) { b.bulan(vm.bulan).filter { it.jenis != Jenis.Sesuai } }
     val keluar = remember(isi) { isi.jumlah(Jenis.Keluar) }
     val masuk = remember(isi) { isi.jumlah(Jenis.Masuk) }
@@ -67,6 +69,7 @@ fun Beranda(vm: Vm, b: Buku) {
                     PilihBulan(vm)
                     Row {
                         TombolIkon(R.drawable.ic_magnifying_glass, "Cari") { vm.lembar = Lembar.Cari }
+                        TombolIkon(if (vm.saring.aktif) R.drawable.ic_funnel_fill else R.drawable.ic_funnel, "Filter", Modifier.offset(x = (-6).dp)) { vm.lembar = Lembar.Filter }
                         TombolAkun(vm, b)
                     }
                 }
@@ -79,6 +82,7 @@ fun Beranda(vm: Vm, b: Buku) {
                         ) { T(t.name, teks(sempit(15, 16.dp), if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1) }
                     }
                 }
+                TandaFilter(vm, asli)
                 if (b.liburAktif != null) Row(
                     Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).arsir().padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -105,7 +109,7 @@ fun Beranda(vm: Vm, b: Buku) {
 }
 
 private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>) {
-    if (b.catatan.isEmpty()) {
+    if (b.catatan.isEmpty() && !vm.saring.aktif) {
         item {
             Column(Modifier.padding(top = 24.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp)) {
                 T("Isi uangmu sekarang dulu", teks(17.sp, 600))
@@ -118,7 +122,7 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>) {
     }
     item { Batang(vm, isi) }
     if (isi.isEmpty()) {
-        item { Kosong(if (b.sedangLibur(vm.bulan.atDay(1), vm.hariIni) || b.sedangLibur(vm.bulan.atEndOfMonth(), vm.hariIni)) "Libur, tidak dicatat" else "Belum ada catatan di ${vm.bulan.teks(vm.hariIni)}. Tekan + untuk mulai.", Modifier.padding(top = 20.dp)) }
+        item { Kosong(if (vm.saring.aktif) "Tidak ada yang cocok dengan filter di ${vm.bulan.teks(vm.hariIni)}" else if (b.sedangLibur(vm.bulan.atDay(1), vm.hariIni) || b.sedangLibur(vm.bulan.atEndOfMonth(), vm.hariIni)) "Libur, tidak dicatat" else "Belum ada catatan di ${vm.bulan.teks(vm.hariIni)}. Tekan + untuk mulai.", Modifier.padding(top = 20.dp)) }
         return
     }
     val hari = isi.groupBy { it.tgl }
@@ -139,7 +143,7 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>) {
 private fun Batang(vm: Vm, isi: List<Catatan>) {
     val n = vm.bulan.lengthOfMonth()
     val hari = remember(isi) { isi.filter { it.jenis == Jenis.Keluar }.groupBy { it.tgl.dayOfMonth } }
-    val maks = hari.values.maxOfOrNull { a -> a.sumOf { it.sen } } ?: 1
+    val maks = hari.values.maxOfOrNull { a -> a.sumOf { it.sen } }?.coerceAtLeast(1) ?: 1
     Row(Modifier.padding(top = 18.dp).fillMaxWidth().height(64.dp)) {
         for (d in 1..n) {
             val tgl = vm.bulan.atDay(d)
