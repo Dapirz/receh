@@ -332,10 +332,32 @@ class DataTest {
         }
         val kosong = file("DELETE FROM catatan", "DELETE FROM dompet", "DELETE FROM kategori", "DELETE FROM akun")
         assertThrows(GagalBaca::class.java) { Cadangan.periksa(ctx, kosong.inputStream()) }
-        val isi = Cadangan.periksa(ctx, file("DELETE FROM catatan", "DELETE FROM dompet").inputStream())
+        // cukup satu akun yang tidak punya dompet, atau semua dompetnya disembunyikan
+        val i = akun(1).id
+        listOf("DELETE FROM dompet WHERE akun = $i", "UPDATE dompet SET arsip = 1 WHERE akun = $i").forEach { sql ->
+            assertThrows(sql, GagalBaca::class.java) { Cadangan.periksa(ctx, file(sql).inputStream()) }
+        }
+        // kalau tetap sampai ke pemulihan, datanya dikembalikan
+        val isi = IsiCadangan(file("DELETE FROM catatan", "DELETE FROM dompet"), 0, "", null)
         d.close(); assertThrows(GagalBaca::class.java) { Cadangan.pulihkan(ctx, isi, "tes.db") }; d = Data(ctx, "tes.db")
         assertEquals("data yang sekarang kembali", asli, d.buku(akun(0)).catatan)
         kosong.delete()
+    }
+
+    @Test fun pemulihanMenungguAlarm() {
+        val a = d.buku(akun(0)); d.tambah(a.akun.id, c(a, 100)); val asli = d.buku(akun(0)).catatan
+        val f = java.io.File(ctx.cacheDir, "uji-alarm.db"); d.cadangkan(f); val isi = Cadangan.periksa(ctx, f.inputStream()); d.close()
+        val pulih = java.util.concurrent.FutureTask { Cadangan.pulihkan(ctx, isi, "tes.db") }
+        Data.sendiri(ctx, "tes.db") { x ->
+            x.tambah(a.akun.id, c(a, 200))
+            Thread(pulih).start(); Thread.sleep(400)
+            assertEquals("pemulihan menunggu", false, pulih.isDone)
+            x.tambah(a.akun.id, c(a, 300)); assertEquals(3, x.buku(a.akun).catatan.size)
+        }
+        pulih.get(10, java.util.concurrent.TimeUnit.SECONDS); d = Data(ctx, "tes.db"); f.delete()
+        assertEquals("isinya persis cadangan", asli, d.buku(akun(0)).catatan)
+        // data yang diganti disisakan utuh, termasuk yang dicatat alarm
+        Data(ctx, "receh-sebelum-pulih.db").use { assertEquals(3, it.buku(a.akun).catatan.size) }
     }
 
     @Test fun naikVersiMenjagaData() {

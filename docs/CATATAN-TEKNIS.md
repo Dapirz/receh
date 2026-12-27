@@ -47,7 +47,8 @@
 - `kategori.ikon` berisi kunci dari `IKON`, atau langsung emoji pilihan pengguna. Emoji digambar oleh huruf di HP, jadi tampilannya beda tiap merek.
 - Warna baru ditulis lewat `W`, dan harus cocok di tema terang juga. Tulisan di atas lembaran uang pakai `W.DiUang`. Keterbacaan semua warna sendiri dijaga oleh tes.
 - Database yang rusak tidak pernah dihapus otomatis: layar gagal buka menawarkan coba lagi atau pulihkan cadangan.
-- Cadangan tanpa akun, atau dengan akun tanpa dompet aktif, ditolak dan data yang sekarang dikembalikan.
+- Cadangan tanpa akun, atau dengan akun tanpa dompet aktif, ditolak oleh `periksa` sebelum ada yang diganti. Kalau baru ketahuan di `pulihkan`, data yang sekarang dikembalikan.
+- Koneksi di luar layar, misalnya alarm, dibuka lewat `Data.sendiri`, supaya bergiliran dengan pemulihan cadangan.
 - Yang bergantung pada saldo atau aturan berulang dihitung di `Data`, bukan dari isi layar, karena alarm bisa mencatat selagi aplikasi terbuka.
 - Yang mencocokkan saldo memakai `jalankan(ulangDulu = true)`, supaya catatan berulang yang jatuh tempo masuk sebelum selisihnya dihitung.
 - Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.

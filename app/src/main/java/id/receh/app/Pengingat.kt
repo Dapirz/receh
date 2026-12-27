@@ -69,12 +69,12 @@ class TerimaAlarm : BroadcastReceiver() {
         val tunggu = goAsync()
         Thread {
             try {
-                Data(ctx).use { d ->
+                Data.sendiri(ctx) { d ->
                     if (i.action == BATALKAN) {
                         d.batalkan(i.getLongExtra("id", 0))
                         CatatOtomatis.berubah.update { it + 1 }
                         ctx.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("no", 0))
-                        return@use
+                        return@sendiri
                     }
                     val baru = d.catatUlang(java.time.LocalDate.now())
                     if (baru.isNotEmpty()) CatatOtomatis.berubah.update { it + 1 }

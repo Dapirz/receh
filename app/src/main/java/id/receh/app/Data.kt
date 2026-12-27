@@ -579,7 +579,16 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 8; const val MAKS_AKUN = 5 }
+    companion object {
+        const val VERSI = 8
+        const val MAKS_AKUN = 5
+
+        /** Dipegang selama file databasenya diganti, atau dipakai lewat koneksi selain milik layar. */
+        val giliran = Any()
+
+        /** Koneksi sendiri untuk alarm, bergiliran dengan pemulihan cadangan. */
+        fun sendiri(ctx: Context, nama: String = "receh.db", pakai: (Data) -> Unit) = synchronized(giliran) { Data(ctx, nama).use(pakai) }
+    }
 }
 
 private fun bacaTag(s: String): List<String> = if (s.isEmpty()) emptyList() else s.split('\n')
