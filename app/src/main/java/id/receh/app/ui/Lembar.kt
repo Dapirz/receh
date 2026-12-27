@@ -281,6 +281,10 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
                 Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }
             }
         }
+        Lembar.CatatCepat -> {
+            Kepala(vm, tr("Catat cepat", "Quick add"))
+            IsiCepat(vm, b)
+        }
         Lembar.AturWarna -> {
             val w = vm.warnaSendiri
             Kepala(vm, tr("Warna sendiri", "Custom colour"))

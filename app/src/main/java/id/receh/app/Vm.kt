@@ -56,6 +56,8 @@ data class Isian(
     val fotoBaru: ByteArray? = null,
     /** Penanda form, supaya foto yang selesai belakangan tidak masuk ke form lain. */
     val form: Long = System.nanoTime(),
+    /** Urutannya di daftar catat cepat, kalau form ini untuk memperbaiki salah satunya. */
+    val cepat: Int? = null,
 ) : java.io.Serializable {
     val adaFoto get() = foto != null || fotoBaru != null
     val total get() = dasar + sen
@@ -118,6 +120,7 @@ sealed interface Lembar {
     data class AturKategori(val jenis: Jenis) : Lembar
     data class IsiKategori(val jenis: Jenis, val lama: Kategori?) : Lembar
     data object AturWarna : Lembar
+    data object CatatCepat : Lembar
     data object MulaiImpor : Lembar
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
     data class Pulihkan(val isi: IsiCadangan) : Lembar
@@ -157,6 +160,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var kaca by mutableStateOf(Kaca.baca(setelan.getString("gaya_kaca", null), setelan.getBoolean("kaca", true))); private set
     var warnaSendiri by mutableStateOf(WarnaSendiri.baca(setelan.getString("warna_sendiri", null))); private set
     var memuatFoto by mutableStateOf(false); private set
+    private var daftarCepat: Pair<Long, List<Isian>> by mutableStateOf(0L to emptyList())
+    /** Hasil suara atau ketikan yang belum disimpan, milik akun yang sedang dibuka. */
+    val cepat: List<Isian> get() = daftarCepat.second.takeIf { daftarCepat.first == buku?.akun?.id }.orEmpty()
+    var terdengar by mutableStateOf(""); private set
+    var suaraDisetujui by mutableStateOf(setelan.getBoolean("suara", false)); private set
     /** Database tidak bisa dibuka sama sekali. */
     var gagalBuka by mutableStateOf(false); private set
     private var sibuk = false
@@ -173,9 +181,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 @Suppress("DEPRECATION")
                 isian = s.getSerializable("isian") as Isian?
                 tab = Tab.entries[s.getInt("tab")]
+                @Suppress("DEPRECATION", "UNCHECKED_CAST")
+                (s.getSerializable("cepat") as ArrayList<Isian>?)?.let { daftarCepat = s.getLong("akunCepat") to it }
             }
         }
-        simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal) } }
+        simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal); putSerializable("cepat", ArrayList(daftarCepat.second.map { it.copy(fotoBaru = null) })); putLong("akunCepat", daftarCepat.first) } }
         muat()
         viewModelScope.launch { CatatOtomatis.berubah.drop(1).collect { jalankan(tunggu = true) { } } }
     }
@@ -310,6 +320,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     fun simpan(lagi: Boolean) {
         val b = buku ?: return
         val f = isian?.takeIf { it.siap && !memuatFoto } ?: return
+        if (f.cepat != null) return tutupForm(f)
         val c = f.catatan()
         val a = b.akun.id
         // tanggal yang belum datang: hanya dijadwalkan
@@ -344,6 +355,46 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 beri(pesan) { urung { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
             }) { s = simpan(a, c, f.pola, f.fotoBaru) }
         }
+    }
+
+    /** Menutup form tanpa menyimpan. Untuk catat cepat, kembali ke daftarnya, dengan [baru] kalau diperbaiki. */
+    fun tutupForm(baru: Isian? = null) {
+        val i = isian?.cepat
+        isian = null
+        if (i == null) return
+        if (baru != null) aturCepat(cepat.mapIndexed { n, x -> if (n == i) baru.copy(cepat = null) else x })
+        lembar = Lembar.CatatCepat
+    }
+
+    private fun aturCepat(isi: List<Isian>) { daftarCepat = (buku?.akun?.id ?: 0) to isi; if (isi.isEmpty()) terdengar = "" }
+    fun setujuSuara() { if (!suaraDisetujui) { suaraDisetujui = true; setelan.edit().putBoolean("suara", true).apply() } }
+
+    fun dengar(teks: String) {
+        val b = buku ?: return
+        val isi = uraikan(teks, b, hariIni)
+        aturCepat(cepat + isi)
+        terdengar = if (cepat.isEmpty()) "" else teks.trim()
+        lembar = Lembar.CatatCepat
+        if (isi.isEmpty()) beri(tr("Tidak ada catatan yang dikenali", "No entries recognised"))
+    }
+
+    fun buangCepat(i: Int) = aturCepat(cepat.filterIndexed { n, _ -> n != i })
+    fun bukaCepat(i: Int) { val f = cepat.getOrNull(i) ?: return; lembar = null; isian = (if (f.siap) f else f.lanjut()).copy(cepat = i, form = System.nanoTime()) }
+
+    fun simpanCepat() {
+        val b = buku ?: return
+        val f = cepat
+        if (f.isEmpty() || !f.all { it.siap }) return
+        val c = f.map { it.catatan() }
+        var s = emptyList<Catatan>()
+        jalankan({
+            aturCepat(emptyList())
+            lembar = null
+            tutupIsian(c.maxBy { it.tgl })
+            if (!c.all(saring::cocok)) saring = Saring()
+            val minus = c.filter { it.jenis == Jenis.Keluar }.map { it.dompet }.distinct().firstOrNull { (buku?.saldo?.get(it) ?: 0) < 0 }
+            beri(if (minus != null) tr("${b.namaDompet(minus)} jadi minus, cek menu Saldo", "${b.namaDompet(minus)} is now negative, check Balance") else tr("${c.size} catatan tersimpan", if (c.size == 1) "1 entry saved" else "${c.size} entries saved")) { urung { s.forEach { batalkan(it.id) } } }
+        }) { s = simpanBanyak(b.akun.id, c.mapIndexed { i, x -> x to f[i].fotoBaru }) }
     }
 
     private fun tutupIsian(c: Catatan?) {

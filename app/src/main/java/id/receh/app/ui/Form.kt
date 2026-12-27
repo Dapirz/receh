@@ -108,7 +108,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     /** Saat mengedit, memilih sesuatu tidak melompat ke bagian lain. */
     fun lanjut(i: Isian) = ubah(if (i.id == 0L) i.lanjut() else i.copy(langkah = Langkah.Tidak))
     fun ke(l: Langkah) { fokus.clearFocus(); ubah(f.copy(langkah = l)) }
-    BackHandler { vm.isian = null }
+    BackHandler { vm.tutupForm() }
 
     // didaftarkan di sini, bukan di lembarnya, supaya hasilnya tetap diterima setelah lembar ditutup
     val alamat = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.foto", fotoKamera(ctx)) }
@@ -127,7 +127,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     Box(Modifier.fillMaxSize().background(W.Dasar).clickable(interactionSource = null, indication = null) { fokus.clearFocus() }.statusBarsPadding().then(if (mengetik) Modifier.imePadding() else Modifier)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                TombolIkon(R.drawable.ic_arrow_left, tr("Kembali tanpa menyimpan", "Back without saving")) { vm.isian = null }
+                TombolIkon(R.drawable.ic_arrow_left, tr("Kembali tanpa menyimpan", "Back without saving")) { vm.tutupForm() }
                 val jenis = listOf(Jenis.Masuk to tr("Masuk", "Income"), Jenis.Keluar to tr("Keluar", "Expense"), Jenis.Transfer to "Transfer")
                 Pilihan(jenis.map { it.second to (it.first == f.jenis) }, Modifier.weight(1f)) {
                     if (jenis[it].first != f.jenis) {
@@ -142,7 +142,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Isi(
                     tr("Tanggal", "Date"), f.tgl.teks(vm.hariIni), false,
                     ekor = {
-                        Row(
+                        if (f.cepat == null) Row(
                             Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Atur pengulangan", "Set repeat"), role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
                                 .semantics(true) { contentDescription = f.pola?.teks ?: tr("Tidak berulang", "Doesn't repeat") }.padding(horizontal = 13.dp),
                             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
@@ -182,7 +182,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                     }
                     Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(false) }
-                    if (f.id == 0L) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
+                    if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
                 }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)

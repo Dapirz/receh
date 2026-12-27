@@ -177,6 +177,13 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         return s
     }
 
+    /** Semua atau tidak sama sekali. */
+    fun simpanBanyak(akun: Long, isi: List<Pair<Catatan, ByteArray?>>): List<Catatan> {
+        val hasil = ArrayList<Catatan>()
+        writableDatabase.transaksi { isi.forEach { (c, foto) -> hasil += this@Data.simpan(akun, c, null, foto) } }
+        return hasil
+    }
+
     /** [terakhir] sehari sebelum mulai berarti belum ada yang dicatat. */
     fun buatAturan(akun: Long, c: Catatan, pola: Pola, terakhir: LocalDate): Long = writableDatabase.insertOrThrow(
         "ulang", null,
