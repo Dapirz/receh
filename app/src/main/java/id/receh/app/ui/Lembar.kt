@@ -258,7 +258,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Kepala(vm, if (l.lama == null) tr("Kategori baru", "New category") else tr("Ubah kategori", "Edit category"))
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 GambarKategori(ikon, 48.dp)
-                Box(Modifier.weight(1f)) { Kotak(nama, tr("Nama kategori", "Category name"), l.lama == null, selesai = { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }) { nama = it.take(24) } }
+                Box(Modifier.weight(1f)) { Kotak(nama, tr("Nama kategori", "Category name"), l.lama == null, selesai = { vm.simpanKategori(l.jenis, l.lama, nama, ikon, l.dariForm) }) { nama = it.take(24) } }
             }
             // yang bukan emoji diabaikan, dan emoji baru menggantikan yang lama
             Kotak(if (ikon in IKON) "" else ikon, tr("Emoji lain dari keyboard", "Another emoji from the keyboard"), false, selesai = { fokus.clearFocus() }) { ikon = if (it.isEmpty()) "lain" else emojiDari(it) ?: ikon }
@@ -278,7 +278,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 if (l.lama != null && b.kategori.count { it.jenis == l.jenis && !it.arsip } > 1) Tombol(if (b.catatan.any { it.kategori == l.lama.id }) tr("Sembunyikan", "Hide") else tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusKategori(l.lama) }
-                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }
+                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon, l.dariForm) }
             }
         }
         Lembar.AturWarna -> {

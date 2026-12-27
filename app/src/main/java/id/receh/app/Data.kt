@@ -336,10 +336,10 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         delete("dompet", "id = ?", arrayOf("$id"))
     }
 
-    fun simpanKategori(akun: Long, id: Long, jenis: Jenis, nama: String, ikon: String) {
-        if (id != 0L) { writableDatabase.update("kategori", nilai("nama" to nama, "ikon" to ikon), "id = ?", arrayOf("$id")); return }
+    fun simpanKategori(akun: Long, id: Long, jenis: Jenis, nama: String, ikon: String): Long {
+        if (id != 0L) { writableDatabase.update("kategori", nilai("nama" to nama, "ikon" to ikon), "id = ?", arrayOf("$id")); return id }
         val urut = 1 + (baca("SELECT coalesce(max(urut), 0) FROM kategori WHERE akun = ?", "$akun") { getInt(0) }.first())
-        writableDatabase.insertOrThrow("kategori", null, nilai("akun" to akun, "jenis" to jenis.kode, "nama" to nama, "ikon" to ikon, "urut" to urut))
+        return writableDatabase.insertOrThrow("kategori", null, nilai("akun" to akun, "jenis" to jenis.kode, "nama" to nama, "ikon" to ikon, "urut" to urut))
     }
 
     /** Yang pernah dipakai hanya disembunyikan dari pilihan, supaya riwayatnya tetap punya kategori. */

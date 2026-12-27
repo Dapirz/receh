@@ -116,7 +116,8 @@ sealed interface Lembar {
     data class Penyesuaian(val catatan: Catatan) : Lembar
     data object AkhiriLibur : Lembar
     data class AturKategori(val jenis: Jenis) : Lembar
-    data class IsiKategori(val jenis: Jenis, val lama: Kategori?) : Lembar
+    /** [dariForm]: kategori barunya langsung dipakai di isian yang sedang terbuka. */
+    data class IsiKategori(val jenis: Jenis, val lama: Kategori?, val dariForm: Boolean = false) : Lembar
     data object AturWarna : Lembar
     data object MulaiImpor : Lembar
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
@@ -464,12 +465,16 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }) { akhiriLibur(b.akun, l, hariIni, b.dompetAktif.first().id, asli) }
     }
 
-    fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String) {
+    fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String, dariForm: Boolean = false) {
         val n = nama.trim()
         val b = buku ?: return
         if (n.isEmpty()) return
         if (b.kategori.any { it.id != lama?.id && it.jenis == jenis && it.nama.equals(n, true) }) return beri(tr("Kategori $n sudah ada", "$n already exists"))
-        jalankan({ lembar = Lembar.AturKategori(jenis) }) { simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon) }
+        var id = 0L
+        jalankan({
+            lembar = if (dariForm) null else Lembar.AturKategori(jenis)
+            if (dariForm) isian?.takeIf { it.jenis == jenis }?.copy(kategori = id)?.let { isian = if (it.id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
+        }) { id = simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon) }
     }
 
     fun hapusKategori(k: Kategori) = jalankan({ lembar = Lembar.AturKategori(k.jenis) }) { hapusKategori(k.id) }
