@@ -257,8 +257,8 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
                         .clickable(lewat) { vm.lembar = Lembar.Hari(tgl) }.semantics(true) { contentDescription = "${tgl.teks(vm.hariIni)}, ${rp(v)}" }.padding(vertical = 6.dp),
                     Arrangement.SpaceBetween, Alignment.CenterHorizontally,
                 ) {
-                    T("$d", angka(13.sp, 500, if (lewat) W.Tinta else W.Mati))
-                    if (v > 0) T(ribuan(v), angka(sempit(15, 16.dp), 600), baris = 1)
+                    T("$d", angka(13.sp, 500, if (v > 0) W.DiUang else if (lewat) W.Tinta else W.Mati))
+                    if (v > 0) T(ribuan(v), angka(sempit(15, 16.dp), 600, W.DiUang), baris = 1)
                 }
             }
         }
@@ -313,7 +313,7 @@ private fun LazyListScope.tempel(vm: Vm, b: Buku) {
             Modifier.animateItem().padding(top = 10.dp).fillMaxWidth().uang(if (b.tempel.indexOf(t) % 2 == 0) W.Lembar[0] else W.Lembar[4], RoundedCornerShape(14.dp))
                 .clickable(role = Role.Button) { vm.lembar = Lembar.IsiTempel(t) }.padding(16.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-        ) { Ik(R.drawable.ic_push_pin, ukuran = 20.dp); T(t.teks, teks(15.sp, 500)) }
+        ) { Ik(R.drawable.ic_push_pin, W.DiUang, 20.dp); T(t.teks, teks(15.sp, 500, W.DiUang)) }
     }
     item("tambah") { Box(Modifier.animateItem()) { TombolPutus(tr("Tambah catatan tempel", "Add pinned note")) { vm.lembar = Lembar.IsiTempel(null) } } }
 }

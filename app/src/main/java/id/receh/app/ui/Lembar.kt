@@ -1,5 +1,7 @@
 package id.receh.app.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -278,6 +280,26 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
                 if (l.lama != null && b.kategori.count { it.jenis == l.jenis && !it.arsip } > 1) Tombol(if (b.catatan.any { it.kategori == l.lama.id }) tr("Sembunyikan", "Hide") else tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusKategori(l.lama) }
                 Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }
             }
+        }
+        Lembar.AturWarna -> {
+            val w = vm.warnaSendiri
+            Kepala(vm, tr("Warna sendiri", "Custom colour"))
+            Column(Modifier.padding(top = 8.dp).fillMaxWidth().background(W.Dasar, RoundedCornerShape(16.dp)).border(1.dp, W.Garis, RoundedCornerShape(16.dp)).padding(14.dp).clearAndSetSemantics { }, Arrangement.spacedBy(10.dp)) {
+                T(tr("Contoh tampilan", "Preview"), teks(13.sp, warna = W.Redup))
+                Row(Modifier.fillMaxWidth().background(W.Naik, RoundedCornerShape(12.dp)).padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    GambarKategori("kopi", 30.dp)
+                    Column(Modifier.weight(1f)) { T(tr("Kopi susu", "Iced coffee"), teks(15.sp, 600), baris = 1); T("Cash", teks(13.sp, warna = W.Redup), baris = 1) }
+                    T("18.000", angka(), baris = 1)
+                }
+            }
+            Pilihan(listOf(tr("Tetap", "Fixed") to !w.acak, tr("Acak tiap hari", "Random daily") to w.acak), Modifier.padding(top = 14.dp).fillMaxWidth()) { vm.warnai(w.copy(acak = it == 1)); vm.simpanWarna() }
+            T(if (w.acak) tr("Warnanya berganti sendiri tiap ganti tanggal.", "The colour changes by itself every day.") else tr("Warna", "Colour"), teks(warna = W.Redup), Modifier.padding(top = 14.dp))
+            if (!w.acak) Geseran(w.rona / 360f, tr("Warna", "Colour"), Brush.horizontalGradient((0..12).map { warnaSeterang(it * 30f, .8f, .4f) }), vm::simpanWarna) { vm.warnai(vm.warnaSendiri.copy(rona = it * 360f)) }
+            T(tr("Kepekatan", "Intensity"), teks(warna = W.Redup), Modifier.padding(top = 8.dp))
+            Geseran(w.pekat, tr("Kepekatan", "Intensity"), Brush.horizontalGradient(listOf(warnaSeterang(0f, 0f, .4f), warnaSeterang(w.hari(vm.hariIni).rona, 1f, .4f))), vm::simpanWarna) { vm.warnai(vm.warnaSendiri.copy(pekat = it)) }
+            T(tr("Latar", "Background"), teks(warna = W.Redup), Modifier.padding(top = 8.dp))
+            Box(Modifier.padding(top = 8.dp)) { Pilihan(Latar.entries.map { it.judul to (it == w.latar) }, Modifier.fillMaxWidth()) { vm.warnai(w.copy(latar = Latar.entries[it])); vm.simpanWarna() } }
+            Tombol(tr("Selesai", "Done"), tombol) { vm.lembar = null }
         }
         Lembar.MulaiImpor -> {
             val pilih = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::impor) }

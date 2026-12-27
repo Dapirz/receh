@@ -395,6 +395,6 @@ private fun RowScope.Tuts(
         Alignment.Center,
     ) {
         if (ikon != null) Ik(ikon, label = label)
-        else T(s, if (utama) teks(16.sp, 600, W.DiTerang) else angka(if (warna != null) 17.sp else 21.sp, 600), baris = 1)
+        else T(s, if (utama) teks(16.sp, 600, W.DiTerang) else if (warna != null) angka(17.sp, 600, W.DiUang) else angka(21.sp, 600), baris = 1)
     }
 }

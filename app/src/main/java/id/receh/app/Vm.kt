@@ -12,6 +12,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import id.receh.app.ui.Tema
 import id.receh.app.ui.W
+import id.receh.app.ui.WarnaSendiri
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +116,7 @@ sealed interface Lembar {
     data object AkhiriLibur : Lembar
     data class AturKategori(val jenis: Jenis) : Lembar
     data class IsiKategori(val jenis: Jenis, val lama: Kategori?) : Lembar
+    data object AturWarna : Lembar
     data object MulaiImpor : Lembar
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
     data class Pulihkan(val isi: IsiCadangan) : Lembar
@@ -151,6 +153,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var pakaiLembaran by mutableStateOf(false)
     var pengingat by mutableStateOf(Pengingat.jam(app)); private set
     var cadanganTerakhir by mutableStateOf(setelan.getString("cadangan", null)?.let(LocalDate::parse)); private set
+    var warnaSendiri by mutableStateOf(WarnaSendiri.baca(setelan.getString("warna_sendiri", null))); private set
     var memuatFoto by mutableStateOf(false); private set
     /** Database tidak bisa dibuka sama sekali. */
     var gagalBuka by mutableStateOf(false); private set
@@ -160,7 +163,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     init {
         Bahasa.muat(app)
         data = Data(app)
-        W.tema = Tema.entries.firstOrNull { it.name == setelan.getString("tema", null) } ?: Tema.Hitam
+        W.tema = setelan.getString("tema", null).let { n -> if (n == WarnaSendiri.NAMA) warnaSendiri.hari(hariIni).tema() else Tema.bawaan.firstOrNull { it.nama == n } ?: Tema.Hitam }
         Pengingat.jadwalkan(app)
         // isian yang belum disimpan tetap ada kalau Android menutup Receh, misalnya saat kamera terbuka
         simpanan.get<Bundle>("layar")?.let { s ->
@@ -187,7 +190,18 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun pilihTema(t: Tema) {
         W.tema = t
-        setelan.edit().putString("tema", t.name).apply()
+        setelan.edit().putString("tema", t.nama).apply()
+    }
+
+    /** Dipakai selagi digeser. Disimpan lewat [simpanWarna] begitu jarinya diangkat. */
+    fun warnai(w: WarnaSendiri) {
+        warnaSendiri = w
+        W.tema = w.hari(hariIni).tema()
+    }
+
+    fun simpanWarna() {
+        setelan.edit().putString("warna_sendiri", warnaSendiri.simpan()).apply()
+        pilihTema(W.tema)
     }
 
     fun pilihBahasa(kode: String?) = Bahasa.pilih(getApplication(), kode)
@@ -251,6 +265,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         if (baru != hariIni) {
             if (bulan == YearMonth.from(hariIni)) bulan = YearMonth.from(baru)
             hariIni = baru
+            if (W.tema.nama == WarnaSendiri.NAMA) warnai(warnaSendiri)
             jalankan(tunggu = true) { }
         }
     }

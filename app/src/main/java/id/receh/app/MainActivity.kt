@@ -1,5 +1,11 @@
 package id.receh.app
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import androidx.core.view.WindowCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.snapshotFlow
 import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
@@ -76,6 +82,9 @@ class MainActivity : ComponentActivity() {
         Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
         setContent { CompositionLocalProvider(LocalIndication provides Tekan) { val b = vm.buku; if (b != null) Aplikasi(vm, b) else if (vm.gagalBuka) GagalBuka(vm) } }
+        // Vm harus sudah dibuat di sini: snapshotFlow tidak boleh menulis state, sedangkan Vm mengisi tema saat dibuat
+        val v = vm
+        lifecycleScope.launch { snapshotFlow { W.tema to (v.lembar != null) }.collect { (t, lembar) -> warnaiJendela(t, lembar) } }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
         akar.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -85,6 +94,13 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         })
+    }
+
+    /** Ikon status bar, latar jendela, dan layar pembuka berikutnya mengikuti tema. Di belakang lembar selalu gelap. */
+    private fun warnaiJendela(t: Tema, lembar: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = t.cerah && !lembar; isAppearanceLightNavigationBars = t.cerah }
+        window.setBackgroundDrawable(t.dasar.toArgb().toDrawable())
+        splashScreen.setSplashScreenTheme(if (t.cerah) R.style.Receh_Terang else R.style.Receh)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -197,7 +213,7 @@ private fun Menu(vm: Vm, kaca: LayerBackdrop) = Row(
         shape = { RoundedCornerShape(34.dp) },
         effects = { vibrancy(); blur(9.dp.toPx()); lens(16.dp.toPx(), 30.dp.toPx()) },
         onDrawSurface = { drawRect(W.Atas.copy(.6f)) },
-    ).padding(6.dp).pil(vm.tab.ordinal, Tab.entries.size, Color.White.copy(.10f), 28.dp),
+    ).padding(6.dp).pil(vm.tab.ordinal, Tab.entries.size, W.Tinta.copy(.10f), 28.dp),
 ) {
     Tab.entries.forEach { t ->
         val ya = t == vm.tab
@@ -251,7 +267,7 @@ private fun LembarBawah(vm: Vm, b: Buku) {
     if (l != null) terakhir = l
     BackHandler(l != null) { vm.lembar = null }
     AnimatedVisibility(l != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(.72f)).clickable(interactionSource = null, indication = null) { vm.lembar = null })
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(if (W.tema.cerah) .5f else .72f)).clickable(interactionSource = null, indication = null) { vm.lembar = null })
     }
     AnimatedVisibility(
         l != null, Modifier.fillMaxSize(),

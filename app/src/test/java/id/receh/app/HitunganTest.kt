@@ -1,5 +1,9 @@
 package id.receh.app
 
+import id.receh.app.ui.WarnaSendiri
+import id.receh.app.ui.Latar
+import id.receh.app.ui.Tema
+import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -182,5 +186,35 @@ class HitunganTest {
         assertEquals("batas ikut dihitung", 2, Cari(min = 10_000_00, maks = 25_000_00).hasil(b).size)
         assertEquals(1, Cari(kategori = setOf(7)).hasil(b).size)
         assertEquals(0, Cari(dompet = setOf(2)).hasil(b).size)
+    }
+
+    @Test fun `warna sendiri selalu terbaca`() {
+        fun kontras(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val x = a.luminance(); val y = b.luminance()
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        for (rona in 0..360 step 5) for (pekat in listOf(0f, .3f, .7f, 1f)) for (latar in Latar.entries) {
+            val w = WarnaSendiri(rona.toFloat(), pekat, latar); val t = w.tema()
+            listOf(t.dasar, t.gelap, t.naik, t.atas, t.sel, t.arsir).forEach { l ->
+                assertTrue("$w tulisan", kontras(t.tinta, l) >= 7f)
+                assertTrue("$w tulisan redup", kontras(t.redup, l) >= 4.5f)
+                assertTrue("$w tombol", kontras(t.terang, l) >= 4.5f)
+                assertTrue("$w pemasukan dan minus", minOf(kontras(t.masuk, l), kontras(t.minus, l)) >= 4.5f)
+            }
+            assertTrue("$w tulisan tombol", kontras(t.diTerang, t.terang) >= 7f)
+            if (latar == Latar.Hitam) assertEquals(androidx.compose.ui.graphics.Color.Black, t.dasar)
+            assertEquals(w, WarnaSendiri.baca(w.simpan()))
+        }
+        listOf(null, "", "abc", "999;2;Hitam", "NaN;1;Hitam").forEach { assertEquals(WarnaSendiri(), WarnaSendiri.baca(it)) }
+        val acak = WarnaSendiri(10f, .5f, Latar.Terang, true)
+        assertEquals(acak, WarnaSendiri.baca(acak.simpan()))
+        for (i in 0L..800L) {
+            val a = acak.hari(kini.plusDays(i)); val b = acak.hari(kini.plusDays(i + 1))
+            val beda = kotlin.math.abs(a.rona - b.rona).let { minOf(it, 360 - it) }
+            assertTrue("hari $i terlalu mirip besoknya", a.rona in 0f..360f && beda > 90f)
+            assertEquals(a, acak.hari(kini.plusDays(i))); assertEquals(Latar.Terang, a.latar); assertEquals(.5f, a.pekat)
+        }
+        assertEquals("tanpa acak tidak berubah", WarnaSendiri(), WarnaSendiri().hari(kini))
+        assertEquals("nama tema lama tetap dikenali", listOf("Hitam", "Petrol", "BiruMalam", "Anggur", "Terang"), Tema.bawaan.map { it.nama })
     }
 }

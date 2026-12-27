@@ -1,5 +1,7 @@
 package id.receh.app.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -247,13 +249,13 @@ fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding =
                 .clickable(onClickLabel = tr("Ubah dompet", "Edit wallet")) { vm.lembar = Lembar.IsiDompet(d) }.padding(18.dp, 14.dp, 14.dp, 16.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                T(d.nama, teks(16.sp, 600), Modifier.weight(1f), 1)
+                T(d.nama, teks(16.sp, 600, W.DiUang), Modifier.weight(1f), 1)
                 Box(
                     Modifier.height(48.dp).clip(RoundedCornerShape(15.dp)).background(Color.Black.copy(.28f)).clickable(role = Role.Button) { vm.lembar = Lembar.Sesuaikan(d) }.padding(horizontal = 16.dp),
                     Alignment.Center,
-                ) { T(tr("Sesuaikan", "Adjust"), teks(15.sp, 600)) }
+                ) { T(tr("Sesuaikan", "Adjust"), teks(15.sp, 600, W.DiUang)) }
             }
-            T(rp(b.saldo[d.id] ?: 0), angka(27.sp, 700), Modifier.padding(top = 8.dp), 1)
+            T(rp(b.saldo[d.id] ?: 0), angka(27.sp, 700, W.DiUang), Modifier.padding(top = 8.dp), 1)
         }
     }
     item("bawah") {
@@ -317,18 +319,23 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     Menu(R.drawable.ic_repeat, tr("Catatan berulang", "Recurring entries"), if (b.ulang.isEmpty()) tr("Belum ada", "None yet") else tr("${b.ulang.size} berjalan", "${b.ulang.size} active")) { vm.lembar = Lembar.DaftarUlang }
     BagianPengingat(vm)
     Judul(tr("Warna tema", "Theme colour"))
-    Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
-        Tema.entries.forEach { t ->
-            val ya = t == W.tema
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton) { vm.pilihTema(t) }.semantics(true) { selected = ya },
-                Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.fillMaxWidth().height(72.dp).background(t.dasar, RoundedCornerShape(16.dp)).border(if (ya) 2.dp else 1.dp, if (ya) W.Terang else W.Garis, RoundedCornerShape(16.dp)).padding(9.dp)) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(20.dp).background(t.naik, RoundedCornerShape(7.dp)))
-                    if (ya) Ik(R.drawable.ic_check, t.terang, 20.dp)
+    (Tema.bawaan + vm.warnaSendiri.hari(vm.hariIni).tema()).chunked(3).forEach { baris ->
+        Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+            baris.forEach { t ->
+                val ya = t.nama == W.tema.nama
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton) {
+                        if (t.nama == WarnaSendiri.NAMA) { vm.warnai(vm.warnaSendiri); vm.simpanWarna(); vm.lembar = Lembar.AturWarna } else vm.pilihTema(t)
+                    }.semantics(true) { selected = ya },
+                    Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(72.dp).background(t.dasar, RoundedCornerShape(16.dp)).border(if (ya) 2.dp else 1.dp, if (ya) W.Terang else W.Garis, RoundedCornerShape(16.dp)).padding(9.dp)) {
+                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(20.dp).background(t.naik, RoundedCornerShape(7.dp)))
+                        if (ya) Ik(R.drawable.ic_check, t.terang, 20.dp)
+                        if (t.nama == WarnaSendiri.NAMA) Box(Modifier.align(Alignment.TopEnd).size(20.dp).background(Brush.sweepGradient((0..6).map { warnaSeterang(it * 60f, .8f, .4f) }), CircleShape))
+                    }
+                    T(t.judul, teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup).copy(textAlign = TextAlign.Center))
                 }
-                T(t.judul, teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup).copy(textAlign = TextAlign.Center))
             }
         }
     }
@@ -354,7 +361,7 @@ private fun BagianPengingat(vm: Vm) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { boleh = Pengingat.bolehNotifikasi(ctx) }
     fun pilihJam() {
         val j = vm.pengingat ?: LocalTime.of(20, 0)
-        TimePickerDialog(Bahasa.konteks(ctx, R.style.Receh_Tanggal), R.style.Receh_Tanggal, { _, h, m -> vm.aturPengingat(LocalTime.of(h, m)) }, j.hour, j.minute, true).show()
+        TimePickerDialog(Bahasa.konteks(ctx, gayaTanggal()), gayaTanggal(), { _, h, m -> vm.aturPengingat(LocalTime.of(h, m)) }, j.hour, j.minute, true).show()
     }
     val izin = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ditolak = !it; boleh = Pengingat.bolehNotifikasi(ctx); if (it) pilihJam() }
     Judul(tr("Pengingat harian", "Daily reminder"))

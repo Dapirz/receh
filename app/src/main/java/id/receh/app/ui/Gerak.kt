@@ -57,7 +57,7 @@ object Tekan : IndicationNodeFactory {
             // baris lebar mengecil sama banyaknya dalam piksel dengan tombol kecil
             val s = 1f - v * (6.dp.toPx() / size.maxDimension).coerceAtMost(.08f)
             scale(s) { this@draw.drawContent() }
-            drawRect(Color.White.copy((.07f * v).coerceIn(0f, 1f)))
+            drawRect(W.Tinta.copy((.07f * v).coerceIn(0f, 1f)))
         }
     }
 }

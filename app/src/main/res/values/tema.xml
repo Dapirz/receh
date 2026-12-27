@@ -5,8 +5,15 @@
         <item name="android:colorAccent">#DFF5E6</item>
         <item name="android:windowSplashScreenBackground">@color/dasar</item>
     </style>
+    <style name="Receh.Terang">
+        <item name="android:windowBackground">#F2F5F4</item>
+        <item name="android:windowSplashScreenBackground">#F2F5F4</item>
+    </style>
     <style name="Receh.Tanggal" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#8FE3B4</item>
         <item name="android:colorBackground">#1B1D1F</item>
+    </style>
+    <style name="Receh.Tanggal.Terang" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#0B6B47</item>
     </style>
 </resources>

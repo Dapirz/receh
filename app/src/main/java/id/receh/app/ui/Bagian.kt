@@ -1,5 +1,15 @@
 package id.receh.app.ui
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.wrapContentSize
@@ -317,3 +327,34 @@ private fun RowScope.Segmen(s: String, aktif: Boolean, klik: () -> Unit) = Box(
         .clickable(role = Role.Tab, onClick = klik).semantics { selected = aktif },
     Alignment.Center,
 ) { T(s, teks(sempit(15, 16.dp), if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }
+
+/** Penggeser 0 sampai 1. [selesai] dipanggil saat jari diangkat. */
+@Composable
+fun Geseran(nilai: Float, label: String, jalur: Brush, selesai: () -> Unit, ubah: (Float) -> Unit) {
+    val geser by rememberUpdatedState(ubah)
+    val usai by rememberUpdatedState(selesai)
+    Box(
+        Modifier.fillMaxWidth().height(48.dp)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(nilai, 0f..1f)
+                setProgress { geser(it.coerceIn(0f, 1f)); usai(); true }
+            }
+            .pointerInput(Unit) {
+                fun ke(x: Float) = geser(((x - 14.dp.toPx()) / (size.width - 28.dp.toPx())).coerceIn(0f, 1f))
+                detectTapGestures { ke(it.x); usai() }
+            }
+            .pointerInput(Unit) {
+                fun ke(x: Float) = geser(((x - 14.dp.toPx()) / (size.width - 28.dp.toPx())).coerceIn(0f, 1f))
+                detectHorizontalDragGestures(onDragEnd = { usai() }, onDragCancel = { usai() }) { p, _ -> p.consume(); ke(p.position.x) }
+            }
+            .drawBehind {
+                val r = 14.dp.toPx()
+                val t = 16.dp.toPx()
+                drawRoundRect(jalur, Offset(0f, (size.height - t) / 2), Size(size.width, t), CornerRadius(t / 2))
+                val x = r + nilai * (size.width - 2 * r)
+                drawCircle(Color.Black.copy(.35f), r + 1.5.dp.toPx(), Offset(x, size.height / 2))
+                drawCircle(Color.White, r, Offset(x, size.height / 2))
+            },
+    )
+}

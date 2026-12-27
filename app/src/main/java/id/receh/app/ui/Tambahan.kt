@@ -45,9 +45,11 @@ import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+fun gayaTanggal() = if (W.tema.cerah) R.style.Receh_Tanggal_Terang else R.style.Receh_Tanggal
+
 fun pilihTanggal(ctx: Context, awal: LocalDate, maks: LocalDate, min: LocalDate? = null, hasil: (LocalDate) -> Unit) {
     fun LocalDate.ms() = atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    DatePickerDialog(Bahasa.konteks(ctx, R.style.Receh_Tanggal), R.style.Receh_Tanggal, { _, y, m, d -> hasil(LocalDate.of(y, m + 1, d)) }, awal.year, awal.monthValue - 1, awal.dayOfMonth).apply {
+    DatePickerDialog(Bahasa.konteks(ctx, gayaTanggal()), gayaTanggal(), { _, y, m, d -> hasil(LocalDate.of(y, m + 1, d)) }, awal.year, awal.monthValue - 1, awal.dayOfMonth).apply {
         datePicker.maxDate = maks.ms()
         if (min != null) datePicker.minDate = min.ms()
         datePicker.firstDayOfWeek = java.util.Calendar.MONDAY
