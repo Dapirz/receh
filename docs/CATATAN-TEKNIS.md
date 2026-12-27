@@ -14,10 +14,14 @@
 | `Pengingat.kt` | Alarm harian dan notifikasi |
 | `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
 | `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
+| `Tag.kt` | Merapikan nama tag, mencari yang sudah ada, dan urutannya, tanpa Android |
+| `Kunci.kt` | PIN aplikasi: menyimpan, memeriksa, dan jeda setelah salah berkali-kali |
 | `Foto.kt` | Mengecilkan foto sebelum disimpan |
 | `Bahasa.kt` | Pilihan bahasa (bawaannya ikut HP), `tr("teks", "text")` untuk semua teks di layar |
 | `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
 | `ui/` | Layar, form, lembar bawah, tema |
+| `ui/Kunci.kt` | Layar kunci, lembar atur PIN, dan sidik jari atau wajah |
+| `ui/Tag.kt`, `ui/Talangan.kt` | Lembar dan rincian tag, dan talangan teman |
 | `ui/Kaca.kt` | Menu bawah dan tombol tambah, dengan atau tanpa efek kaca |
 | `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0), disalin dari Artefact. Lihat `backdrop/NOTICE` |
 
@@ -25,6 +29,8 @@
 
 - Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
 - Talangan teman ada di tabel `talangan`, terpisah dari `catatan`. Mengurangi saldo dompet yang membayar, dan menambah saldo dompet penerima (`lunas_ke`) saat dibayar, tapi tidak dihitung sebagai pengeluaran atau pemasukan. Bayar sebagian memecah barisnya jadi dua.
+- Tag disimpan di kolom `tag` pada `catatan` dan `ulang`, namanya dipisah baris baru. Tabel `tag` hanya menyimpan urutan dan tag yang belum dipakai, jadi daftar lengkapnya selalu dari `semuaTag()`. Transfer tidak punya tag.
+- PIN disimpan sebagai hash PBKDF2 dengan garam di setelan, bukan di database, jadi tidak ikut cadangan. Kunci hanya menutup layar: isi layarnya baru dibuat setelah dibuka pertama kali, dan terkunci lagi setelah ditinggal 30 detik (`TENGGANG`).
 - Penyesuaian saldo mengubah saldo, tapi tidak dihitung sebagai pemasukan atau pengeluaran.
 - Impor mengenali catatan dari `sumber_uid`, jadi aman diulang. Catatan yang dihapus hanya ditandai (`dihapus = 1`) supaya tidak muncul lagi saat impor ulang.
 - Dari Money Manager hanya jenis 0 (masuk), 1 (keluar), dan 7 (penyesuaian) dalam rupiah yang dibaca. Sisanya dihitung dan dilaporkan, tidak ditebak.
