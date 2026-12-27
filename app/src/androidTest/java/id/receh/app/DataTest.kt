@@ -3,6 +3,7 @@ package id.receh.app
 import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import id.receh.app.ui.emojiDari
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,10 +17,11 @@ import org.junit.runner.RunWith
 class DataTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var d: Data
+    private var bahasa: String? = null
     private val kini = LocalDate.of(2026, 12, 26)
 
-    @Before fun buka() { ctx.deleteDatabase("tes.db"); ctx.deleteDatabase("tes2.db"); d = Data(ctx, "tes.db"); d.tambahAkun("Akun 2") }
-    @After fun tutup() { d.close(); ctx.deleteDatabase("tes.db") }
+    @Before fun buka() { bahasa = setelan(ctx).getString("pilihan_bahasa", null); Bahasa.pilih(ctx, "id"); ctx.deleteDatabase("tes.db"); ctx.deleteDatabase("tes2.db"); d = Data(ctx, "tes.db"); d.tambahAkun("Akun 2") }
+    @After fun tutup() { Bahasa.pilih(ctx, bahasa); d.close(); ctx.deleteDatabase("tes.db") }
 
     private fun akun(i: Int) = d.akun()[i].first
     private fun c(b: Buku, sen: Long, nama: String = "Sarapan", j: Jenis = Jenis.Keluar, ke: Long? = null) =
@@ -342,9 +344,9 @@ class DataTest {
     }
 
     @Test fun semuaJalanDalamBahasaInggris() {
-        val semula = Bahasa.en
+        Bahasa.muat(ctx); val semula = Bahasa.pilihan
         try {
-            Bahasa.pilih(ctx, true)
+            Bahasa.pilih(ctx, "en")
             d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
             val i = akun(0).id
             assertEquals("Account 1", akun(0).nama); assertEquals("Unexpected", d.buku(akun(0)).kategori[4].nama)
@@ -360,8 +362,11 @@ class DataTest {
             assertEquals(asli, d.buku(akun(0)).catatan); assertEquals(1, d.buku(akun(0)).libur.size)
             d.hapusAkun(d.tambahAkun("Two")); assertEquals(1, d.akun().size)
             assertEquals("Today", kini.teks(kini)); assertEquals("Fri, 25 Dec", kini.minusDays(1).teks(kini.plusDays(5))); assertEquals("Every day", Pola.Harian.pendek); assertEquals("2 weeks", Pola.Minggu2.pendek)
-        } finally { Bahasa.pilih(ctx, semula) }
+        } finally { Bahasa.pilih(ctx, "id") }
+        assertEquals(false, Bahasa.en)
         assertEquals("Hari ini", kini.teks(kini)); assertEquals("Tiap hari", Pola.Harian.pendek); assertEquals("2 minggu", Pola.Minggu2.pendek)
+        Bahasa.pilih(ctx, null); assertEquals(ctx.resources.configuration.locales[0].language !in listOf("id", "in"), Bahasa.en)
+        Bahasa.pilih(ctx, semula)
     }
 
     @Test fun kosongkanSatuAkun() {
@@ -387,5 +392,17 @@ class DataTest {
         assertEquals(pertama.baru, lagi.baru); assertEquals(0, lagi.sudahAda)
         assertEquals(pertama.saldo.map { it.second }, lagi.saldo.map { it.second })
         assertThrows(IllegalStateException::class.java) { d.kosongkanAkun(999) }
+    }
+
+    @Test fun emojiJadiIkonKategori() {
+        val e = ::emojiDari
+        listOf("🍕", "❤️", "👨‍👩‍👧‍👦", "👍🏽", "🇮🇩", "1️⃣", "🅿️", "☕").forEach { assertEquals(it, e(it)) }
+        assertEquals("yang terakhir menggantikan", "🐶", e("🍕🐶")); assertEquals("🍕", e("abc 🍕 x"))
+        listOf("", "abc", "12#*", "©", " ").forEach { assertNull(it, e(it)) }
+        val a = d.buku(akun(0))
+        d.simpanKategori(a.akun.id, 0, Jenis.Keluar, "Keluarga", "👨‍👩‍👧‍👦")
+        val f = java.io.File(ctx.cacheDir, "uji-emoji.db"); d.cadangkan(f); val isi = Cadangan.periksa(ctx, f.inputStream())
+        d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db"); f.delete()
+        assertEquals("👨‍👩‍👧‍👦", d.buku(akun(0)).kategori.last { it.jenis == Jenis.Keluar }.ikon)
     }
 }

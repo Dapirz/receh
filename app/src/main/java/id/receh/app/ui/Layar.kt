@@ -333,7 +333,8 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
         }
     }
     Judul("Bahasa / Language")
-    Pilihan(listOf("Indonesia" to !Bahasa.en, "English" to Bahasa.en), Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihBahasa(it == 1) }
+    val kode = listOf(null, "id", "en")
+    Pilihan(listOf(tr("Ikuti HP", "Phone"), "Indonesia", "English").mapIndexed { i, s -> s to (kode[i] == Bahasa.pilihan) }, Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihBahasa(kode[it]) }
     Judul(tr("Mode libur", "Holiday mode"))
     T(tr("Nyalakan saat pulang ke rumah atau libur semester. Pengingat berhenti dan hari libur tidak ikut dihitung ke rata-rata.", "Turn it on when you go home or on a break. Reminders stop and those days don't count towards your average."), teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 12.dp))
     if (b.liburAktif == null) Tombol(tr("Mulai libur hari ini", "Start holiday today"), Modifier.fillMaxWidth(), false) { vm.mulaiLibur() }

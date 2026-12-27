@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
         setContent { CompositionLocalProvider(LocalIndication provides Tekan) { vm.buku?.let { Aplikasi(vm, it) } } }
         // layar pembuka tetap tampil sampai datanya terbaca

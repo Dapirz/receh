@@ -12,18 +12,21 @@ import java.util.Locale
 object Bahasa {
     var en by mutableStateOf(false); private set
 
-    /** Harus dipanggil sebelum database dibuat, karena nama kategori awal ikut bahasanya. Pengguna lama tetap Indonesia. */
+    /** Pilihan pengguna: "id", "en", atau null kalau ikut bahasa HP. */
+    var pilihan by mutableStateOf<String?>(null); private set
+
+    /** Dipanggil sebelum database dibuat, karena nama kategori awal ikut bahasanya, dan tiap layar dibuat ulang karena bahasa HP bisa berganti. */
     fun muat(ctx: Context) {
-        val s = setelan(ctx)
-        val kode = s.getString("bahasa", null)
-            ?: (if (ctx.getDatabasePath("receh.db").exists() || Locale.getDefault().language in listOf("id", "in")) "id" else "en")
-                .also { s.edit().putString("bahasa", it).apply() }
-        en = kode == "en"
+        pilihan = setelan(ctx).getString("pilihan_bahasa", null)
+        en = if (pilihan != null) pilihan == "en" else !hpIndonesia(ctx)
     }
 
-    fun pilih(ctx: Context, inggris: Boolean) {
-        en = inggris
-        setelan(ctx).edit().putString("bahasa", if (inggris) "en" else "id").apply()
+    /** Kode lama bahasa Indonesia, "in", masih dipakai sebagian Android. */
+    private fun hpIndonesia(ctx: Context) = ctx.resources.configuration.locales[0].language in listOf("id", "in")
+
+    fun pilih(ctx: Context, kode: String?) {
+        setelan(ctx).edit().putString("pilihan_bahasa", kode).apply()
+        muat(ctx)
     }
 
     /** Untuk jendela bawaan Android (tanggal dan jam), yang kalau tidak ikut bahasa HP. */

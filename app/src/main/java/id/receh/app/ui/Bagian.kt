@@ -1,5 +1,7 @@
 package id.receh.app.ui
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -206,10 +208,26 @@ val IKON = linkedMapOf(
     "lain" to R.drawable.k_lain,
 )
 
-fun gambar(ikon: String) = IKON[ikon] ?: R.drawable.k_lain
+/** Emoji terakhir di [teks], utuh dengan warna kulit, bendera, atau gabungannya. Null kalau tidak ada. */
+fun emojiDari(teks: String): String? {
+    val batas = android.icu.text.BreakIterator.getCharacterInstance().apply { setText(teks) }
+    fun sifat(c: Int, s: Int) = android.icu.lang.UCharacter.hasBinaryProperty(c, s)
+    return generateSequence(batas.first() to batas.next()) { (_, a) -> a to batas.next() }.takeWhile { it.second != android.icu.text.BreakIterator.DONE }
+        .map { (a, z) -> teks.substring(a, z) }
+        .lastOrNull { s ->
+            '\uFE0F' in s || s.codePoints().anyMatch { sifat(it, android.icu.lang.UProperty.EMOJI_PRESENTATION) || it > 0x2190 && sifat(it, android.icu.lang.UProperty.EMOJI) }
+        }
+}
 
+/** Ikon bawaan, atau emoji pilihan pengguna yang digambar oleh huruf emoji di HP. */
 @Composable
-fun GambarKategori(ikon: String, ukuran: Dp = 28.dp) = Image(painterResource(gambar(ikon)), null, Modifier.size(ukuran))
+fun GambarKategori(ikon: String, ukuran: Dp = 28.dp) {
+    val bawaan = IKON[ikon]
+    if (bawaan != null || ikon.isEmpty() || ikon.all { it < '\u0080' && it.isLetter() }) return Image(painterResource(bawaan ?: R.drawable.k_lain), null, Modifier.size(ukuran))
+    // ukurannya tetap, tidak ikut pengaturan huruf HP
+    val huruf = with(LocalDensity.current) { (ukuran * .8f).toSp() }
+    Box(Modifier.size(ukuran).clearAndSetSemantics { }, Alignment.Center) { BasicText(ikon, Modifier.wrapContentSize(unbounded = true), TextStyle(fontSize = huruf), maxLines = 1, softWrap = false) }
+}
 
 @Composable
 private fun GambarCatatan(b: Buku, c: Catatan, ukuran: Dp) {

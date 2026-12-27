@@ -14,7 +14,7 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 | `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
 | `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
 | `Foto.kt` | Mengecilkan foto sebelum disimpan |
-| `Bahasa.kt` | Pilihan bahasa, `tr("teks", "text")` untuk semua teks di layar |
+| `Bahasa.kt` | Pilihan bahasa (bawaannya ikut HP), `tr("teks", "text")` untuk semua teks di layar |
 | `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
 | `ui/` | Layar, form, lembar bawah, tema |
 | `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0) |
@@ -33,6 +33,7 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 - Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
 - `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
+- `kategori.ikon` berisi kunci dari `IKON`, atau langsung emoji pilihan pengguna. Emoji digambar oleh huruf di HP, jadi tampilannya beda tiap merek.
 - Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.
 - Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus atau mengosongkan akun membuang isinya dan tidak bisa diurungkan. Akun yang dikosongkan kembali ke dompet dan kategori awal, dan boleh diimpori file yang sama lagi.
 - Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.

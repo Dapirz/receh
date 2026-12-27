@@ -161,7 +161,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
         setelan.edit().putString("tema", t.name).apply()
     }
 
-    fun pilihBahasa(inggris: Boolean) = Bahasa.pilih(getApplication(), inggris)
+    fun pilihBahasa(kode: String?) = Bahasa.pilih(getApplication(), kode)
 
     /** Tulis ke database lalu baca ulang. [sesudah] hanya dipanggil kalau berhasil. */
     private fun jalankan(sesudah: () -> Unit = {}, tulis: Data.() -> Unit) {

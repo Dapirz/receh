@@ -259,18 +259,21 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         is Lembar.IsiKategori -> {
             var nama by remember { mutableStateOf(l.lama?.nama.orEmpty()) }
             var ikon by remember { mutableStateOf(l.lama?.ikon ?: "lain") }
+            val fokus = androidx.compose.ui.platform.LocalFocusManager.current
             Kepala(vm, if (l.lama == null) tr("Kategori baru", "New category") else tr("Ubah kategori", "Edit category"))
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 GambarKategori(ikon, 48.dp)
                 Box(Modifier.weight(1f)) { Kotak(nama, tr("Nama kategori", "Category name"), l.lama == null, selesai = { vm.simpanKategori(l.jenis, l.lama, nama, ikon) }) { nama = it.take(24) } }
             }
+            // yang bukan emoji diabaikan, dan emoji baru menggantikan yang lama
+            Kotak(if (ikon in IKON) "" else ikon, tr("Emoji lain dari keyboard", "Another emoji from the keyboard"), false, selesai = { fokus.clearFocus() }) { ikon = if (it.isEmpty()) "lain" else emojiDari(it) ?: ikon }
             Column(Modifier.padding(top = 14.dp).heightIn(max = 270.dp).clip(RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 IKON.keys.chunked(6).forEach { baris ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         baris.forEach { i ->
                             Box(
                                 Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(W.Dasar).then(if (i == ikon) Modifier.border(2.dp, W.Terang, RoundedCornerShape(12.dp)) else Modifier)
-                                    .clickable(onClickLabel = tr("Pilih ikon", "Choose icon"), role = Role.RadioButton) { ikon = i }.semantics { contentDescription = tr("Ikon $i", "Icon $i") },
+                                    .clickable(onClickLabel = tr("Pilih ikon", "Choose icon"), role = Role.RadioButton) { fokus.clearFocus(); ikon = i }.semantics { contentDescription = tr("Ikon $i", "Icon $i") },
                                 Alignment.Center,
                             ) { GambarKategori(i, 30.dp) }
                         }
