@@ -32,6 +32,14 @@ Receh memisahkannya jadi dua catatan, lengkap dengan jumlah dan dompetnya. Kateg
 
 Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan suaramu bisa dikirim ke server mereka. Receh hanya menerima teksnya. Kalau fitur ini tidak dipakai, tidak ada suara yang direkam.
 
+## Bayarin teman
+
+Kamu bayar makan 75 ribu untuk bertiga. Tekan ikon dua orang, isi Andi dan Budi, dan yang masuk pengeluaranmu cuma 25 ribu. Sisanya 50 ribu tampil di layar utama sampai mereka bayar, lalu masuk ke dompet yang menerima transfernya.
+
+<p align="center"><img src="docs/gambar/talangan-catat.webp" alt="Form catatan 75 ribu, 50 ribu di antaranya talangan untuk Andi dan Budi" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/talangan.webp" alt="Kartu di layar utama yang menunjukkan Andi dan Budi belum bayar 50 ribu" width="230"></p>
+
+Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau akhirnya kamu traktir, jadikan saja pengeluaranmu.
+
 ## Tampilannya
 
 | Mencatat | Kalender | Statistik |
@@ -49,7 +57,6 @@ Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan su
 - **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
 - **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
 - **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
-- **Talangan teman.** Bayarin makan bareng? Bagian teman tidak masuk pengeluaranmu, dan tetap tampil di layar utama sampai dia bayar.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.

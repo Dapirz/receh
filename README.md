@@ -32,6 +32,14 @@ Receh splits that into two entries with the amount and wallet filled in, and gue
 
 The listening is done by your phone's own speech app, usually Google's, and it may send the audio to its servers. Receh only gets the text back. If you don't use this feature, nothing is recorded.
 
+## Paying for friends
+
+You pay 75,000 for three people. Tap the people icon, add Andi and Budi, and only your own 25,000 counts as spending. The other 50,000 stays on the home screen until they pay you back, then goes into whichever wallet they sent it to.
+
+<p align="center"><img src="docs/gambar/talangan-catat.webp" alt="Entry form with 75,000 paid, 50,000 of it lent to Andi and Budi" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/talangan.webp" alt="Home screen card showing Andi and Budi owe 50,000" width="230"></p>
+
+If a friend pays part of it, the rest stays on the list. If it turns out to be your treat, make it your own expense.
+
 ## What it looks like
 
 | Add an entry | Calendar | Stats |
@@ -49,7 +57,6 @@ The listening is done by your phone's own speech app, usually Google's, and it m
 - **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
 - **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
 - **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
-- **Money friends owe you.** Paid for everyone? Your friends' share stays out of your spending, and stays on the home screen until they pay you back.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, period or amount.
