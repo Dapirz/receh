@@ -161,7 +161,11 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     Isi(tr("Ke", "To"), b.namaDompet(f.ke), f.langkah == Langkah.Ke) { ke(Langkah.Ke) }
                 } else {
                     val k = b.kategori(f.kategori)
-                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon) { ke(Langkah.Kategori) }
+                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon, ekor = {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }, Alignment.Center) {
+                            Ik(R.drawable.ic_plus, W.Redup, label = tr("Tambah kategori", "Add category"))
+                        }
+                    }) { ke(Langkah.Kategori) }
                     Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
                 }
                 Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
@@ -309,7 +313,7 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
     label = "panel",
 ) { langkah ->
     when (langkah) {
-        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori, { vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }) { lanjut(f.copy(kategori = it)) }
+        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
         Langkah.Dompet -> Kisi(b.dompetAktif.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {
             val lain = b.dompetAktif.filter { it.id != f.dompet }
@@ -321,23 +325,12 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
 }
 
 @Composable
-private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, tambah: (() -> Unit)? = null, klik: (Long) -> Unit) = Column(
+private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik: (Long) -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp),
 ) {
-    (if (tambah != null) isi + null else isi).chunked(3).forEach { baris ->
+    isi.chunked(3).forEach { baris ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
-            baris.forEach { kotak ->
-                if (kotak == null) {
-                    Row(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).putus().clickable(onClickLabel = tr("Tambah kategori", "Add category"), role = Role.Button) { tambah?.invoke() }.padding(horizontal = 7.dp),
-                        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(26.dp), Alignment.Center) { Ik(R.drawable.ic_plus, W.Redup, 18.dp) }
-                        T(tr("Tambah", "Add"), teks(sempit(13, 13.dp), 500, W.Redup), Modifier.weight(1f), 1)
-                    }
-                    return@forEach
-                }
-                val (id, nama, ikon) = kotak
+            baris.forEach { (id, nama, ikon) ->
                 val ya = id == dipilih
                 Row(
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else W.Naik)
