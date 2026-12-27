@@ -34,12 +34,13 @@ Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta
 
 - **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
 - **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
+- **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
-- **Cadangkan, pulihkan, dan ekspor CSV** untuk dibuka di Excel.
+- **Cadangan otomatis** ke satu file di `Download/Receh`, kalau kamu nyalakan. Bisa juga cadangkan sendiri, pulihkan, dan ekspor CSV untuk Excel.
 - **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.
 - **Liquid glass** di menu bawah dan tombol tambah. Pilih bening, buram, atau mati.
 - **Bahasa Indonesia dan Inggris**, mengikuti bahasa HP.

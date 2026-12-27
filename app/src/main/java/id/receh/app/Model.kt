@@ -72,6 +72,25 @@ class Buku(
         libur.any { tgl >= it.mulai && tgl <= (it.selesai ?: hariIni) }
 }
 
+/**
+ * Hari yang belum ada catatannya, dari yang terlama. [sejak]: awal deretan kosong yang bersambung sampai kemarin,
+ * null kalau kemarin ada catatan.
+ */
+data class HariKosong(val hari: List<LocalDate>, val sejak: LocalDate?, val sudahMencatat: Boolean)
+
+/** Seminggu terakhir, atau lebih kalau kosongnya bersambung sampai kemarin. [dicek] dan sebelumnya sudah dipastikan pengguna. */
+fun Buku.hariKosong(hariIni: LocalDate, dicek: LocalDate?): HariKosong? {
+    // catatan berulang masuk sendiri, jadi bukan tanda pengguna mencatat, kecuali di hari pengulangannya dibuat
+    val ada = catatan.filter { c -> c.ulang == null || aturan(c)?.mulai == c.tgl }.map { it.tgl }.toSet()
+    val pertama = pertama ?: return null
+    if (liburAktif != null) return null
+    fun kosong(t: LocalDate) = t > pertama && (dicek == null || t > dicek) && t !in ada && !sedangLibur(t, hariIni)
+    val kemarin = hariIni.minusDays(1)
+    val sambung = generateSequence(kemarin) { it.minusDays(1) }.takeWhile(::kosong).take(366).toList()
+    val lain = (1L..7L).map(hariIni::minusDays).filter { it !in sambung && kosong(it) }
+    return (sambung + lain).sorted().ifEmpty { null }?.let { HariKosong(it, sambung.lastOrNull(), hariIni in ada) }
+}
+
 fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>): Map<Long, Long> {
     val s = dompet.associate { it.id to 0L }.toMutableMap()
     fun tambah(id: Long?, n: Long) { if (id != null) s[id] = (s[id] ?: 0) + n }
@@ -160,6 +179,8 @@ fun namaHari() = if (Bahasa.en) HARI_EN else HARI
 fun LocalDate.bln() = (if (Bahasa.en) BLN_EN else BLN)[monthValue - 1]
 fun YearMonth.bln() = (if (Bahasa.en) BLN_EN else BLN)[monthValue - 1]
 fun YearMonth.teks(hariIni: LocalDate) = (if (Bahasa.en) BULAN_EN else BULAN)[monthValue - 1] + if (year == hariIni.year) "" else " $year"
+/** Untuk di tengah kalimat: hanya kata seperti "kemarin" yang dikecilkan, bukan nama hari. */
+fun LocalDate.teksTengah(hariIni: LocalDate) = teks(hariIni).let { if (this in hariIni.minusDays(1)..hariIni) it.replaceFirstChar(Char::lowercase) else it }
 fun LocalDate.teks(hariIni: LocalDate): String = when (this) {
     hariIni -> tr("Hari ini", "Today")
     hariIni.minusDays(1) -> tr("Kemarin", "Yesterday")

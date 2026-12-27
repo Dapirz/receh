@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -156,6 +157,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var pengingat by mutableStateOf(Pengingat.jam(app)); private set
     var cadanganTerakhir by mutableStateOf(setelan.getString("cadangan", null)?.let(LocalDate::parse)); private set
     var kaca by mutableStateOf(Kaca.baca(setelan.getString("gaya_kaca", null), setelan.getBoolean("kaca", true))); private set
+    var otomatisCadangan by mutableStateOf(CadanganOtomatis.keadaan(app)); private set
+    private var versiDicek by mutableIntStateOf(0)
     var warnaSendiri by mutableStateOf(WarnaSendiri.baca(setelan.getString("warna_sendiri", null))); private set
     var memuatFoto by mutableStateOf(false); private set
     /** Database tidak bisa dibuka sama sekali. */
@@ -457,6 +460,26 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }) { id = sesuaikan(b.akun, d.id, asli, hariIni, if (pertama) tr("Saldo awal", "Opening balance") else tr("Penyesuaian", "Adjustment")) }
     }
 
+    private fun kunciDicek(akun: Long) = "dicek_$akun"
+    /** Hari terakhir yang sudah dipastikan pengguna memang kosong. */
+    fun dicek(akun: Long): LocalDate? { versiDicek; return setelan.getString(kunciDicek(akun), null)?.let(LocalDate::parse) }
+
+    fun memangKosong(k: HariKosong) {
+        val a = buku?.akun?.id ?: return
+        val lama = setelan.getString(kunciDicek(a), null)
+        fun simpan(t: String?) { setelan.edit().putString(kunciDicek(a), t).apply(); versiDicek++ }
+        simpan(k.hari.last().toString())
+        beri(tr("Oke, tidak ditanya lagi", "OK, won't ask again")) { simpan(lama) }
+    }
+
+    /** Hari-hari yang kosong itu libur. Kalau hari ini sudah mencatat lagi, liburnya langsung selesai kemarin. */
+    fun ternyataLibur(k: HariKosong) {
+        val a = buku?.akun?.id ?: return
+        val mulai = k.sejak ?: return
+        var id = 0L
+        jalankan({ beri(tr("Libur sejak ${mulai.teksTengah(hariIni)}", "Holiday since ${mulai.teksTengah(hariIni)}")) { urung { hapusLibur(id) } } }) { id = mulaiLibur(a, mulai, if (k.sudahMencatat) hariIni.minusDays(1) else null) }
+    }
+
     fun mulaiLibur() = buku!!.akun.id.let { a -> jalankan { mulaiLibur(a, hariIni) } }
 
     fun akhiriLibur(asli: Long?) {
@@ -509,6 +532,21 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
             val f = salinDatabase(getApplication(), masukan(u))
             try { hasil = impor(a, bacaMoneyManager(f)) } catch (e: android.database.sqlite.SQLiteDatabaseCorruptException) { throw GagalBaca(tr("File itu rusak.", "That file is damaged.")) } finally { hapusSementara(f) }
         }
+    }
+
+    /** Dipanggil saat Receh ditinggalkan. Sengaja tidak lewat [jalankan], karena datanya tidak berubah. */
+    fun cadangkanOtomatis(paksa: Boolean = false) {
+        if (!otomatisCadangan.nyala || buku == null) return
+        viewModelScope.launch {
+            withContext(io) { CadanganOtomatis.jalankan(getApplication(), data, paksa) }
+            otomatisCadangan = CadanganOtomatis.keadaan(getApplication())
+        }
+    }
+
+    fun aturCadanganOtomatis(ya: Boolean) {
+        CadanganOtomatis.nyalakan(getApplication(), ya)
+        otomatisCadangan = CadanganOtomatis.keadaan(getApplication())
+        cadangkanOtomatis()
     }
 
     fun cadangkan(u: Uri) = jalankan({

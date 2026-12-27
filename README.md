@@ -34,6 +34,8 @@ Receh can't send your data anywhere, because it never asks Android for internet 
 
 - **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
 - **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
+- **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
+- **Automatic backup** to one file in `Download/Receh`, if you turn it on.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, period or amount.

@@ -8,6 +8,7 @@
 | `Data.kt` | Database SQLite. Uang disimpan sebagai bilangan bulat sen |
 | `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
 | `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
+| `CadanganOtomatis.kt` | Satu file di Download/Receh lewat MediaStore, ditulis saat aplikasi ditinggalkan. File lama dihapus setelah yang baru selesai; ditahan kalau catatannya susut lebih dari setengah. Setelah Receh dipasang ulang, file lama bukan milik Receh lagi, jadi tidak ikut dihapus |
 | `Pengingat.kt` | Alarm harian dan notifikasi |
 | `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
 | `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |

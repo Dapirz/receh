@@ -39,6 +39,40 @@ class DataTest {
         assertThrows(IllegalStateException::class.java) { d.hapus(b.akun.id, d.buku(akun(0)).catatan.first().id) }
     }
 
+    @Test fun cadanganOtomatisSatuFileDanMenahanYangSusut() {
+        val folder = "Download/RecehTes"
+        val s = setelan(ctx); val lama = s.all.filterKeys { it.startsWith("otomatis") }
+        fun kosongkan() = s.edit().apply { s.all.keys.filter { it.startsWith("otomatis") }.forEach(::remove) }.commit()
+        fun hapusFile() = CadanganOtomatis.milik(ctx, folder).forEach { ctx.contentResolver.delete(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, it), null, null) }
+        fun jalan(paksa: Boolean = false) = CadanganOtomatis.jalankan(ctx, d, paksa, folder).let { CadanganOtomatis.milik(ctx, folder) }
+        fun isi(id: Long) = ctx.contentResolver.openInputStream(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, id))!!.use { Cadangan.periksa(ctx, it) }.let { hapusSementara(it.file); it.catatan }
+        try {
+            kosongkan(); hapusFile()
+            val b = d.buku(akun(0)); val i = b.akun.id
+            d.tambah(i, c(b, 100))
+            assertEquals("mati", 0, jalan().size)
+            CadanganOtomatis.nyalakan(ctx, true)
+            val satu = jalan().single(); assertEquals(1, isi(satu))
+            assertEquals("tidak berubah, tidak ditulis ulang", satu, jalan().single())
+            val id = (1..29).map { d.tambah(i, c(b, 100)) }
+            val dua = jalan().single(); assertEquals("diganti, bukan ditambah", 30, isi(dua)); assertEquals(false, satu == dua)
+            id.take(20).forEach { d.hapus(i, it) }
+            assertEquals("yang lama ditahan", dua, jalan().single()); assertEquals(CadanganOtomatis.Masalah.Susut, CadanganOtomatis.keadaan(ctx).masalah)
+            val tiga = jalan(true).single(); assertEquals(10, isi(tiga)); assertEquals(null, CadanganOtomatis.keadaan(ctx).masalah)
+            hapusFile(); assertEquals("dibuat lagi kalau filenya hilang", 1, jalan().size)
+        } finally {
+            hapusFile(); kosongkan()
+            s.edit().apply { lama.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); is String -> putString(k, v) } } }.commit()
+        }
+    }
+
+    @Test fun liburYangSudahLewat() {
+        val i = akun(0).id
+        val id = d.mulaiLibur(i, kini.minusDays(3), kini.minusDays(1))
+        assertEquals(null, d.buku(akun(0)).liburAktif); assertEquals(true, d.buku(akun(0)).sedangLibur(kini.minusDays(2), kini))
+        d.hapusLibur(id); assertEquals(0, d.buku(akun(0)).libur.size)
+    }
+
     @Test fun ubahHapusKembalikanDanBukaUlang() {
         val a = d.buku(akun(0))
         val id = d.tambah(a.akun.id, c(a, 17_133_33))

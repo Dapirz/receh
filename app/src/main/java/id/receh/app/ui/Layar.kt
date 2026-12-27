@@ -392,6 +392,19 @@ private fun BagianData(vm: Vm, b: Buku) {
     val buka = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::periksaCadangan) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(vm::eksporCsv) }
     T(tr("Semua catatan hanya ada di HP ini. Simpan cadangan sesekali, lalu taruh salinannya di luar HP.", "Your entries exist only on this phone. Save a backup now and then, and keep a copy somewhere else."), teks(warna = W.Redup), Modifier.padding(top = 2.dp))
+    val o = vm.otomatisCadangan
+    T(tr("Cadangan otomatis", "Automatic backup"), teks(16.sp, 500), Modifier.padding(top = 16.dp))
+    T(
+        if (!o.nyala) tr("Satu file di ${CadanganOtomatis.FOLDER}, diperbarui sendiri saat kamu keluar dari Receh. File itu tidak dikunci, jadi bisa dibuka siapa pun yang memegang HP ini.", "One file in ${CadanganOtomatis.FOLDER}, updated whenever you leave Receh. The file isn't locked, so anyone holding this phone can open it.")
+        else when (o.masalah) {
+            CadanganOtomatis.Masalah.Gagal -> tr("Yang terakhir gagal disimpan. Cek sisa penyimpanan HP.", "The last one couldn't be saved. Check your phone's free space.")
+            CadanganOtomatis.Masalah.Susut -> tr("Ditahan karena catatanmu jauh berkurang. Cadangan yang lama masih ada. Kalau memang benar, tekan Cadangkan sekarang.", "On hold because you have far fewer entries than before. The old backup is still there. If that's right, tap Back up now.")
+            null -> o.terakhir?.let { tr("Terakhir: ${it.toLocalDate().teks(vm.hariIni)} pukul ${"%02d.%02d".format(it.hour, it.minute)}, di ${CadanganOtomatis.FOLDER}", "Last: ${it.toLocalDate().teks(vm.hariIni)} at ${"%02d:%02d".format(it.hour, it.minute)}, in ${CadanganOtomatis.FOLDER}") } ?: tr("Tersimpan saat kamu keluar dari Receh, di ${CadanganOtomatis.FOLDER}", "Saved when you leave Receh, in ${CadanganOtomatis.FOLDER}")
+        },
+        teks(13.sp, warna = if (o.nyala && o.masalah != null) W.Minus else W.Redup), Modifier.padding(top = 2.dp),
+    )
+    Pilihan(listOf(tr("Mati", "Off") to !o.nyala, tr("Nyala", "On") to o.nyala), Modifier.padding(top = 10.dp).fillMaxWidth()) { if ((it == 1) != o.nyala) vm.aturCadanganOtomatis(it == 1) }
+    if (o.nyala && o.masalah != null) Tombol(tr("Cadangkan sekarang", "Back up now"), Modifier.padding(top = 8.dp).fillMaxWidth(), false) { vm.cadangkanOtomatis(paksa = true) }
     Menu(R.drawable.ic_download_simple, tr("Simpan cadangan", "Save backup"), vm.cadanganTerakhir?.let { tr("Terakhir: ${it.teks(vm.hariIni)}", "Last: ${it.teks(vm.hariIni)}") } ?: tr("Belum pernah", "Never")) { simpan.launch("receh-${vm.hariIni}.db") }
     Menu(R.drawable.ic_upload_simple, tr("Pulihkan cadangan", "Restore backup"), tr("Mengganti semua isi Receh", "Replaces everything in Receh")) { buka.launch(arrayOf("*/*")) }
     Menu(R.drawable.ic_arrow_right, tr("Pindah dari Money Manager", "Move from Money Manager"), tr("Masuk ke ${b.akun.nama}", "Into ${b.akun.nama}")) { vm.lembar = Lembar.MulaiImpor }

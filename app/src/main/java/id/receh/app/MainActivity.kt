@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         splashScreen.setSplashScreenTheme(if (t.cerah) R.style.Receh_Terang else R.style.Receh)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.cadangkanOtomatis()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         bukaForm(intent)
