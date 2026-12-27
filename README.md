@@ -28,6 +28,8 @@ Tap **+** to fill in an entry yourself, hold **+** to speak. You can say several
 
 Receh splits that into two entries with the amount and wallet filled in, and guesses the category from your earlier entries. Nothing is saved until you check it, and when you correct a name, Receh remembers it for next time. Can't talk right now? Type the same sentence. Voice entry understands Indonesian and English.
 
+<p align="center"><img src="docs/gambar/suara.webp" alt="One spoken sentence split into three entries, waiting to be checked before saving" width="260"></p>
+
 The listening is done by your phone's own speech app, usually Google's, and it may send the audio to its servers. Receh only gets the text back. If you don't use this feature, nothing is recorded.
 
 ## What it looks like
@@ -37,10 +39,10 @@ The listening is done by your phone's own speech app, usually Google's, and it m
 | <img src="docs/gambar/catat.webp" alt="Entry form with banknote buttons" width="230"> | <img src="docs/gambar/kalender.webp" alt="Calendar with each day coloured by spending" width="230"> | <img src="docs/gambar/statistik.webp" alt="Spending by category" width="230"> |
 | Type the amount, or tap banknotes to add them up. | Each day is coloured by how much you spent. | See which category eats the most. |
 
-| Balance | Your own colour |
-|:---:|:---:|
-| <img src="docs/gambar/saldo.webp" alt="Wallet balances in the light theme" width="230"> | <img src="docs/gambar/warna.webp" alt="Custom colour sheet with the random daily option" width="230"> |
-| Cash and savings kept apart. Wrong balance? Adjust it. | Pick a colour, or let it change every day. |
+| Balance | Missed days | Your own colour |
+|:---:|:---:|:---:|
+| <img src="docs/gambar/saldo.webp" alt="Wallet balances in the light theme" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Card on the home screen saying two days have no entries" width="230"> | <img src="docs/gambar/warna.webp" alt="Custom colour sheet with the random daily option" width="230"> |
+| Cash and savings kept apart. Wrong balance? Adjust it. | Forgot a day? Fill it in, or say nothing was spent. | Pick a colour, or let it change every day. |
 
 ## What it can do
 

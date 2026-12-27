@@ -28,6 +28,8 @@ Ketuk **+** untuk mengisi sendiri, tahan **+** untuk bicara. Beberapa catatan bi
 
 Receh memisahkannya jadi dua catatan, lengkap dengan jumlah dan dompetnya. Kategorinya ditebak dari catatanmu sebelumnya. Tidak ada yang tersimpan sebelum kamu cek. Kalau ada nama yang kamu betulkan, Receh mengingatnya untuk berikutnya. Lagi tidak bisa bicara? Ketik saja kalimat yang sama.
 
+<p align="center"><img src="docs/gambar/suara.webp" alt="Satu kalimat dipecah jadi tiga catatan, menunggu dicek sebelum disimpan" width="260"></p>
+
 Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan suaramu bisa dikirim ke server mereka. Receh hanya menerima teksnya. Kalau fitur ini tidak dipakai, tidak ada suara yang direkam.
 
 ## Tampilannya
@@ -37,10 +39,10 @@ Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan su
 | <img src="docs/gambar/catat.webp" alt="Form catatan dengan tombol lembaran uang" width="230"> | <img src="docs/gambar/kalender.webp" alt="Kalender berwarna sesuai pengeluaran harian" width="230"> | <img src="docs/gambar/statistik.webp" alt="Pengeluaran per kategori" width="230"> |
 | Ketik jumlahnya, atau tekan lembaran uangnya. | Warna tiap hari sesuai besarnya pengeluaran. | Kelihatan kategori mana yang paling boros. |
 
-| Saldo | Warna sendiri |
-|:---:|:---:|
-| <img src="docs/gambar/saldo.webp" alt="Saldo dompet dalam tema terang" width="230"> | <img src="docs/gambar/warna.webp" alt="Pengaturan warna sendiri dengan pilihan acak tiap hari" width="230"> |
-| Uang tunai dan simpanan terpisah. Selisih? Sesuaikan. | Pilih warnanya, atau biarkan berganti tiap hari. |
+| Saldo | Hari terlewat | Warna sendiri |
+|:---:|:---:|:---:|
+| <img src="docs/gambar/saldo.webp" alt="Saldo dompet dalam tema terang" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Kartu di layar utama yang memberi tahu dua hari belum ada catatan" width="230"> | <img src="docs/gambar/warna.webp" alt="Pengaturan warna sendiri dengan pilihan acak tiap hari" width="230"> |
+| Uang tunai dan simpanan terpisah. Selisih? Sesuaikan. | Ada hari yang lupa? Isi, atau tandai memang kosong. | Pilih warnanya, atau biarkan berganti tiap hari. |
 
 ## Bisa apa saja
 
