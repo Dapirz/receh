@@ -552,12 +552,16 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val n = nama.trim()
         val b = buku ?: return
         if (n.isEmpty()) return
-        if (b.kategori.any { it.id != lama?.id && it.jenis == jenis && it.nama.equals(n, true) }) return beri(tr("Kategori $n sudah ada", "$n already exists"))
+        val ada = b.kategori.firstOrNull { it.id != lama?.id && it.jenis == jenis && it.nama.equals(n, true) }
+        if (ada != null && !dariForm) return beri(tr("Kategori $n sudah ada", "$n already exists"))
         var id = 0L
         jalankan({
             lembar = if (dariForm) null else Lembar.AturKategori(jenis)
             if (dariForm) isian?.takeIf { it.jenis == jenis }?.copy(kategori = id)?.let { isian = if (it.id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
-        }) { id = simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon) }
+        }) {
+            // dari form, yang sudah ada langsung dipakai, dan yang tersembunyi ditampilkan lagi
+            if (ada != null) { id = ada.id; if (ada.arsip) tampilkanKategori(id) } else id = simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon)
+        }
     }
 
     fun hapusKategori(k: Kategori) = jalankan({ lembar = Lembar.AturKategori(k.jenis) }) { hapusKategori(k.id) }
