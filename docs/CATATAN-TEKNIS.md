@@ -6,6 +6,8 @@
 |---|---|
 | `Model.kt` | Data dan semua hitungan (saldo, saran, rata-rata, format rupiah), tanpa Android |
 | `Data.kt` | Database SQLite. Uang disimpan sebagai bilangan bulat sen |
+| `Ucapan.kt` | Mengubah ucapan atau ketikan jadi beberapa isian (nominal, tanggal, dompet, keterangan) |
+| `ui/Suara.kt` | Tombol mikrofon, jendela suara Google, dan daftar "Catat cepat" |
 | `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
 | `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
 | `Pengingat.kt` | Alarm harian dan notifikasi |

@@ -18,6 +18,8 @@ Tiap catatan memakai warna lembaran rupiah. Merah untuk seratus ribuan, biru lim
 
 Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta akses internet ke Android. Tidak perlu daftar, tidak ada iklan, tidak ada pelacak. Catatanmu ada di satu file di HP, dan kamu sendiri yang menentukan cadangannya ditaruh di mana.
 
+**Catat lewat suara (hanya di branch ini).** Tombol mikrofon membuka jendela suara bawaan HP, biasanya milik Google. Aplikasi itu yang mengubah suara jadi teks, dan suaranya bisa dikirim ke server Google. Receh hanya menerima teksnya, tetap tanpa akses internet. Kalimat yang sama juga bisa diketik, dan tidak ada yang tersimpan sebelum kamu cek.
+
 ## Tampilannya
 
 | Mencatat | Kalender | Statistik |

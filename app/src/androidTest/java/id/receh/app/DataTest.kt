@@ -39,6 +39,17 @@ class DataTest {
         assertThrows(IllegalStateException::class.java) { d.hapus(b.akun.id, d.buku(akun(0)).catatan.first().id) }
     }
 
+    @Test fun simpanBanyakSemuaAtauTidakSamaSekali() {
+        val a = d.buku(akun(0)); val i = a.akun.id
+        val s = d.simpanBanyak(i, listOf(c(a, 18_000_00, "Kopi") to null, c(a, 2_000_00, "Parkir") to null))
+        assertEquals(setOf("Kopi", "Parkir"), d.buku(akun(0)).catatan.map { it.nama }.toSet())
+        assertEquals(-20_000_00L, d.buku(akun(0)).saldo[a.dompet.first().id])
+        s.forEach { d.batalkan(it.id) }
+        assertEquals(0, d.buku(akun(0)).catatan.size)
+        assertThrows(SQLiteConstraintException::class.java) { d.simpanBanyak(i, listOf(c(a, 100) to null, c(a, -1) to null)) }
+        assertEquals("yang pertama ikut batal", 0, d.buku(akun(0)).catatan.size)
+    }
+
     @Test fun ubahHapusKembalikanDanBukaUlang() {
         val a = d.buku(akun(0))
         val id = d.tambah(a.akun.id, c(a, 17_133_33))

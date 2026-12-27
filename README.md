@@ -18,6 +18,8 @@ Every entry takes the colour of a rupiah banknote. Red is Rp 100,000, blue is Rp
 
 Receh can't send your data anywhere, because it never asks Android for internet access. There is no account to create, no ads and no tracking. Your entries live in one file on your phone, and you decide where the backup goes.
 
+**Voice entry (this branch only).** The microphone button opens your phone's own speech window, usually Google's. That app turns your voice into text and may send the audio to Google's servers. Receh only gets the text back, still without internet access. You can type the same sentence instead, and nothing is saved until you check it.
+
 ## What it looks like
 
 | Add an entry | Calendar | Stats |
