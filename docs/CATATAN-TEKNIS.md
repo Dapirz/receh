@@ -34,6 +34,7 @@
 - Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
 - `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
+- Koreksi nama di daftar catat cepat disimpan di setelan, kunci `ingatan_<id akun>`, bukan di database. Jadi tidak ikut cadangan, dan dihapus kalau akunnya dikosongkan.
 - `kategori.ikon` berisi kunci dari `IKON`, atau langsung emoji pilihan pengguna. Emoji digambar oleh huruf di HP, jadi tampilannya beda tiap merek.
 - Warna baru ditulis lewat `W`, dan harus cocok di tema terang juga. Tulisan di atas lembaran uang pakai `W.DiUang`. Keterbacaan semua warna sendiri dijaga oleh tes.
 - Database yang rusak tidak pernah dihapus otomatis: layar gagal buka menawarkan coba lagi atau pulihkan cadangan.

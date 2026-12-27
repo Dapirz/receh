@@ -13,6 +13,7 @@ class UcapanTest {
         listOf(Kategori(1, Jenis.Keluar, "Food", ""), Kategori(2, Jenis.Keluar, "Transport", ""), Kategori(3, Jenis.Keluar, "Jajan", ""), Kategori(4, Jenis.Masuk, "Gaji", "")),
         listOf(c("Kopi susu", 3), c("Kopi hitam", 3), c("Parkir", 2), c("Makan malam", 1, 2), c("Bensin", 2), c("Sarapan", 1, ket = "bubur"), c("Kiriman ibu", 4, 1, Jenis.Masuk)), emptyList(), emptyList(),
     )
+    private fun Buku.copy(kategori: List<Kategori> = this.kategori, catatan: List<Catatan> = this.catatan) = Buku(akun, dompet, kategori, catatan, emptyList(), emptyList())
     private fun u(s: String) = uraikan(s, b, kini)
     private fun ringkas(s: String) = u(s).map { "${it.nama}=${it.sen / 100}" }
 
@@ -81,6 +82,36 @@ class UcapanTest {
         assertEquals(listOf("Ngopi|es kopi susu|18000|null|1"), isi("ngopi detailnya es kopi susu 18 ribu"))
         assertEquals("belum pernah pakai keterangan", listOf("Parkir motor||2000|2|1"), isi("parkir motor 2 ribu"))
         assertEquals(listOf("Sarapan|nasi uduk|15000|1|1"), isi("sarapan 15 ribu nasi uduk"))
+    }
+
+    @Test fun `singkatan umum`() {
+        val m = b.copy(catatan = listOf(c("Maksi", 1, 2, ket = "soto")) + b.catatan)
+        fun isi(s: String, x: Buku = m) = uraikan(s, x, kini).single().let { "${it.nama}|${it.ket}|${it.kategori}|${it.dompet}" }
+        listOf("maksi", "makan siang", "maxi", "lunch").forEach {
+            assertEquals(it, "Maksi|ayam geprek|1|2", isi("$it ayam geprek 20 ribu")); assertEquals(it, "Maksi||1|2", isi("$it 20 ribu"))
+        }
+        assertEquals("malam tetap makan malam", "Makan malam||1|2", isi("makan malam 20 ribu"))
+        assertEquals("Maksi tidak pernah dicatat", "Makan siang", uraikan("makan siang 20 ribu", b, kini).single().nama)
+        // hanya ada sebagai kategori
+        val k = b.copy(kategori = b.kategori + Kategori(9, Jenis.Keluar, "Maksi", ""))
+        assertEquals("Makan siang ayam geprek||9", isi("makan siang ayam geprek 20 ribu", k).substringBeforeLast("|"))
+        // pernah dicatat tapi tanpa keterangan: namanya utuh, kategorinya ikut
+        val t = b.copy(catatan = listOf(c("Maksi", 1, 2)) + b.catatan)
+        assertEquals("Makan siang ayam geprek||1|2", isi("makan siang ayam geprek 20 ribu", t))
+    }
+
+    @Test fun `belajar dari koreksi`() {
+        assertEquals("makan siang" to "Maksi", pelajari("Makan siang ayam geprek", "Maksi", "ayam geprek"))
+        assertEquals("nyemil" to "Jajan sore", pelajari("nyemil", "Jajan sore ", ""))
+        assertEquals("hanya menambah kata", null, pelajari("roti", "Roti bakar", ""))
+        assertEquals("kosong", null, pelajari("", "Roti", "")); assertEquals(null, pelajari("roti", "", ""))
+        assertEquals("dikembalikan", "makan siang" to "Makan siang", pelajari("makan siang ayam", "Makan siang", "ayam"))
+        val m = b.copy(catatan = listOf(c("Maksi", 1, 2, ket = "soto"), c("Nyemil", 3)) + b.catatan)
+        fun isi(s: String, i: Map<String, String>) = uraikan(s, m, kini, i).single().let { "${it.nama}|${it.ket}|${it.ucap}" }
+        assertEquals("Maksi|ayam geprek|makmur siang ayam geprek", isi("makmur siang ayam geprek 20 ribu", mapOf("makmur siang" to "Maksi")))
+        assertEquals("koreksi mengalahkan nama lama", "Maksi||nyemil", isi("nyemil 5 ribu", mapOf("nyemil" to "Maksi")))
+        assertEquals("nama yang diingat sudah tidak ada", "Nyemil||nyemil", isi("nyemil 5 ribu", mapOf("nyemil" to "Entah")))
+        assertEquals("koreksi mengalahkan singkatan", "Makan siang||makan siang", isi("makan siang 5 ribu", mapOf("makan siang" to "Makan siang")))
     }
 
     @Test fun `nominal di depan`() {

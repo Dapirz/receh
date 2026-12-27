@@ -58,6 +58,8 @@ data class Isian(
     val form: Long = System.nanoTime(),
     /** Urutannya di daftar catat cepat, kalau form ini untuk memperbaiki salah satunya. */
     val cepat: Int? = null,
+    /** Yang terdengar untuk namanya, sebelum dicocokkan, supaya koreksinya bisa diingat. */
+    val ucap: String = "",
 ) : java.io.Serializable {
     val adaFoto get() = foto != null || fotoBaru != null
     val total get() = dasar + sen
@@ -363,8 +365,28 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val i = isian?.cepat
         isian = null
         if (i == null) return
-        if (baru != null) aturCepat(cepat.mapIndexed { n, x -> if (n == i) baru.copy(cepat = null) else x })
+        val lama = cepat.getOrNull(i)
+        if (baru != null) {
+            aturCepat(cepat.mapIndexed { n, x -> if (n == i) baru.copy(cepat = null) else x })
+            if (lama != null && !baru.nama.trim().equals(lama.nama.trim(), true)) ingat(baru)
+        }
         lembar = Lembar.CatatCepat
+    }
+
+    private fun kunciIngatan(akun: Long) = "ingatan_$akun"
+    private fun ingatan(akun: Long): Map<String, String> = runCatching {
+        val o = org.json.JSONObject(setelan.getString(kunciIngatan(akun), null) ?: "{}")
+        o.keys().asSequence().associateWith { o.getString(it) }
+    }.getOrDefault(emptyMap())
+    private fun simpanIngatan(akun: Long, isi: Map<String, String>) = setelan.edit().putString(kunciIngatan(akun), org.json.JSONObject(isi).toString()).apply()
+
+    /** Nama yang dibetulkan di daftar catat cepat dipakai lagi untuk ucapan yang sama berikutnya. */
+    private fun ingat(f: Isian) {
+        val akun = buku?.akun?.id ?: return
+        val (ucap, nama) = pelajari(f.ucap, f.nama, f.ket) ?: return
+        val lama = ingatan(akun)
+        simpanIngatan(akun, lama + (ucap to nama))
+        beri(tr("Diingat: “$ucap” dicatat sebagai $nama", "Remembered: “$ucap” is saved as $nama")) { simpanIngatan(akun, lama) }
     }
 
     private fun aturCepat(isi: List<Isian>) { daftarCepat = (buku?.akun?.id ?: 0) to isi; if (isi.isEmpty()) terdengar = "" }
@@ -375,7 +397,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun dengar(teks: String) {
         val b = buku ?: return
-        val isi = uraikan(teks, b, hariIni)
+        val isi = uraikan(teks, b, hariIni, ingatan(b.akun.id))
         aturCepat(cepat + isi)
         terdengar = if (cepat.isEmpty()) "" else teks.trim()
         lembar = Lembar.CatatCepat
@@ -469,9 +491,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
-    fun hapusAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} dihapus", "${a.nama} deleted")) }) { hapusAkun(a.id); bersihkanFoto() }
+    fun hapusAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} dihapus", "${a.nama} deleted")) }) { hapusAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
 
-    fun kosongkanAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); bersihkanFoto() }
+    fun kosongkanAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
 
     fun namaiAkun(nama: String) = nama.trim().let { n -> if (n.isNotEmpty()) jalankan({ lembar = null }) { namaiAkun(buku!!.akun.id, n) } }
 

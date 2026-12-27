@@ -178,7 +178,8 @@ private fun potong(s: String, t: List<Tok>): String = buildString {
     t.forEachIndexed { i, x -> if (i > 0 && t[i - 1].akhir != x.awal) append(' '); append(s, x.awal, x.akhir) }
 }
 
-fun uraikan(teks: String, b: Buku, hariIni: LocalDate): List<Isian> {
+/** [ingatan]: ucapan huruf kecil ke nama yang pernah dibetulkan pengguna, dari [pelajari]. */
+fun uraikan(teks: String, b: Buku, hariIni: LocalDate, ingatan: Map<String, String> = emptyMap()): List<Isian> {
     val isi = bagian(token(teks), b, hariIni)
     val hasil = ArrayList<Rakit>()
     val pertama = isi.indexOfFirst { it is Bagian.Uang }
@@ -242,7 +243,7 @@ fun uraikan(teks: String, b: Buku, hariIni: LocalDate): List<Isian> {
         isi.forEach { x -> if (x is Bagian.Uang) tutup(x.rupiah) else ruas += x }
         if (ruas.isNotEmpty()) tutup(0)
     }
-    return hasil.map { r -> r.isian(teks, b, hariIni, semua) }
+    return hasil.map { r -> r.isian(teks, b, hariIni, semua, ingatan) }
 }
 
 private fun bersih(t: List<Tok>): List<Tok> {
@@ -252,42 +253,85 @@ private fun bersih(t: List<Tok>): List<Tok> {
     return h
 }
 
-private fun Rakit.isian(teks: String, b: Buku, hariIni: LocalDate, semua: Long?): Isian {
+/** Sebutan yang artinya sama. Hanya dipakai kalau salah satunya memang ada di catatan atau kategori pengguna. */
+private val SAMA = listOf(
+    setOf("maksi", "maxi", "makan siang", "lunch"), setOf("makmal", "makan malam", "makan malem", "dinner"), setOf("sarapan", "makan pagi", "breakfast"),
+    setOf("bensin", "bbm", "isi bensin"), setOf("pulsa", "isi pulsa"), setOf("kuota", "paket data", "isi kuota"), setOf("laundry", "laundri", "londri", "cucian"),
+    setOf("ortu", "orang tua"), setOf("kos", "kost", "kosan", "uang kos", "bayar kos"), setOf("transport", "transpor", "transportasi"),
+)
+private fun sama(s: String) = SAMA.firstOrNull { s in it }.orEmpty()
+
+private fun kunci(s: String) = token(s).joinToString(" ") { it.k }
+
+/**
+ * Yang perlu diingat dari koreksi: ucapan ke nama barunya. Ekor ucapan yang dipindah ke keterangan tidak ikut,
+ * jadi "makan siang ayam geprek" yang dibetulkan jadi Maksi + ayam geprek cukup mengingat "makan siang".
+ */
+fun pelajari(ucap: String, nama: String, ket: String): Pair<String, String>? {
+    val n = kunci(nama)
+    val rinci = token(ket).map { it.k }.toSet()
+    val k = token(ucap).map { it.k }.dropLastWhile { it in rinci }
+    if (n.isEmpty() || k.none { it[0].isLetter() }) return null
+    // hanya menambah kata, misalnya roti jadi roti bakar, bukan sebutan lain
+    if (k.joinToString(" ") != n && n.split(" ").containsAll(k)) return null
+    return k.joinToString(" ") to nama.trim()
+}
+
+private fun Rakit.isian(teks: String, b: Buku, hariIni: LocalDate, semua: Long?, ingatan: Map<String, String>): Isian {
     var k = bersih(kata)
     val masuk = k.any { it.k in MASUK }
     if (masuk && k.size > 1 && k.first().k in TERIMA) k = bersih(k.drop(1))
     fun cari(s: String, syarat: (Catatan) -> Boolean = { true }) = if (s.isEmpty()) null else b.catatan.firstOrNull { it.nama.trim().equals(s, true) && (it.jenis == Jenis.Keluar || it.jenis == Jenis.Masuk) && syarat(it) }
     fun teks(t: List<Tok>) = potong(teks, t).trim()
+    /** Catatan lama untuk sebutan ini: dari koreksi, lalu nama persisnya, lalu sebutan yang artinya sama. */
+    fun kenal(t: List<Tok>, syarat: (Catatan) -> Boolean = { true }): Catatan? {
+        val s = t.joinToString(" ") { it.k }
+        ingatan[s]?.let { n -> if (cari(n) != null || kunci(n) == s) return cari(n, syarat) }
+        return cari(teks(t), syarat) ?: sama(s).firstNotNullOfOrNull { cari(it, syarat) }
+    }
     var rinci = emptyList<Tok>()
     val batas = k.indexOfFirst { it.k in RINCI }
     if (batas > 0) { rinci = k.drop(batas + 1); k = bersih(k.take(batas)) }
-    else if (cari(teks(k)) == null) {
+    val ucap = k
+    if (batas <= 0 && kenal(k) == null) {
         // "sarapan nasi uduk": Sarapan pernah dicatat dengan keterangan, jadi sisanya keterangan. Tanpa itu, "kopi tubruk" tetap satu nama
-        (k.size - 1 downTo 1).firstOrNull { n -> cari(teks(k.take(n))) { it.ket.isNotBlank() } != null }?.let { n -> rinci = k.drop(n); k = k.take(n) }
+        (k.size - 1 downTo 1).firstOrNull { n -> kenal(k.take(n)) { it.ket.isNotBlank() } != null }?.let { n -> rinci = k.drop(n); k = k.take(n) }
     }
     val nama = teks(k).take(40)
-    val pernah = cari(nama)
-    val jenis = if (masuk) Jenis.Masuk else pernah?.jenis ?: Jenis.Keluar
+    val pernah = kenal(k)
+    // namanya tetap, tapi kategori dan dompetnya bisa ikut sebutan di depannya
+    val awalan = if (pernah != null) null else (k.size - 1 downTo 1).firstNotNullOfOrNull { n -> k.take(n).let { t -> t.joinToString(" ") { it.k }.takeIf { it in ingatan || sama(it).isNotEmpty() }?.let { kenal(t) } } }
+    val jenis = if (masuk) Jenis.Masuk else (pernah ?: awalan)?.jenis ?: Jenis.Keluar
     val sama = pernah?.takeIf { it.jenis == jenis }
+    val acuan = sama ?: awalan?.takeIf { it.jenis == jenis }
     fun aktif(id: Long?) = id?.takeIf { x -> b.dompetAktif.any { it.id == x } }
     return Isian(
         jenis = jenis, tgl = tgl ?: hariIni, sen = sen,
-        kategori = b.kategori(sama?.kategori)?.takeIf { !it.arsip }?.id ?: tebakKategori(b, jenis, nama),
-        dompet = dompet ?: semua ?: aktif(sama?.dompet) ?: b.dompetAktif.singleOrNull()?.id ?: aktif(b.catatan.firstOrNull { it.jenis == jenis }?.dompet),
+        kategori = b.kategori(acuan?.kategori)?.takeIf { !it.arsip }?.id ?: tebakKategori(b, jenis, nama),
+        dompet = dompet ?: semua ?: aktif(acuan?.dompet) ?: b.dompetAktif.singleOrNull()?.id ?: aktif(b.catatan.firstOrNull { it.jenis == jenis }?.dompet),
         nama = sama?.nama ?: nama.replaceFirstChar { it.uppercase() },
-        ket = listOf(teks(rinci), teks(ket)).filter { it.isNotEmpty() }.joinToString(" ").take(80), langkah = Langkah.Tidak,
+        ket = listOf(teks(rinci), teks(ket)).filter { it.isNotEmpty() }.joinToString(" ").take(80), langkah = Langkah.Tidak, ucap = teks(ucap),
     )
 }
 
 /** Dari nama kategorinya sendiri, lalu dari catatan lama yang katanya paling banyak sama. */
 private fun tebakKategori(b: Buku, jenis: Jenis, nama: String): Long? {
-    fun kata(s: String) = token(s.lowercase()).map { it.k }.filter { it.length >= 3 && it !in WAKTU && !it[0].isDigit() }.toSet()
+    fun semua(s: String) = token(s).map { it.k }.filter { it.length >= 3 && !it[0].isDigit() }.toSet()
+    fun kata(s: String) = semua(s) - WAKTU
     val q = kata(nama)
+    val w = semua(nama) - q
     if (q.isEmpty()) return null
     val ada = b.kategori.filter { it.jenis == jenis && !it.arsip }
     ada.firstOrNull { val n = kata(it.nama); n.isNotEmpty() && q.containsAll(n) }?.let { return it.id }
+    // "makan siang ayam geprek" untuk kategori Maksi
+    val t = token(nama).map { it.k }
+    (t.size downTo 1).firstNotNullOfOrNull { n -> sama(t.take(n).joinToString(" ")).firstNotNullOfOrNull { s -> ada.firstOrNull { kunci(it.nama) == s } } }?.let { return it.id }
     val boleh = ada.map { it.id }.toSet()
     return b.catatan.asSequence().filter { it.jenis == jenis && it.kategori in boleh }
-        .mapNotNull { c -> kata(c.nama).count { it in q }.takeIf { it > 0 }?.let { c.kategori!! to it } }
+        .mapNotNull { c ->
+            // siang atau malam hanya membedakan yang katanya sudah mirip
+            val n = semua(c.nama)
+            n.count { it in q }.takeIf { it > 0 }?.let { c.kategori!! to it * 2 + n.count { x -> x in w } }
+        }
         .groupBy({ it.first }, { it.second }).maxWithOrNull(compareBy({ it.value.max() }, { it.value.size }))?.key
 }
