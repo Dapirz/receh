@@ -139,7 +139,9 @@ sealed interface Lembar {
     /** [lepas]: matikan kuncinya, bukan memasang yang baru. */
     data class AturPin(val lepas: Boolean) : Lembar
     data object PilihTag : Lembar
-    data class AturTag(val nama: String) : Lembar
+    data object DaftarTag : Lembar
+    /** [nama] null: tag baru. [kelola]: dibuka dari Atur tag, jadi kembali ke sana. */
+    data class AturTag(val nama: String?, val kelola: Boolean) : Lembar
     data class BayarTalangan(val orang: String) : Lembar
     data class SatuTalangan(val talangan: Talangan) : Lembar
     data object CatatCepat : Lembar
@@ -546,15 +548,32 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     }
 
     /** [baru] null: tagnya dilepas dari semua catatan. Nama yang sudah dipakai tag lain berarti keduanya digabung. */
-    fun gantiTag(lama: String, baru: String?) {
+    fun gantiTag(lama: String, baru: String?, kelola: Boolean) {
         val a = buku?.akun?.id ?: return
-        var kena = emptyList<Data.TagLama>()
+        lateinit var g: Data.GantiTag
         jalankan({
-            lembar = null
+            lembar = if (kelola) Lembar.DaftarTag else null
             saring = saring.copy(tag = emptySet())
-            rincian = baru?.let { Rinci.Tag(it) }
-            beri(if (baru == null) tr("Tag #$lama dihapus, catatannya tetap ada", "Tag #$lama removed, its entries are kept") else tr("#$lama menjadi #$baru", "#$lama is now #$baru")) { urung { urungkanTag(kena) } }
-        }) { kena = gantiTag(a, lama, baru) }
+            if (rincian == Rinci.Tag(lama)) rincian = baru?.let { Rinci.Tag(it) }
+            beri(if (baru == null) tr("Tag #$lama dihapus, catatannya tetap ada", "Tag #$lama removed, its entries are kept") else tr("#$lama menjadi #$baru", "#$lama is now #$baru")) { urung { urungkanTag(g) } }
+        }) { g = gantiTag(a, lama, baru) }
+    }
+
+    fun tambahTag(ketikan: String) {
+        val b = buku ?: return
+        val n = rapikanTag(ketikan).ifEmpty { return }
+        if (b.semuaTag().any { it.equals(n, true) }) return beri(tr("#$n sudah ada", "#$n already exists"))
+        // pesannya juga menutup Urungkan dari perubahan tag sebelumnya, yang akan membuang tag baru ini
+        jalankan({ lembar = Lembar.DaftarTag; beri(tr("Tag #$n ditambahkan", "Tag #$n added")) }) { aturDaftarTag(b.akun.id, b.semuaTag() + n) }
+    }
+
+    fun geserTag(nama: String, arah: Int) {
+        val b = buku ?: return
+        val isi = b.semuaTag().toMutableList()
+        val i = isi.indexOf(nama)
+        if (i < 0 || i + arah !in isi.indices) return
+        isi[i] = isi[i + arah].also { isi[i + arah] = nama }
+        jalankan { aturDaftarTag(b.akun.id, isi) }
     }
 
     fun pilihPola(p: Pola?) {

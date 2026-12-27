@@ -342,7 +342,8 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         }
         is Lembar.AturPin -> { Kepala(vm, if (l.lepas) tr("Matikan kunci", "Turn off lock") else if (vm.pakaiKunci) tr("Ganti PIN", "Change PIN") else tr("Pasang PIN", "Set a PIN")); IsiAturPin(vm, l.lepas) }
         Lembar.PilihTag -> { Kepala(vm, "Tag"); IsiPilihTag(vm, b) }
-        is Lembar.AturTag -> { Kepala(vm, tr("Ubah tag", "Edit tag")); IsiAturTag(vm, b, l.nama) }
+        Lembar.DaftarTag -> { Kepala(vm, tr("Atur tag", "Manage tags")); IsiDaftarTag(vm, b) }
+        is Lembar.AturTag -> { Kepala(vm, if (l.nama == null) tr("Tag baru", "New tag") else tr("Ubah tag", "Edit tag")); IsiAturTag(vm, b, l.nama, l.kelola) }
         Lembar.IsiTeman -> { Kepala(vm, tr("Bayarin teman", "Paid for a friend")); IsiTeman(vm, b) }
         Lembar.DaftarTalangan -> { Kepala(vm, if (b.belumBayar.isEmpty()) tr("Talangan teman", "Lent to friends") else tr("Belum dibayar teman", "Owed to you")); IsiDaftarTalangan(vm, b) }
         is Lembar.BayarTalangan -> { Kepala(vm, tr("Talangan ${l.orang}", "${l.orang} owes you")); IsiBayarTalangan(vm, b, l.orang) }

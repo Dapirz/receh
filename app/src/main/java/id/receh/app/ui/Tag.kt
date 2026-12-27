@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,7 +27,7 @@ fun IsiPilihTag(vm: Vm, b: Buku) {
     var ketikan by remember { mutableStateOf("") }
     val nama = b.cariTag(ketikan)
     // yang baru dibuat di form ini belum ada di buku
-    val semua = (f.tag + b.semuaTag()).distinct()
+    val semua = (b.semuaTag() + f.tag).distinct()
     val cocok = semua.filter { nama == null || it.contains(nama, true) }
     fun pasang() { if (nama != null && f.tag.none { it.equals(nama, true) }) vm.balikTag(nama); ketikan = "" }
     if (semua.isEmpty()) T(tr("Untuk menjumlahkan catatan dari beberapa kategori, misalnya satu liburan. Totalnya ada di Statistik.", "Adds up entries from different categories, for example one trip. Totals are in Stats."), teks(warna = W.Redup))
@@ -37,23 +39,49 @@ fun IsiPilihTag(vm: Vm, b: Buku) {
     Tombol(tr("Selesai", "Done"), Modifier.padding(top = 14.dp).fillMaxWidth()) { pasang(); vm.lembar = null }
 }
 
+/** Seperti Atur kategori: tambah, urutkan, atau tekan untuk mengubah. */
 @Composable
-fun IsiAturTag(vm: Vm, b: Buku, lama: String) {
-    var ketikan by remember { mutableStateOf(lama) }
-    val rapi = rapikanTag(ketikan)
-    // tag lain dengan nama itu: keduanya menjadi satu
-    val lain = b.semuaTag().firstOrNull { it != lama && it.equals(rapi, true) }
-    val bisa = rapi.isNotEmpty() && rapi != lama
-    val simpan = { if (bisa) vm.gantiTag(lama, lain ?: rapi) }
-    Kotak(ketikan, tr("Nama tag", "Tag name"), false, selesai = simpan) { ketikan = it.take(MAKS_TAG + 1) }
+fun IsiDaftarTag(vm: Vm, b: Buku) {
+    val semua = remember(b) { b.semuaTag() }
     T(
-        if (lain != null) tr("#$lain sudah ada, jadi keduanya digabung.", "#$lain already exists, so the two will be merged.") else tr("Menghapus tag tidak menghapus catatannya.", "Removing a tag keeps its entries."),
-        teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp),
+        if (semua.isEmpty()) tr("Untuk menjumlahkan catatan dari beberapa kategori, misalnya satu liburan. Pasang lewat ikon tag di form catatan.", "Adds up entries from different categories, for example one trip. Attach one with the tag icon in the entry form.")
+        else tr("Urutannya dipakai saat memilih tag di form.", "This order is used when you pick a tag in the form."),
+        teks(warna = W.Redup), Modifier.padding(bottom = 6.dp),
     )
-    Row(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
-        Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.gantiTag(lama, null) }
-        Tombol(if (lain != null) tr("Gabungkan", "Merge") else tr("Simpan", "Save"), Modifier.weight(1f), aktif = bisa, klik = simpan)
+    semua.forEachIndexed { i, t ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Ubah", "Edit"), role = Role.Button) { vm.lembar = Lembar.AturTag(t, true) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Ik(R.drawable.ic_tag)
+            Column(Modifier.weight(1f)) { T(t, teks(16.sp, 500), baris = 1); T(b.tag[t]?.let { catatan(it.size) } ?: tr("Belum dipakai", "Not used yet"), teks(13.sp, warna = W.Redup), baris = 1) }
+            Row {
+                TombolIkon(R.drawable.ic_arrow_up, tr("Naikkan $t", "Move $t up"), aktif = i > 0) { vm.geserTag(t, -1) }
+                TombolIkon(R.drawable.ic_arrow_down, tr("Turunkan $t", "Move $t down"), aktif = i < semua.lastIndex) { vm.geserTag(t, 1) }
+            }
+        }
     }
+    TombolPutus(tr("Tambah tag", "Add tag")) { vm.lembar = Lembar.AturTag(null, true) }
+}
+
+@Composable
+fun IsiAturTag(vm: Vm, b: Buku, lama: String?, kelola: Boolean) {
+    var ketikan by remember { mutableStateOf(lama.orEmpty()) }
+    val rapi = rapikanTag(ketikan)
+    val lain = b.semuaTag().firstOrNull { it != lama && it.equals(rapi, true) }
+    val bisa = rapi.isNotEmpty() && rapi != lama && (lama != null || lain == null)
+    val simpan = { if (bisa) { if (lama == null) vm.tambahTag(rapi) else vm.gantiTag(lama, lain ?: rapi, kelola) } }
+    Kotak(ketikan, tr("Nama tag", "Tag name"), lama == null, selesai = simpan) { ketikan = it.take(MAKS_TAG + 1) }
+    // tag lain dengan nama itu: keduanya menjadi satu
+    val pesan = when {
+        lain != null && lama == null -> tr("#$lain sudah ada.", "#$lain already exists.")
+        lain != null -> tr("#$lain sudah ada, jadi keduanya digabung.", "#$lain already exists, so the two will be merged.")
+        lama != null -> tr("Menghapus tag tidak menghapus catatannya.", "Removing a tag keeps its entries.")
+        else -> null
+    }
+    if (pesan != null) T(pesan, teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
+    Row(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+        if (lama != null) Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.gantiTag(lama, null, kelola) }
+        Tombol(if (lama != null && lain != null) tr("Gabungkan", "Merge") else tr("Simpan", "Save"), Modifier.weight(1f), aktif = bisa, klik = simpan)
+    }
+    if (kelola && lama != null && lama in b.tag) Tombol(tr("Lihat semua catatannya", "See all its entries"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.Cari(Cari(tag = setOf(lama))) }
 }
 
 private fun List<Catatan>.rentang(hariIni: LocalDate): String {
@@ -94,7 +122,7 @@ fun RincianTag(vm: Vm, b: Buku, nama: String) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 TombolIkon(R.drawable.ic_arrow_left, tr("Kembali", "Back"), Modifier.offset(x = (-12).dp)) { vm.rincian = null }
-                Tombol(tr("Ubah tag", "Edit tag"), utama = false) { vm.lembar = Lembar.AturTag(nama) }
+                Tombol(tr("Ubah tag", "Edit tag"), utama = false) { vm.lembar = Lembar.AturTag(nama, false) }
             }
             T("#$nama", teks(17.sp, 600), Modifier.padding(top = 8.dp))
             Besar(if (keluar > 0) keluar else masuk, ukuran = 34)

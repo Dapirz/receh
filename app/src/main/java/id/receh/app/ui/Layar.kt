@@ -326,6 +326,7 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     DaftarAkun(vm, b, W.Naik)
     Judul(tr("Pencatatan", "Recording"))
     Menu(R.drawable.ic_receipt, tr("Atur kategori", "Manage categories"), tr("Ganti nama, ikon, dan urutan", "Change names, icons and order")) { vm.lembar = Lembar.AturKategori(Jenis.Keluar) }
+    Menu(R.drawable.ic_tag, tr("Atur tag", "Manage tags"), b.semuaTag().size.let { if (it == 0) tr("Belum ada", "None yet") else tr("$it tag", if (it == 1) "1 tag" else "$it tags") }) { vm.lembar = Lembar.DaftarTag }
     Menu(R.drawable.ic_repeat, tr("Catatan berulang", "Recurring entries"), if (b.ulang.isEmpty()) tr("Belum ada", "None yet") else tr("${b.ulang.size} berjalan", "${b.ulang.size} active")) { vm.lembar = Lembar.DaftarUlang }
     BagianPengingat(vm)
     Judul(tr("Warna tema", "Theme colour"))

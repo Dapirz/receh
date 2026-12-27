@@ -158,7 +158,7 @@ fun IsiFilter(vm: Vm, b: Buku) {
     T(tr("Boleh pilih lebih dari satu.", "You can choose more than one."), teks(warna = W.Redup))
     Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
         Kelompok(tr("Dompet", "Wallet")) { b.dompet.forEach { d -> Cip(d.nama, d.id in s.dompet) { vm.saring = s.copy(dompet = s.dompet.balik(d.id)) } } }
-        if (b.tag.isNotEmpty()) Kelompok("Tag") { b.tag.keys.forEach { t -> Cip("#$t", t in s.tag) { vm.saring = s.copy(tag = s.tag.balik(t)) } } }
+        if (b.tag.isNotEmpty()) Kelompok("Tag") { b.semuaTag().filter { it in b.tag }.forEach { t -> Cip("#$t", t in s.tag) { vm.saring = s.copy(tag = s.tag.balik(t)) } } }
         listOf(Jenis.Keluar to tr("Kategori pengeluaran", "Expense categories"), Jenis.Masuk to tr("Kategori pemasukan", "Income categories")).forEach { (jenis, judul) ->
             Kelompok(judul) {
                 // yang disembunyikan tetap muncul kalau pernah dipakai
@@ -240,7 +240,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
             }
             1 -> b.dompet.forEach { d -> Cip(d.nama, d.id in c.dompet) { c = c.copy(dompet = c.dompet.balik(d.id)) } }
             2 -> b.kategori.forEach { k -> Cip(k.nama, k.id in c.kategori, ikon = k.ikon) { c = c.copy(kategori = c.kategori.balik(k.id)) } }
-            4 -> b.tag.keys.forEach { t -> Cip("#$t", t in c.tag) { c = c.copy(tag = c.tag.balik(t)) } }
+            4 -> b.semuaTag().filter { it in b.tag }.forEach { t -> Cip("#$t", t in c.tag) { c = c.copy(tag = c.tag.balik(t)) } }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 fun teks(n: Long?) = n?.let { "${it / 100}" }.orEmpty()
                 Box(Modifier.weight(1f)) { KotakUang(teks(c.min), tr("Paling kecil", "Smallest"), {}, false) { c = c.copy(min = it.toLongOrNull()?.times(100)) } }

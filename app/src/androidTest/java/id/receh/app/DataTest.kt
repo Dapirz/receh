@@ -146,6 +146,27 @@ class DataTest {
         assertEquals("saldo tetap", -600L, d.buku(akun(0)).saldo.values.sum())
     }
 
+    @Test fun daftarTagDiaturSendiri() {
+        val a = d.buku(akun(0)); val i = a.akun.id; val lain = akun(1).id
+        fun semua() = d.buku(akun(0)).semuaTag()
+        d.simpan(i, c(a, 100).copy(tag = listOf("Jogja")), null, null)
+        d.aturDaftarTag(i, semua() + "Lomba"); d.aturDaftarTag(lain, listOf("Lomba"))
+        assertEquals("yang belum dipakai tetap ada", listOf("Jogja", "Lomba"), semua())
+        d.aturDaftarTag(i, semua().reversed()); assertEquals(listOf("Lomba", "Jogja"), semua())
+        val ganti = d.gantiTag(i, "Jogja", "Solo"); assertEquals(listOf("Lomba", "Solo"), semua()); d.urungkanTag(ganti); assertEquals(listOf("Lomba", "Jogja"), semua())
+        val gabung = d.gantiTag(i, "Lomba", "Jogja"); assertEquals(listOf("Jogja"), semua()); d.urungkanTag(gabung); assertEquals(listOf("Lomba", "Jogja"), semua())
+        val hapus = d.gantiTag(i, "Lomba", null); assertEquals(listOf("Jogja"), semua()); d.urungkanTag(hapus); assertEquals(listOf("Lomba", "Jogja"), semua())
+        assertEquals("akun lain tidak tersentuh", listOf("Lomba"), d.buku(akun(1)).semuaTag())
+        // ikut ke cadangan
+        val f = java.io.File(ctx.cacheDir, "uji-tag.db"); d.cadangkan(f); val isi = Cadangan.periksa(ctx, f.inputStream())
+        d.aturDaftarTag(i, emptyList()); d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db"); f.delete(); assertEquals(listOf("Lomba", "Jogja"), semua())
+        d.kosongkanAkun(i); assertEquals(0, semua().size); d.hapusAkun(lain); assertEquals(1, d.akun().size)
+        // dari 0.10.0, yang belum punya daftar ini
+        d.tambah(i, c(d.buku(akun(0)), 100).copy(tag = listOf("Solo")))
+        d.writableDatabase.run { execSQL("DROP TABLE tag"); version = 7 }; d.close(); d = Data(ctx, "tes.db")
+        assertEquals(listOf("Solo"), semua()); d.aturDaftarTag(i, listOf("Baru", "Solo")); assertEquals(listOf("Baru", "Solo"), semua())
+    }
+
     @Test fun naikDariVersiSebelumTag() {
         val a = d.buku(akun(0)); d.simpan(a.akun.id, c(a, 100), Pola.Harian, null); val asli = d.buku(akun(0)).catatan
         d.writableDatabase.run { execSQL("ALTER TABLE catatan DROP COLUMN tag"); execSQL("ALTER TABLE ulang DROP COLUMN tag"); version = 6 }

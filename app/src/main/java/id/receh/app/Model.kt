@@ -59,6 +59,8 @@ class Buku(
     awal: LocalDate? = null,
     /** Dari yang terbaru, termasuk yang sudah lunas. */
     val talangan: List<Talangan> = emptyList(),
+    /** Tag yang ditambah atau diurutkan sendiri. Semuanya ada di [semuaTag]. */
+    val daftarTag: List<String> = emptyList(),
 ) {
     private val kat = kategori.associateBy { it.id }
     private val dom = dompet.associateBy { it.id }
@@ -75,7 +77,7 @@ class Buku(
     /** Semua tag yang pernah dipakai beserta catatannya, dari yang terakhir dipakai. */
     val tag: Map<String, List<Catatan>> by lazy { catatan.flatMap { c -> c.tag.map { it to c } }.groupBy({ it.first }, { it.second }) }
 
-    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan) else this
+    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan, daftarTag) else this
     fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }
     fun kategori(id: Long?) = id?.let { kat[it] }
     fun namaDompet(id: Long?) = id?.let { dom[it]?.nama }.orEmpty()
