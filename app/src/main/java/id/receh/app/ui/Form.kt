@@ -67,8 +67,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +87,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.Buku
@@ -125,8 +128,18 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
 
     val mengetik = f.langkah == Langkah.Nama || f.langkah == Langkah.Ket
     var bawahNama by remember { mutableFloatStateOf(0f) }
+    val akar = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val gulir = rememberScrollState()
+    // hanya terasa di layar pendek: baris yang sedang diisi dibawa ke tempat yang kelihatan
+    LaunchedEffect(f.langkah, gulir.maxValue) {
+        when (f.langkah) {
+            Langkah.Nama, Langkah.Ket, Langkah.Ke -> gulir.animateScrollTo(gulir.maxValue)
+            Langkah.Tidak -> Unit
+            else -> gulir.animateScrollTo(0)
+        }
+    }
     Box(Modifier.fillMaxSize().background(W.Dasar).clickable(interactionSource = null, indication = null) { fokus.clearFocus() }.statusBarsPadding().then(if (mengetik) Modifier.imePadding() else Modifier)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().onPlaced { akar[0] = it }) {
             Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                 TombolIkon(R.drawable.ic_arrow_left, tr("Kembali tanpa menyimpan", "Back without saving")) { vm.tutupForm() }
                 val jenis = listOf(Jenis.Masuk to tr("Masuk", "Income"), Jenis.Keluar to tr("Keluar", "Expense"), Jenis.Transfer to "Transfer")
@@ -137,9 +150,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     }
                 }
             }
-            Column(Modifier.weight(1f).padding(horizontal = 20.dp)) {
-                // saat mengetik, jumlahnya mengecil supaya saran muat di atas keyboard
-                Jumlah(f, if (mengetik) Modifier.height(70.dp) else Modifier.weight(1f)) { ke(Langkah.Jumlah) }
+            // saat mengetik, jumlahnya mengecil supaya saran muat di atas keyboard
+            Mengisi(mengetik, Modifier.weight(1f, !mengetik).padding(horizontal = 20.dp).verticalScroll(gulir), { Jumlah(f, Modifier.fillMaxHeight()) { ke(Langkah.Jumlah) } }) {
                 Isi(
                     tr("Tanggal", "Date"), f.tgl.teks(vm.hariIni), false,
                     ekor = {
@@ -188,7 +200,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         )
                     }
                 }
-                Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
+                Box(Modifier.onGloballyPositioned { x -> akar[0]?.takeIf { it.isAttached }?.let { bawahNama = it.localBoundingBoxOf(x, false).bottom } }) {
                     Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }, ekor = {
                         // transfer bukan pengeluaran atau pemasukan, jadi tidak ada yang bisa dijumlahkan per tag
                         if (f.jenis != Jenis.Transfer) Row(
@@ -210,22 +222,22 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         }
                     },
                 ) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
-                Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
-                    if (f.id != 0L) {
-                        Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
-                        Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
-                    }
-                    Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(false) }
-                    if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
+            }
+            // di luar yang digulir, supaya selalu kelihatan
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
+                if (f.id != 0L) {
+                    Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
+                    Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                 }
+                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(false) }
+                if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
         }
         if (f.langkah == Langkah.Nama) {
             val hasil = remember(b, f.jenis, f.nama) { saran(b.catatan, f.jenis, f.nama) }
-            // 54 dp adalah tinggi baris atas
             if (hasil.isNotEmpty()) Column(
-                Modifier.padding(start = 106.dp, end = 20.dp, top = with(LocalDensity.current) { bawahNama.toDp() } + 54.dp)
+                Modifier.padding(start = 106.dp, end = 20.dp, top = with(LocalDensity.current) { bawahNama.toDp() }.coerceAtLeast(0.dp))
                     .fillMaxWidth().clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(W.Atas).verticalScroll(rememberScrollState()),
             ) {
                 hasil.forEach { c ->
@@ -240,6 +252,17 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
             }
         }
     }
+}
+
+/** [atas] mengisi sisa tinggi di atas [isi]. Kalau tempatnya kurang, [atas] tetap 70 dp dan semuanya bisa digulir. */
+@Composable
+private fun Mengisi(kecil: Boolean, m: Modifier, atas: @Composable () -> Unit, isi: @Composable () -> Unit) = Layout({ Box { atas() }; Column { isi() } }, m) { (a, b), k ->
+    val bawah = b.measure(k.copy(minHeight = 0))
+    val paling = 70.dp.roundToPx()
+    // tinggi paling sedikit yang diminta verticalScroll adalah tinggi yang kelihatan
+    val t = if (kecil) paling else maxOf(k.minHeight - bawah.height, paling)
+    val jumlah = a.measure(Constraints.fixed(k.maxWidth, t))
+    layout(k.maxWidth, maxOf(t + bawah.height, k.minHeight)) { jumlah.place(0, 0); bawah.place(0, t) }
 }
 
 private fun tandai(s: String, q: String) = buildAnnotatedString {
@@ -338,7 +361,7 @@ private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: I
 @Composable
 private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = AnimatedContent(
     f.langkah.takeIf { it == Langkah.Kategori || it == Langkah.Dompet || it == Langkah.Ke },
-    Modifier.fillMaxWidth().background(W.Gelap).navigationBarsPadding().height(292.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+    Modifier.fillMaxWidth().background(W.Gelap).navigationBarsPadding().height(if (jendela().height < 700.dp) 236.dp else 292.dp).padding(horizontal = 12.dp, vertical = 10.dp),
     transitionSpec = { fadeIn(tween(180, 50)) + slideInVertically(tween(260, easing = Halus)) { it / 14 } togetherWith fadeOut(tween(70)) },
     label = "panel",
 ) { langkah ->

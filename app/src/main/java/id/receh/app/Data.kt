@@ -257,11 +257,21 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
                 pola == lama?.pola -> Unit
                 pola == null -> hentikan(lama!!.id)
                 lama == null -> s = s.copy(ulang = buatAturan(akun, s, pola, s.tgl))
-                else -> aturUlang(lama.copy(pola = pola, mulai = s.tgl, terakhir = maxOf(lama.terakhir, s.tgl)))
+                else -> aturUlang(lama.copy(pola = pola, mulai = s.tgl, terakhir = maxOf(lama.terakhir, s.tgl), isi = ikutiUbahan(lama.isi, s)))
             }
             if (s.id == 0L) s = s.copy(id = tambah(akun, s)) else ubah(akun, s)
         }
         return s
+    }
+
+    /** Isi aturan setelah catatannya diubah menjadi [s]. Yang tidak diubah di catatan itu tetap milik aturannya, misalnya jumlah yang sudah diganti untuk berikutnya. */
+    private fun ikutiUbahan(aturan: Catatan, s: Catatan): Catatan {
+        val asal = baca("SELECT jenis, sen, kategori, dompet, ke, nama, ket, tag FROM catatan WHERE id = ?", "${s.id}") {
+            s.copy(jenis = Jenis.dari(getString(0)), sen = getLong(1), kategori = angka(2), dompet = getLong(3), ke = angka(4), nama = getString(5), ket = getString(6), tag = bacaTag(getString(7)))
+        }.firstOrNull()
+        if (asal == null || asal.jenis != s.jenis) return s
+        fun <T> pilih(ambil: (Catatan) -> T) = ambil(if (ambil(s) != ambil(asal)) s else aturan)
+        return aturan.copy(sen = pilih { it.sen }, kategori = pilih { it.kategori }, dompet = pilih { it.dompet }, ke = pilih { it.ke }, nama = pilih { it.nama }, ket = pilih { it.ket }, tag = pilih { it.tag })
     }
 
     /** Semua atau tidak sama sekali. */
@@ -290,9 +300,16 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
             )
         }
 
-    /** Ubah pola, tanggal, atau jumlah aturan, dan nyalakan lagi kalau tadinya dihentikan. */
+    /** Ubah pola, tanggal, atau isi aturan, dan nyalakan lagi kalau tadinya dihentikan. */
     fun aturUlang(u: Ulang) {
-        writableDatabase.update("ulang", nilai("aktif" to 1, "pola" to u.pola.kode, "mulai" to u.mulai.toString(), "terakhir" to u.terakhir.toString(), "sen" to u.isi.sen), "id = ?", arrayOf("${u.id}"))
+        writableDatabase.update(
+            "ulang",
+            nilai(
+                "aktif" to 1, "pola" to u.pola.kode, "mulai" to u.mulai.toString(), "terakhir" to u.terakhir.toString(), "jenis" to u.isi.jenis.kode, "sen" to u.isi.sen,
+                "kategori" to u.isi.kategori, "dompet" to u.isi.dompet, "ke" to u.isi.ke, "nama" to u.isi.nama, "ket" to u.isi.ket, "tag" to u.isi.tag.joinToString("\n"),
+            ),
+            "id = ?", arrayOf("${u.id}"),
+        )
     }
 
     /** Jumlahnya saja, supaya tanggal terakhir yang mungkin baru dimajukan alarm tidak ikut mundur. */

@@ -17,6 +17,7 @@ object Cadangan {
                 if (!db.punyaTabel("akun", "dompet", "kategori", "catatan", "libur", "tempel")) throw GagalBaca(tr("Ini bukan cadangan Receh.", "This isn't a Receh backup."))
                 if (db.version > Data.VERSI) throw GagalBaca(tr("Cadangan ini dari Receh yang lebih baru. Perbarui aplikasinya dulu.", "This backup is from a newer Receh. Update the app first."))
                 if (satu("PRAGMA integrity_check") != "ok") throw GagalBaca(tr("File cadangannya rusak.", "The backup file is damaged."))
+                if (satu("SELECT count(*) FROM akun") == "0") throw GagalBaca(tr("Cadangan ini kosong, tidak ada akunnya.", "This backup is empty, it has no accounts."))
                 val ada = if (db.version >= 2) "WHERE dihapus = 0 AND" else "WHERE"
                 return IsiCadangan(f, satu("SELECT count(*) FROM catatan $ada jenis <> 'adj'").toInt(), satu("SELECT group_concat(nama, ', ') FROM akun"), satu("SELECT max(tgl) FROM catatan $ada 1"))
             }
@@ -39,7 +40,8 @@ object Cadangan {
         c.file.copyTo(baru, overwrite = true)
         check(baru.renameTo(asli)) { "Gagal mengganti database" }
         try {
-            Data(ctx, nama).use { d -> d.akun().forEach { d.buku(it.first) } }
+            // semua layar butuh paling sedikit satu akun, dan satu dompet di tiap akun
+            Data(ctx, nama).use { d -> check(d.akun().onEach { check(d.buku(it.first).dompetAktif.isNotEmpty()) }.isNotEmpty()) }
         } catch (e: Exception) {
             lama.copyTo(asli, overwrite = true)
             throw GagalBaca(tr("Cadangan itu tidak bisa dibuka. Datamu yang sekarang tidak berubah.", "That backup can't be opened. Your current data is unchanged."))

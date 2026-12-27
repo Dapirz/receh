@@ -74,7 +74,8 @@ class HitunganTest {
         f = f.copy(dasar = f.total, sen = 0).angka("3").angka("000")
         assertEquals(18_000_00L, f.total)
         assertEquals(15_000_00L, f.hapusAngka().hapusAngka().hapusAngka().hapusAngka().total)
-        assertEquals("melebihi batas ditolak", f, f.angka("000").angka("000"). let { if (it.total > Isian.MAKS * 100) it else f })
+        val besar = f.angka("000"); assertEquals(3_015_000_00L, besar.total)
+        assertEquals("melebihi batas ditolak", besar, besar.angka("000"))
         assertEquals(0L, Isian(tgl = kini).angka("000").total)
     }
 

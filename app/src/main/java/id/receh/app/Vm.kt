@@ -298,8 +298,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     /** Untuk Urungkan: menunggu giliran, karena pesannya sudah telanjur ditutup. */
     private fun urung(tulis: Data.() -> Unit) = jalankan(tunggu = true, tulis = tulis)
 
-    /** Tulis ke database lalu baca ulang. [sesudah] hanya dipanggil kalau berhasil. Tanpa [tunggu], ketukan ganda diabaikan. */
-    private fun jalankan(sesudah: () -> Unit = {}, tunggu: Boolean = false, tulis: Data.() -> Unit) {
+    /**
+     * Tulis ke database lalu baca ulang. [sesudah] hanya dipanggil kalau berhasil. Tanpa [tunggu], ketukan ganda diabaikan.
+     * [ulangDulu] untuk yang mencocokkan saldo: yang berulang dan sudah jatuh tempo harus tercatat sebelum selisihnya dihitung.
+     */
+    private fun jalankan(sesudah: () -> Unit = {}, tunggu: Boolean = false, ulangDulu: Boolean = false, tulis: Data.() -> Unit) {
         if (sibuk && !tunggu) return
         viewModelScope.launch {
             while (sibuk) delay(20)
@@ -308,15 +311,17 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
             try {
                 var oto = emptyList<Catatan>()
                 val (a, b) = withContext(io) {
-                    data.tulis()
-                    tertulis = true
-                    // kalau yang berulang gagal, yang barusan disimpan tetap tersimpan
-                    try {
-                        oto = data.catatUlang(LocalDate.now())
+                    // kalau yang berulang gagal, yang disimpan pengguna tetap tersimpan
+                    fun berulang() = try {
+                        oto = oto + data.catatUlang(LocalDate.now())
                         CatatOtomatis.jadwalkan(getApplication(), data)
                     } catch (e: Exception) {
                         Log.e("Receh", "Gagal mencatat yang berulang", e)
                     }
+                    if (ulangDulu) berulang()
+                    data.tulis()
+                    tertulis = true
+                    berulang()
                     val semua = data.akun()
                     val dipilih = setelan.getLong("akun", 0)
                     semua to data.buku((semua.firstOrNull { it.first.id == dipilih } ?: semua.first()).first)
@@ -332,8 +337,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 beri(e.message!!)
             } catch (e: Exception) {
                 Log.e("Receh", "Gagal menulis atau membaca data", e)
-                if (buku == null) gagalBuka = true
-                else if (tertulis) beri(tr("Sudah tersimpan, tapi layarnya gagal dimuat. Buka ulang Receh.", "Saved, but the screen couldn't refresh. Reopen Receh."))
+                if (buku == null) {
+                    // percobaan pertama sudah dijelaskan layarnya sendiri
+                    if (gagalBuka) beri(tr("Belum berhasil. Coba lagi, atau pilih cadangan lain.", "That didn't work. Try again, or choose another backup."))
+                    gagalBuka = true
+                } else if (tertulis) beri(tr("Sudah tersimpan, tapi layarnya gagal dimuat. Buka ulang Receh.", "Saved, but the screen couldn't refresh. Reopen Receh."))
                 else beri(tr("Gagal, datanya tidak berubah. Coba lagi.", "That failed, nothing was changed. Try again."))
             } finally {
                 sibuk = false
@@ -573,6 +581,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val i = isi.indexOf(nama)
         if (i < 0 || i + arah !in isi.indices) return
         isi[i] = isi[i + arah].also { isi[i + arah] = nama }
+        // Urungkan dari perubahan tag sebelumnya akan mengembalikan urutan yang lama
+        tutupPesan()
         jalankan { aturDaftarTag(b.akun.id, isi) }
     }
 
@@ -674,7 +684,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({
             lembar = null
             id?.let { n -> beri(tr("Saldo ${d.nama} disesuaikan", "${d.nama} balance adjusted")) { urung { hapus(b.akun.id, n) } } } ?: beri(tr("Sudah cocok", "Already matches"))
-        }) { id = sesuaikan(b.akun, d.id, asli, hariIni, if (pertama) tr("Saldo awal", "Opening balance") else tr("Penyesuaian", "Adjustment")) }
+        }, ulangDulu = true) { id = sesuaikan(b.akun, d.id, asli, hariIni, if (pertama) tr("Saldo awal", "Opening balance") else tr("Penyesuaian", "Adjustment")) }
     }
 
     private fun kunciDicek(akun: Long) = "dicek_$akun"
@@ -702,7 +712,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     fun akhiriLibur(asli: Long?) {
         val b = buku ?: return
         val l = b.liburAktif ?: return
-        jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }) { akhiriLibur(b.akun, l, hariIni, b.dompetAktif.first().id, asli) }
+        jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }, ulangDulu = asli != null) { akhiriLibur(b.akun, l, hariIni, b.dompetAktif.first().id, asli) }
     }
 
     fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String, dariForm: Boolean = false) {
@@ -783,25 +793,25 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     }
 
     /** Dari layar gagal buka: periksa dan pulihkan sekaligus. Data yang rusak disisakan oleh [Cadangan.pulihkan]. */
-    fun pulihkanLangsung(u: Uri) = jalankan({ daftarCepat = emptyMap(); beri(tr("Data dipulihkan", "Data restored")) }) {
-        val c = Cadangan.periksa(getApplication(), masukan(u))
-        close()
-        try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
-    }
+    fun pulihkanLangsung(u: Uri) = pulihkanDari { Cadangan.periksa(getApplication(), masukan(u)) }
 
     fun pulihkan(c: IsiCadangan) {
         lembar = null
         rincian = null
-        jalankan({
-            saring = Saring()
-            // nomor kategori dan dompetnya milik data sebelumnya
-            daftarCepat = emptyMap()
-            // notifikasi lama menunjuk nomor catatan dari data sebelumnya
-            getApplication<Application>().getSystemService(android.app.NotificationManager::class.java).cancelAll()
-            beri(tr("Data dipulihkan", "Data restored")) }) {
-            close()
-            try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
-        }
+        pulihkanDari { c }
+    }
+
+    private fun pulihkanDari(ambil: () -> IsiCadangan) = jalankan({
+        saring = Saring()
+        // nomor kategori dan dompetnya milik data sebelumnya
+        daftarCepat = emptyMap()
+        // notifikasi lama menunjuk nomor catatan dari data sebelumnya
+        getApplication<Application>().getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        beri(tr("Data dipulihkan", "Data restored"))
+    }) {
+        val c = ambil()
+        close()
+        try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
     }
 
     override fun onCleared() = data.close()

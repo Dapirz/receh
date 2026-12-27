@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.tr
@@ -86,6 +88,10 @@ fun T(s: AnnotatedString, gaya: TextStyle = teks(), m: Modifier = Modifier, bari
 /** Ukuran huruf untuk tempat sempit: ikut pengaturan huruf HP, tapi berhenti di [maks]. */
 @Composable
 fun sempit(ukuran: Int, maks: Dp) = with(LocalDensity.current) { if (ukuran.sp.toDp() > maks) maks.toSp() else ukuran.sp }
+
+/** Ukuran jendela aplikasi, bukan layarnya, supaya layar terbagi juga ikut. */
+@Composable
+fun jendela() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { DpSize(it.width.toDp(), it.height.toDp()) } }
 
 /** Angka besar yang mengecil sendiri kalau tidak muat. */
 @Composable

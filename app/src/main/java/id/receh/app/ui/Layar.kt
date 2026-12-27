@@ -52,14 +52,10 @@ import java.time.YearMonth
 
 /** Judul waktu di Statistik: bulan, tahun, atau dua tanggal yang bisa diganti. */
 @Composable
-private fun PilihWaktu(vm: Vm) = when (vm.jangka) {
-    Jangka.Tahun -> Row(verticalAlignment = Alignment.CenterVertically) {
-        TombolIkon(R.drawable.ic_caret_left, tr("Tahun sebelumnya", "Previous year"), Modifier.offset(x = (-12).dp)) { vm.geserTahun(-1) }
-        T("${vm.bulan.year}", teks(18.sp, 600), Modifier.offset(x = (-10).dp), 1)
-        TombolIkon(R.drawable.ic_caret_right, tr("Tahun berikutnya", "Next year"), Modifier.offset(x = (-8).dp), vm.bulan.year < vm.hariIni.year) { vm.geserTahun(1) }
-    }
-    Jangka.Bebas -> T(tr("Rentang bebas", "Custom range"), teks(18.sp, 600))
-    else -> PilihBulan(vm)
+private fun PilihWaktu(vm: Vm, m: Modifier = Modifier) = when (vm.jangka) {
+    Jangka.Tahun -> Panah("${vm.bulan.year}", "${vm.bulan.year}", tr("Tahun sebelumnya", "Previous year"), tr("Tahun berikutnya", "Next year"), vm.bulan.year < vm.hariIni.year, m, vm::geserTahun)
+    Jangka.Bebas -> T(tr("Rentang bebas", "Custom range"), teks(sempit(18, 20.dp), 600), m, 1)
+    else -> PilihBulan(vm, m)
 }
 
 private fun Vm.sebutWaktu() = when (jangka) {
@@ -139,7 +135,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
     LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item("atas") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                PilihWaktu(vm)
+                PilihWaktu(vm, Modifier.weight(1f))
                 Pilihan(listOf(tr("Keluar", "Expense") to !masuk, tr("Masuk", "Income") to masuk), Modifier.width(168.dp)) { vm.statistik = if (it == 0) Jenis.Keluar else Jenis.Masuk }
             }
             Pilihan(Jangka.entries.map { it.judul to (it == vm.jangka) }, Modifier.padding(top = 8.dp).fillMaxWidth()) { vm.jangka = Jangka.entries[it] }

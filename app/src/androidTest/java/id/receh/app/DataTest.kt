@@ -324,6 +324,20 @@ class DataTest {
         f.delete()
     }
 
+    @Test fun cadanganTanpaAkunAtauDompetDitolak() {
+        val a = d.buku(akun(0)); d.tambah(a.akun.id, c(a, 100)); val asli = d.buku(akun(0)).catatan
+        fun file(vararg sql: String) = java.io.File(ctx.cacheDir, "uji-kosong.db").also { f ->
+            d.cadangkan(f)
+            android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { x -> sql.forEach(x::execSQL) }
+        }
+        val kosong = file("DELETE FROM catatan", "DELETE FROM dompet", "DELETE FROM kategori", "DELETE FROM akun")
+        assertThrows(GagalBaca::class.java) { Cadangan.periksa(ctx, kosong.inputStream()) }
+        val isi = Cadangan.periksa(ctx, file("DELETE FROM catatan", "DELETE FROM dompet").inputStream())
+        d.close(); assertThrows(GagalBaca::class.java) { Cadangan.pulihkan(ctx, isi, "tes.db") }; d = Data(ctx, "tes.db")
+        assertEquals("data yang sekarang kembali", asli, d.buku(akun(0)).catatan)
+        kosong.delete()
+    }
+
     @Test fun naikVersiMenjagaData() {
         // database persis seperti buatan versi 0.1.0
         d.close(); ctx.deleteDatabase("tes.db")
@@ -386,6 +400,11 @@ class DataTest {
         val s = d.simpan(i, c(a, 100), Pola.Harian, null)
         d.simpan(i, s.copy(sen = 200), Pola.Bulan1, null)
         assertEquals(Pola.Bulan1, d.aturan(i).single().pola)
+        assertEquals("jumlah yang ikut diubah dipakai berikutnya", 200L, d.aturan(i).single().isi.sen)
+        // yang tidak disentuh di catatan ini tetap milik aturannya
+        d.ubahJumlahAturan(s.ulang!!, 500)
+        d.simpan(i, s.copy(sen = 200, nama = "Kos", tag = listOf("Rumah")), Pola.Minggu1, null)
+        d.aturan(i).single().isi.let { assertEquals(listOf(500L, "Kos", listOf("Rumah")), listOf(it.sen, it.nama, it.tag)) }
         d.simpan(i, s, null, null)
         assertEquals(0, d.aturan(i).size)
         // dijadwalkan saja, belum ada catatan

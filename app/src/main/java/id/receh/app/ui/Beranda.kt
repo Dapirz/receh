@@ -16,7 +16,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.offset
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.semantics.selected
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -49,12 +54,33 @@ import java.time.YearMonth
 val BAWAH = 190.dp
 
 @Composable
-fun PilihBulan(vm: Vm, tampil: () -> YearMonth = { vm.bulan }) = Row(verticalAlignment = Alignment.CenterVertically) {
+fun PilihBulan(vm: Vm, m: Modifier = Modifier, tampil: () -> YearMonth = { vm.bulan }) {
     val bulan = tampil()
-    TombolIkon(R.drawable.ic_caret_left, tr("Bulan sebelumnya", "Previous month"), Modifier.offset(x = (-12).dp)) { vm.geserBulan(-1) }
     // tahun lain disingkat supaya tombol di kanannya tetap muat
-    T(if (bulan.year == vm.hariIni.year) bulan.teks(vm.hariIni) else "${bulan.bln()} ${bulan.year}", teks(sempit(18, 20.dp), 600), Modifier.offset(x = (-10).dp).semantics { contentDescription = bulan.teks(vm.hariIni) }, 1)
-    TombolIkon(R.drawable.ic_caret_right, tr("Bulan berikutnya", "Next month"), Modifier.offset(x = (-8).dp), bulan < YearMonth.from(vm.hariIni)) { vm.geserBulan(1) }
+    val tahunIni = bulan.year == vm.hariIni.year
+    Panah(
+        if (!tahunIni) "${bulan.bln()} ${bulan.year}" else if (jendela().width < 340.dp) bulan.bln() else bulan.teks(vm.hariIni), bulan.teks(vm.hariIni),
+        tr("Bulan sebelumnya", "Previous month"), tr("Bulan berikutnya", "Next month"), bulan < YearMonth.from(vm.hariIni), m, vm::geserBulan,
+    )
+}
+
+/** Judul di antara dua panah. Hurufnya mengecil kalau tempatnya kurang, supaya tombol di sampingnya tidak terdesak keluar. */
+@Composable
+fun Panah(judul: String, sebutan: String, mundur: String, maju: String, bisaMaju: Boolean, m: Modifier = Modifier, geser: (Long) -> Unit) = Row(
+    // gambar panahnya sejajar tepi layar, jadi tombolnya mulai 12 dp lebih kiri
+    m.layout { isi, k ->
+        val x = 12.dp.roundToPx()
+        val p = isi.measure(k.offset(horizontal = x))
+        layout((p.width - x).coerceAtLeast(0), p.height) { p.place(-x, 0) }
+    },
+    Arrangement.spacedBy(if (jendela().width < 380.dp) (-8).dp else 2.dp), Alignment.CenterVertically,
+) {
+    TombolIkon(R.drawable.ic_caret_left, mundur) { geser(-1) }
+    BasicText(
+        judul, Modifier.weight(1f, false).semantics { contentDescription = sebutan }, teks(sempit(18, 20.dp), 600), overflow = TextOverflow.Ellipsis, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(11.sp, sempit(18, 20.dp)),
+    )
+    TombolIkon(R.drawable.ic_caret_right, maju, aktif = bisaMaju) { geser(1) }
 }
 
 @Composable
@@ -67,7 +93,7 @@ fun TombolAkun(vm: Vm, b: Buku) = Row(
     Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = tr("Ganti akun", "Switch account"), role = Role.Button) { vm.lembar = Lembar.GantiAkun }
         .semantics { contentDescription = tr("Akun ${b.akun.nama}", "Account ${b.akun.nama}") }.padding(start = 8.dp),
     Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
-) { Huruf(b.akun); Ik(R.drawable.ic_caret_up_down, ukuran = 20.dp) }
+) { Huruf(b.akun); if (jendela().width >= 340.dp) Ik(R.drawable.ic_caret_up_down, ukuran = 20.dp) }
 
 /** Seratus tahun ke belakang. Halaman terakhir adalah bulan ini. */
 private const val HALAMAN = 1200
@@ -95,7 +121,7 @@ fun Beranda(vm: Vm, asli: Buku) {
         LaunchedEffect(vm.tampilan) { delay(500); siap = vm.tampilan }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                PilihBulan(vm) { bulanDi(pager.targetPage) }
+                PilihBulan(vm, Modifier.weight(1f)) { bulanDi(pager.targetPage) }
                 Row {
                     TombolIkon(R.drawable.ic_magnifying_glass, tr("Cari", "Search")) { vm.lembar = Lembar.Cari() }
                     TombolIkon(if (vm.saring.aktif) R.drawable.ic_funnel_fill else R.drawable.ic_funnel, "Filter", Modifier.offset(x = (-6).dp)) { vm.lembar = Lembar.Filter }
