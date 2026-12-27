@@ -368,6 +368,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     }
 
     private fun aturCepat(isi: List<Isian>) { daftarCepat = (buku?.akun?.id ?: 0) to isi; if (isi.isEmpty()) terdengar = "" }
+    /** Terpisah dari bahasa tampilan: HP berbahasa Inggris pun biasanya diajak bicara bahasa Indonesia. */
+    var suaraInggris by mutableStateOf(setelan.getBoolean("suara_inggris", false)); private set
+    fun pilihSuara(inggris: Boolean) { suaraInggris = inggris; setelan.edit().putBoolean("suara_inggris", inggris).apply() }
     fun setujuSuara() { if (!suaraDisetujui) { suaraDisetujui = true; setelan.edit().putBoolean("suara", true).apply() } }
 
     fun dengar(teks: String) {

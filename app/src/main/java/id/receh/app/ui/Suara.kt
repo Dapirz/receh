@@ -39,8 +39,9 @@ fun rememberSuara(vm: Vm, batal: () -> Unit = {}): () -> Unit {
             jendela.launch(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Bahasa.en) "en-US" else "id-ID")
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, tr("Contoh: kopi 18 ribu, parkir 2 ribu", "Example: coffee 18 thousand, parking 2 thousand")),
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (vm.suaraInggris) "en-US" else "id-ID")
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (vm.suaraInggris) "en-US" else "id-ID")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, if (vm.suaraInggris) "Example: coffee 18 thousand, parking 2 thousand" else "Contoh: kopi 18 ribu, parkir 2 ribu"),
             )
         } catch (e: ActivityNotFoundException) {
             vm.kabari(tr("HP ini tidak punya pengenal suara. Ketik saja di sini.", "This phone has no speech recogniser. Type it here instead."))
@@ -96,6 +97,10 @@ fun IsiCepat(vm: Vm, b: Buku) {
         }
     }
     Kotak(ketikan, tr("Ketik: kopi 18rb, parkir 2rb", "Type: coffee 18k, parking 2k"), false, selesai = ::tambah) { ketikan = it.take(400) }
+    Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        T(tr("Bahasa suara", "Voice language"), teks(14.sp, warna = W.Redup), Modifier.weight(.7f), 2)
+        Pilihan(listOf("Indonesia" to !vm.suaraInggris, "English" to vm.suaraInggris), Modifier.weight(1f)) { vm.pilihSuara(it == 1) }
+    }
     Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
         if (ketikan.isNotBlank()) Tombol(tr("Tambahkan", "Add"), Modifier.weight(1f), isi.isEmpty(), latar = W.Dasar) { tambah() }
         else Tombol(if (isi.isEmpty()) tr("Bicara", "Speak") else tr("Bicara lagi", "Speak again"), Modifier.weight(1f), isi.isEmpty(), ikon = R.drawable.ic_microphone, latar = W.Dasar, keterangan = tr("Bicara", "Speak")) { bicara() }
