@@ -60,9 +60,13 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
 
     private fun buatAkun(db: SQLiteDatabase, nama: String, warna: Int): Long {
         val a = db.insertOrThrow("akun", null, nilai("nama" to nama, "warna" to warna))
+        isiAwal(db, a)
+        return a
+    }
+
+    private fun isiAwal(db: SQLiteDatabase, a: Long) {
         db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
         KATEGORI_AWAL.forEachIndexed { u, (j, n, i) -> db.insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to j, "nama" to tr(n, KATEGORI_INGGRIS[u]), "ikon" to i, "urut" to u)) }
-        return a
     }
 
     /** Dulu selalu ada dua akun. Akun 2 dibuang hanya kalau benar-benar belum pernah disentuh. */
@@ -76,8 +80,11 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         }
     }
 
-    private fun buangAkun(db: SQLiteDatabase, id: String) {
+    private fun buangIsi(db: SQLiteDatabase, id: String) =
         listOf("catatan", "ulang", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
+
+    private fun buangAkun(db: SQLiteDatabase, id: String) {
+        buangIsi(db, id)
         db.delete("akun", "id = ?", arrayOf(id))
     }
 
@@ -250,6 +257,13 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     fun hapusAkun(id: Long) = writableDatabase.transaksi {
         check(baca("SELECT id FROM akun") { getLong(0) }.let { it.size > 1 && id in it })
         buangAkun(this, "$id")
+    }
+
+    /** Kembali seperti akun baru: satu dompet dan kategori awal. Nama dan warnanya tetap. Tidak bisa diurungkan. */
+    fun kosongkanAkun(id: Long) = writableDatabase.transaksi {
+        check(id in baca("SELECT id FROM akun") { getLong(0) })
+        buangIsi(this, "$id")
+        isiAwal(this, id)
     }
 
     fun tambahDompet(akun: Long, nama: String) { writableDatabase.insertOrThrow("dompet", null, nilai("akun" to akun, "nama" to nama)) }

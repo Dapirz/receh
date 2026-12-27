@@ -111,15 +111,29 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             T(tr("Nama akun ini", "This account's name"), teks(warna = W.Redup), Modifier.padding(top = 18.dp))
             Kotak(nama, tr("Nama akun", "Account name"), false, selesai = { vm.namaiAkun(nama) }) { nama = it.take(20) }
             Tombol(tr("Simpan nama", "Save name"), tombol, aktif = nama.isNotBlank()) { vm.namaiAkun(nama) }
-            if (vm.akun.size > 1) Tombol(tr("Hapus akun ini", "Delete this account"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(b.akun) }
+            Row(Modifier.padding(top = 9.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+                Tombol(tr("Kosongkan", "Clear data"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(b.akun, true) }
+                if (vm.akun.size > 1) Tombol(tr("Hapus akun", "Delete account"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(b.akun, false) }
+            }
+            T(tr("Kosongkan menghapus semua isinya, akunnya tetap ada.", "Clearing removes everything in it but keeps the account."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
         }
         is Lembar.HapusAkun -> {
-            val n = vm.akun.firstOrNull { it.first.id == l.akun.id }?.second ?: 0
-            Kepala(vm, tr("Hapus ${l.akun.nama}?", "Delete ${l.akun.nama}?"))
-            T(tr("${catatan(n)}, berikut dompet, kategori, dan fotonya, akan hilang dan tidak bisa dikembalikan.", "${catatan(n)}, along with the wallets, categories and photos, will be gone for good."), teks(tebal = 500, warna = W.Minus))
-            Penjelasan(tr("Kalau ragu, simpan cadangan dulu di menu Lainnya.", "If in doubt, save a backup first under More."))
+            val nama = l.akun.nama
+            val n = catatan(vm.akun.firstOrNull { it.first.id == l.akun.id }?.second ?: 0)
+            Kepala(vm, if (l.kosongkan) tr("Kosongkan $nama?", "Clear $nama?") else tr("Hapus $nama?", "Delete $nama?"))
+            T(
+                if (l.kosongkan) tr("$n di akun ini, berikut saldo, foto, catatan berulang, dan catatan tempelnya, akan hilang dan tidak bisa dikembalikan.", "$n in this account, along with balances, photos, recurring entries and pinned notes, will be gone for good.")
+                else tr("$n, berikut dompet, kategori, dan fotonya, akan hilang dan tidak bisa dikembalikan.", "$n, along with the wallets, categories and photos, will be gone for good."),
+                teks(tebal = 500, warna = W.Minus),
+            )
+            Spacer(Modifier.height(6.dp))
+            Penjelasan(
+                (if (l.kosongkan) tr("Dompet dan kategori kembali ke awal. ", "Wallets and categories go back to the defaults. ") else "") +
+                    tr("Akun lain tidak tersentuh. Kalau ragu, simpan cadangan dulu di menu Lainnya.", "Other accounts aren't touched. If in doubt, save a backup first under More."),
+            )
             Row(tombol, Arrangement.spacedBy(9.dp)) {
-                Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusAkun(l.akun) }
+                if (l.kosongkan) Tombol(tr("Kosongkan", "Clear data"), utama = false, latar = W.Dasar) { vm.kosongkanAkun(l.akun) }
+                else Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusAkun(l.akun) }
                 Tombol(tr("Batal", "Cancel"), Modifier.weight(1f)) { vm.lembar = Lembar.GantiAkun }
             }
         }

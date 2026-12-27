@@ -363,4 +363,29 @@ class DataTest {
         } finally { Bahasa.pilih(ctx, semula) }
         assertEquals("Hari ini", kini.teks(kini)); assertEquals("Tiap hari", Pola.Harian.pendek); assertEquals("2 minggu", Pola.Minggu2.pendek)
     }
+
+    @Test fun kosongkanSatuAkun() {
+        val a = akun(0); val lain = akun(1)
+        d.namaiAkun(a.id, "Kosan"); d.tambah(lain.id, c(d.buku(lain), 700))
+        val sebelumLain = d.buku(lain)
+        val f = contoh(); val isi = bacaMoneyManager(f); hapusSementara(f)
+        val pertama = d.impor(a, isi)
+        d.simpan(a.id, c(d.buku(a), 200), Pola.Harian, byteArrayOf(1)); d.mulaiLibur(a.id, kini); d.simpanTempel(a.id, 0, "x")
+
+        d.kosongkanAkun(a.id); d.bersihkanFoto()
+        val b = d.buku(akun(0))
+        assertEquals("nama dan nomornya tetap", a.copy(nama = "Kosan"), b.akun)
+        assertEquals(listOf("Cash"), b.dompet.map { it.nama }); assertEquals(18, b.kategori.size)
+        assertEquals(0, b.catatan.size + b.ulang.size + b.libur.size + b.tempel.size); assertEquals(0L, b.saldo.values.sum())
+        assertEquals(0, d.catatUlang(kini.plusDays(5)).size)
+        d.readableDatabase.rawQuery("SELECT id FROM foto", null).use { assertEquals(0, it.count) }
+        d.readableDatabase.rawQuery("PRAGMA foreign_key_check", null).use { assertEquals(0, it.count) }
+        assertEquals(sebelumLain.catatan, d.buku(lain).catatan); assertEquals(sebelumLain.dompet, d.buku(lain).dompet)
+
+        // file yang sama bisa diimpor lagi seluruhnya, tidak ada yang dilewati
+        val lagi = d.impor(akun(0), isi)
+        assertEquals(pertama.baru, lagi.baru); assertEquals(0, lagi.sudahAda)
+        assertEquals(pertama.saldo.map { it.second }, lagi.saldo.map { it.second })
+        assertThrows(IllegalStateException::class.java) { d.kosongkanAkun(999) }
+    }
 }

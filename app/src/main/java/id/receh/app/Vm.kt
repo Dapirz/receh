@@ -94,7 +94,8 @@ data class Isian(
 sealed interface Lembar {
     data class Hari(val tgl: LocalDate) : Lembar
     data object GantiAkun : Lembar
-    data class HapusAkun(val akun: Akun) : Lembar
+    /** [kosongkan]: isinya saja, akunnya tetap ada. */
+    data class HapusAkun(val akun: Akun, val kosongkan: Boolean) : Lembar
     data class Cari(val awal: id.receh.app.Cari = id.receh.app.Cari()) : Lembar
     data object Filter : Lembar
     data object PilihPola : Lembar
@@ -338,6 +339,8 @@ class Vm(app: Application) : AndroidViewModel(app) {
     }
 
     fun hapusAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} dihapus", "${a.nama} deleted")) }) { hapusAkun(a.id); bersihkanFoto() }
+
+    fun kosongkanAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); bersihkanFoto() }
 
     fun namaiAkun(nama: String) = nama.trim().let { n -> if (n.isNotEmpty()) jalankan({ lembar = null }) { namaiAkun(buku!!.akun.id, n) } }
 

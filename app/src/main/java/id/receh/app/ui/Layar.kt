@@ -310,7 +310,7 @@ private fun Menu(ikon: Int, judul: String, isi: String, klik: () -> Unit) = Row(
 fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, BAWAH)) {
     Box(Modifier.height(48.dp), Alignment.CenterStart) { T(tr("Lainnya", "More"), teks(18.sp, 600)) }
     Judul(tr("Akun", "Accounts"), Modifier.offset(y = (-12).dp))
-    T(tr("Catatan, saldo, dan saran tiap akun terpisah, paling banyak ${Data.MAKS_AKUN}. Ganti nama atau hapus lewat ikon akun di layar Catatan.", "Each account has its own entries, balance and suggestions, up to ${Data.MAKS_AKUN}. Rename or delete it from the account icon on the Entries screen."), teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
+    T(tr("Catatan, saldo, dan saran tiap akun terpisah, paling banyak ${Data.MAKS_AKUN}. Ganti nama, kosongkan, atau hapus lewat ikon akun di layar Catatan.", "Each account has its own entries, balance and suggestions, up to ${Data.MAKS_AKUN}. Rename, clear or delete it from the account icon on the Entries screen."), teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
     DaftarAkun(vm, b, W.Naik)
     Judul(tr("Pencatatan", "Recording"))
     Menu(R.drawable.ic_receipt, tr("Atur kategori", "Manage categories"), tr("Ganti nama, ikon, dan urutan", "Change names, icons and order")) { vm.lembar = Lembar.AturKategori(Jenis.Keluar) }

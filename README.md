@@ -34,7 +34,7 @@ Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di M
 - `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
 - Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.
-- Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus akun membuang isinya dan tidak bisa diurungkan.
+- Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus atau mengosongkan akun membuang isinya dan tidak bisa diurungkan. Akun yang dikosongkan kembali ke dompet dan kategori awal, dan boleh diimpori file yang sama lagi.
 - Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
 - `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
 - Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.
