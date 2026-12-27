@@ -8,3 +8,6 @@ kunci/
 !app/src/androidTest/assets/contoh.sqlite
 *.xlsx
 .idea/
+
+# APK lama, mockup, dan riwayat lama. Hanya di komputer ini
+arsip/
