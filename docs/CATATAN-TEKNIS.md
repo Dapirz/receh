@@ -43,7 +43,7 @@
 - Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.
 - Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus atau mengosongkan akun membuang isinya dan tidak bisa diurungkan. Akun yang dikosongkan kembali ke dompet dan kategori awal, dan boleh diimpori file yang sama lagi.
 - Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
-- `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
+- `kunci/kunci.properties` tidak ikut git. Isinya `sandi` dan, kalau kuncinya ditaruh di luar proyek, `berkas` (lokasi file `.p12`; bawaannya `kunci/receh.p12`). Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
 - Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.
 
 ## Perintah

@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Kunci rilis ada di kunci/ (tidak ikut git). Tanpa kunci yang sama, versi baru tidak bisa
+// Sandi dan lokasi kunci rilis ada di kunci/kunci.properties (tidak ikut git). Tanpa kunci yang sama, versi baru tidak bisa
 // dipasang di atas versi lama tanpa menghapus datanya.
 val kunci = Properties().apply {
     val f = rootProject.file("kunci/kunci.properties")
@@ -25,7 +25,7 @@ android {
     }
     signingConfigs {
         if (kunci.isNotEmpty()) create("rilis") {
-            storeFile = rootProject.file("kunci/receh.p12")
+            storeFile = rootProject.file(kunci.getProperty("berkas") ?: "kunci/receh.p12")
             storeType = "PKCS12"
             storePassword = kunci.getProperty("sandi")
             keyAlias = "receh"
