@@ -26,14 +26,26 @@ import androidx.compose.ui.unit.sp
 import id.receh.app.*
 import id.receh.app.R
 
-/** Membuka jendela suara milik Google. Mikrofonnya dipakai aplikasi itu, jadi Receh tidak perlu izin mikrofon. */
+val LocalSuara = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * Membuka jendela suara milik Google. Mikrofonnya dipakai aplikasi itu, jadi Receh tidak perlu izin mikrofon.
+ * Dipasang sekali di akar aplikasi, supaya hasilnya tetap diterima walau Android menutup Receh selama jendelanya terbuka.
+ */
 @Composable
-fun rememberSuara(vm: Vm, batal: () -> Unit = {}): () -> Unit {
+fun rememberSuara(vm: Vm): () -> Unit {
+    // ketukan ganda tidak membuka dua jendela
+    var terbuka by remember { mutableStateOf(false) }
+    // batal bicara: masih bisa mengetik
+    fun batal() { vm.lembar = Lembar.CatatCepat }
     val jendela = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { h ->
+        terbuka = false
         val teks = h.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (h.resultCode == Activity.RESULT_OK && !teks.isNullOrBlank()) vm.dengar(teks) else batal()
     }
-    return {
+    return suara@{
+        if (terbuka) return@suara
+        terbuka = true
         vm.setujuSuara()
         try {
             jendela.launch(
@@ -44,6 +56,7 @@ fun rememberSuara(vm: Vm, batal: () -> Unit = {}): () -> Unit {
                     .putExtra(RecognizerIntent.EXTRA_PROMPT, if (vm.suaraInggris) "Example: coffee 18 thousand, parking 2 thousand" else "Contoh: kopi 18 ribu, parkir 2 ribu"),
             )
         } catch (e: ActivityNotFoundException) {
+            terbuka = false
             vm.kabari(tr("HP ini tidak punya pengenal suara. Ketik saja di sini.", "This phone has no speech recogniser. Type it here instead."))
             batal()
         }
@@ -53,8 +66,7 @@ fun rememberSuara(vm: Vm, batal: () -> Unit = {}): () -> Unit {
 /** Pertama kali, atau kalau masih ada yang belum disimpan, yang terbuka daftarnya dulu. */
 @Composable
 fun TombolSuara(vm: Vm) {
-    // batal bicara: masih bisa mengetik
-    val bicara = rememberSuara(vm) { vm.lembar = Lembar.CatatCepat }
+    val bicara = LocalSuara.current
     Box(
         Modifier.padding(bottom = 12.dp).size(50.dp).shadow(10.dp, CircleShape).background(W.Atas, CircleShape).border(1.dp, W.Garis, CircleShape).clip(CircleShape)
             .clickable(onClickLabel = tr("Catat lewat suara", "Add by voice"), role = Role.Button) { if (vm.suaraDisetujui && vm.cepat.isEmpty()) bicara() else vm.lembar = Lembar.CatatCepat },
@@ -64,7 +76,7 @@ fun TombolSuara(vm: Vm) {
 
 @Composable
 fun IsiCepat(vm: Vm, b: Buku) {
-    val bicara = rememberSuara(vm)
+    val bicara = LocalSuara.current
     val fokus = LocalFocusManager.current
     var ketikan by remember { mutableStateOf("") }
     fun tambah() { if (ketikan.isNotBlank()) { fokus.clearFocus(); vm.dengar(ketikan); ketikan = "" } }

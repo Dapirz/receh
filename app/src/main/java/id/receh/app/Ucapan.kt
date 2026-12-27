@@ -87,11 +87,13 @@ private fun nominal(t: List<Tok>, mulai: Int): Pair<Long, Int>? {
         when {
             kali == 0L -> total = sisa
             // "dua ribu lima ratus" dan "satu juta dua ratus"
-            kali > 1 && sisa in 100.0..999.0 -> total += if (kali == 1_000_000L) sisa * 1_000 else sisa
+            kali > 1 && sisa in 100.0..999.0 && t.getOrNull(i)?.k !in UKURAN -> total += if (kali == 1_000_000L) sisa * 1_000 else sisa
             else -> i = awalRuas
         }
     }
     if (kali == 0L && !rp && (total < 100 || t.getOrNull(i)?.k in UKURAN)) return null
+    // "tahun baru 2026 50 ribu": yang uang hanya yang terakhir
+    if (kali == 0L && !rp && i < t.size && nominal(t, i) != null) return null
     if (total < 1 || total > Isian.MAKS) return null
     while (t.getOrNull(i)?.k in setOf("rupiah", "perak")) i++
     return Math.round(total) to i
@@ -100,7 +102,7 @@ private fun nominal(t: List<Tok>, mulai: Int): Pair<Long, Int>? {
 private val PAKAI = setOf("pakai", "pake", "dari", "lewat", "via", "dengan", "with", "using", "from", "by")
 private val SEMUA = setOf("semua", "semuanya", "all")
 private val BLN = listOf("jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des")
-private val BLN_EN = mapOf("may" to 5, "aug" to 8, "oct" to 10, "dec" to 12)
+private val BLN_EN = mapOf("may" to 5, "aug" to 8, "august" to 8, "oct" to 10, "october" to 10, "dec" to 12, "december" to 12)
 
 /** Sebutan hari mulai dari [i], berikut letak sesudahnya. */
 private fun hari(t: List<Tok>, i: Int, kini: LocalDate): Pair<LocalDate, Int>? {
@@ -119,7 +121,7 @@ private fun hari(t: List<Tok>, i: Int, kini: LocalDate): Pair<LocalDate, Int>? {
     if (k == "tanggal" || k == "tgl") {
         val h = k(1)?.toIntOrNull()?.takeIf { it in 1..31 } ?: return null
         val nama = k(2).orEmpty()
-        val b = if (nama.length < 3) 0 else BLN_EN[nama.take(3)] ?: (BLN.indexOf(nama.take(3)) + 1).takeIf { nama.length == 3 || nama in BULAN_PENUH } ?: 0
+        val b = if (nama.length < 3) 0 else BLN_EN[nama] ?: (BLN.indexOf(nama.take(3)) + 1).takeIf { nama.length == 3 || nama in BULAN_PENUH } ?: 0
         // yang terakhir lewat, tidak pernah di masa depan
         var d = kini
         repeat(if (b == 0) 62 else 1_470) { if (d.dayOfMonth == h && (b == 0 || d.monthValue == b)) return d to i + if (b == 0) 2 else 3; d = d.minus(1, ChronoUnit.DAYS) }
@@ -135,8 +137,8 @@ private fun dompet(t: List<Tok>, i: Int, b: Buku): Pair<Long, Int>? {
     var s = ""
     var hasil: Pair<Long, Int>? = null
     for (j in i until minOf(i + 4, t.size)) {
-        s += rapat(t[j].k)
-        if (s.isEmpty()) return hasil
+        // koma mengakhiri nama dompet
+        s += rapat(t[j].k).ifEmpty { return hasil }
         b.dompetAktif.firstOrNull { rapat(it.nama) == s }?.let { hasil = it.id to j + 1 }
     }
     return hasil
@@ -183,7 +185,9 @@ fun uraikan(teks: String, b: Buku, hariIni: LocalDate, ingatan: Map<String, Stri
     val isi = bagian(token(teks), b, hariIni)
     val hasil = ArrayList<Rakit>()
     val pertama = isi.indexOfFirst { it is Bagian.Uang }
-    val nominalDulu = pertama >= 0 && isi.take(pertama).none { it is Bagian.Kata && it.t.k !in DEPAN && it.t.k !in MASUK } && isi.drop(pertama).any { it is Bagian.Kata }
+    // hanya kalau tiap nominal diikuti namanya. "gaji 2 juta, kopi 18 ribu" bukan
+    fun bernama(i: Int) = isi.drop(i + 1).takeWhile { it !is Bagian.Uang }.any { it is Bagian.Kata }
+    val nominalDulu = pertama >= 0 && isi.take(pertama).none { it is Bagian.Kata && it.t.k !in DEPAN && it.t.k !in TERIMA } && isi.indices.all { isi[it] !is Bagian.Uang || bernama(it) }
     var ikut: LocalDate? = null // "kemarin" di depan berlaku untuk yang sesudahnya juga
     var semua: Long? = null
     var kini = Rakit()
@@ -203,7 +207,8 @@ fun uraikan(teks: String, b: Buku, hariIni: LocalDate, ingatan: Map<String, Stri
         // tiap ruas dari sesudah nominal sampai nominal berikutnya
         var ruas = ArrayList<Bagian>()
         fun tutup(rupiah: Long) {
-            val lama = hasil.lastOrNull()?.takeIf { it.sen > 0 }
+            val akhirnya = hasil.lastOrNull()
+            val lama = akhirnya?.takeIf { it.sen > 0 }
             // yang menempel di belakang nominal milik catatan sebelumnya: "18 ribu pakai GoPay", "50 ribu kemarin"
             while (lama != null && ruas.isNotEmpty()) {
                 val x = ruas[0]
@@ -220,6 +225,7 @@ fun uraikan(teks: String, b: Buku, hariIni: LocalDate, ingatan: Map<String, Stri
                 val akhir = i == potongan.lastIndex && rupiah > 0
                 val r = Rakit(if (akhir) rupiah * 100 else 0, isiRuas.filterIsInstance<Bagian.Kata>().map { it.t })
                 var sudahKata = false
+                val sudahHari = isiRuas.any { it is Bagian.Hari }
                 isiRuas.forEach { x ->
                     when (x) {
                         is Bagian.Kata -> sudahKata = true
@@ -232,9 +238,14 @@ fun uraikan(teks: String, b: Buku, hariIni: LocalDate, ingatan: Map<String, Stri
                 val kosong = bersih(r.kata).isEmpty()
                 when {
                     akhir -> hasil += r
-                    kosong -> Unit
-                    // komentar tepat setelah nominal, tanpa koma
-                    i == 0 && lama != null -> lama.ket += r.kata
+                    // "50 ribu, pakai GoPay" atau "50 ribu, kemarin"
+                    kosong -> { r.dompet?.let { akhirnya?.dompet = it }; if (sudahHari && rupiah == 0L) akhirnya?.tgl = r.tgl }
+                    // komentar tepat setelah nominal, tanpa koma. Kalau belum bernama, itu namanya
+                    i == 0 && lama != null -> {
+                        if (bersih(lama.kata).isEmpty()) lama.kata = r.kata else lama.ket += r.kata
+                        r.dompet?.let { lama.dompet = it }
+                        if (sudahHari) lama.tgl = r.tgl
+                    }
                     else -> hasil += r
                 }
             }
@@ -280,7 +291,8 @@ fun pelajari(ucap: String, nama: String, ket: String): Pair<String, String>? {
 private fun Rakit.isian(teks: String, b: Buku, hariIni: LocalDate, semua: Long?, ingatan: Map<String, String>): Isian {
     var k = bersih(kata)
     val masuk = k.any { it.k in MASUK }
-    if (masuk && k.size > 1 && k.first().k in TERIMA) k = bersih(k.drop(1))
+    val terima = k.firstOrNull()?.k in TERIMA
+    if (terima && k.size > 1) k = bersih(k.drop(1))
     fun cari(s: String, syarat: (Catatan) -> Boolean = { true }) = if (s.isEmpty()) null else b.catatan.firstOrNull { it.nama.trim().equals(s, true) && (it.jenis == Jenis.Keluar || it.jenis == Jenis.Masuk) && syarat(it) }
     fun teks(t: List<Tok>) = potong(teks, t).trim()
     /** Catatan lama untuk sebutan ini: dari koreksi, lalu nama persisnya, lalu sebutan yang artinya sama. */
@@ -297,11 +309,14 @@ private fun Rakit.isian(teks: String, b: Buku, hariIni: LocalDate, semua: Long?,
         // "sarapan nasi uduk": Sarapan pernah dicatat dengan keterangan, jadi sisanya keterangan. Tanpa itu, "kopi tubruk" tetap satu nama
         (k.size - 1 downTo 1).firstOrNull { n -> kenal(k.take(n)) { it.ket.isNotBlank() } != null }?.let { n -> rinci = k.drop(n); k = k.take(n) }
     }
+    // kelebihannya pindah ke keterangan, tidak dibuang
+    while (k.size > 1 && teks(k).length > 40) { rinci = listOf(k.last()) + rinci; k = k.dropLast(1) }
     val nama = teks(k).take(40)
     val pernah = kenal(k)
     // namanya tetap, tapi kategori dan dompetnya bisa ikut sebutan di depannya
     val awalan = if (pernah != null) null else (k.size - 1 downTo 1).firstNotNullOfOrNull { n -> k.take(n).let { t -> t.joinToString(" ") { it.k }.takeIf { it in ingatan || sama(it).isNotEmpty() }?.let { kenal(t) } } }
-    val jenis = if (masuk) Jenis.Masuk else (pernah ?: awalan)?.jenis ?: Jenis.Keluar
+    // "gaji ART" yang selama ini pengeluaran tetap pengeluaran
+    val jenis = if (terima) Jenis.Masuk else pernah?.jenis ?: if (masuk) Jenis.Masuk else awalan?.jenis ?: Jenis.Keluar
     val sama = pernah?.takeIf { it.jenis == jenis }
     val acuan = sama ?: awalan?.takeIf { it.jenis == jenis }
     fun aktif(id: Long?) = id?.takeIf { x -> b.dompetAktif.any { it.id == x } }

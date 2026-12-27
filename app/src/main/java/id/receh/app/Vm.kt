@@ -163,10 +163,17 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var kaca by mutableStateOf(Kaca.baca(setelan.getString("gaya_kaca", null), setelan.getBoolean("kaca", true))); private set
     var warnaSendiri by mutableStateOf(WarnaSendiri.baca(setelan.getString("warna_sendiri", null))); private set
     var memuatFoto by mutableStateOf(false); private set
-    private var daftarCepat: Pair<Long, List<Isian>> by mutableStateOf(0L to emptyList())
-    /** Hasil suara atau ketikan yang belum disimpan, milik akun yang sedang dibuka. */
-    val cepat: List<Isian> get() = daftarCepat.second.takeIf { daftarCepat.first == buku?.akun?.id }.orEmpty()
-    var terdengar by mutableStateOf(""); private set
+    private var daftarCepat: Map<Long, List<Isian>> by mutableStateOf(emptyMap())
+    /** Hasil suara atau ketikan yang belum disimpan, terpisah per akun. Kategori atau dompet yang sudah dihapus dikosongkan lagi. */
+    val cepat: List<Isian> get() {
+        val b = buku ?: return emptyList()
+        return daftarCepat[b.akun.id].orEmpty().map { f ->
+            fun ada(id: Long?) = id?.takeIf { x -> b.dompetAktif.any { it.id == x } }
+            f.copy(kategori = b.kategori(f.kategori)?.takeIf { it.jenis == f.jenis && !it.arsip }?.id, dompet = ada(f.dompet), ke = ada(f.ke))
+        }
+    }
+    private var ucapanTerakhir by mutableStateOf(0L to "")
+    val terdengar get() = ucapanTerakhir.second.takeIf { ucapanTerakhir.first == buku?.akun?.id }.orEmpty()
     var suaraDisetujui by mutableStateOf(setelan.getBoolean("suara", false)); private set
     /** Database tidak bisa dibuka sama sekali. */
     var gagalBuka by mutableStateOf(false); private set
@@ -185,10 +192,10 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 isian = s.getSerializable("isian") as Isian?
                 tab = Tab.entries[s.getInt("tab")]
                 @Suppress("DEPRECATION", "UNCHECKED_CAST")
-                (s.getSerializable("cepat") as ArrayList<Isian>?)?.let { daftarCepat = s.getLong("akunCepat") to it }
+                (s.getSerializable("cepat") as HashMap<Long, List<Isian>>?)?.let { daftarCepat = it }
             }
         }
-        simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal); putSerializable("cepat", ArrayList(daftarCepat.second.map { it.copy(fotoBaru = null) })); putLong("akunCepat", daftarCepat.first) } }
+        simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal); putSerializable("cepat", HashMap(daftarCepat.mapValues { (_, d) -> ArrayList(d.map { it.copy(fotoBaru = null) }) })) } }
         muat()
         viewModelScope.launch { CatatOtomatis.berubah.drop(1).collect { jalankan(tunggu = true) { } } }
     }
@@ -368,7 +375,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val lama = cepat.getOrNull(i)
         if (baru != null) {
             aturCepat(cepat.mapIndexed { n, x -> if (n == i) baru.copy(cepat = null) else x })
-            if (lama != null && !baru.nama.trim().equals(lama.nama.trim(), true)) ingat(baru)
+            if (lama != null && baru.jenis != Jenis.Transfer && !baru.nama.trim().equals(lama.nama.trim(), true)) ingat(baru)
         }
         lembar = Lembar.CatatCepat
     }
@@ -389,7 +396,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         beri(tr("Diingat: “$ucap” dicatat sebagai $nama", "Remembered: “$ucap” is saved as $nama")) { simpanIngatan(akun, lama) }
     }
 
-    private fun aturCepat(isi: List<Isian>) { daftarCepat = (buku?.akun?.id ?: 0) to isi; if (isi.isEmpty()) terdengar = "" }
+    private fun aturCepat(isi: List<Isian>) { val a = buku?.akun?.id ?: return; daftarCepat = daftarCepat + (a to isi); if (isi.isEmpty()) ucapanTerakhir = a to "" }
     /** Terpisah dari bahasa tampilan: HP berbahasa Inggris pun biasanya diajak bicara bahasa Indonesia. */
     var suaraInggris by mutableStateOf(setelan.getBoolean("suara_inggris", false)); private set
     fun pilihSuara(inggris: Boolean) { suaraInggris = inggris; setelan.edit().putBoolean("suara_inggris", inggris).apply() }
@@ -399,7 +406,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val b = buku ?: return
         val isi = uraikan(teks, b, hariIni, ingatan(b.akun.id))
         aturCepat(cepat + isi)
-        terdengar = if (cepat.isEmpty()) "" else teks.trim()
+        ucapanTerakhir = b.akun.id to if (cepat.isEmpty()) "" else teks.trim()
         lembar = Lembar.CatatCepat
         if (isi.isEmpty()) beri(tr("Tidak ada catatan yang dikenali", "No entries recognised"))
     }
@@ -491,9 +498,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
-    fun hapusAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} dihapus", "${a.nama} deleted")) }) { hapusAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
+    fun hapusAkun(a: Akun) = jalankan({ daftarCepat = daftarCepat - a.id; saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} dihapus", "${a.nama} deleted")) }) { hapusAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
 
-    fun kosongkanAkun(a: Akun) = jalankan({ saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
+    fun kosongkanAkun(a: Akun) = jalankan({ daftarCepat = daftarCepat - a.id; saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
 
     fun namaiAkun(nama: String) = nama.trim().let { n -> if (n.isNotEmpty()) jalankan({ lembar = null }) { namaiAkun(buku!!.akun.id, n) } }
 
@@ -600,7 +607,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     }
 
     /** Dari layar gagal buka: periksa dan pulihkan sekaligus. Data yang rusak disisakan oleh [Cadangan.pulihkan]. */
-    fun pulihkanLangsung(u: Uri) = jalankan({ beri(tr("Data dipulihkan", "Data restored")) }) {
+    fun pulihkanLangsung(u: Uri) = jalankan({ daftarCepat = emptyMap(); beri(tr("Data dipulihkan", "Data restored")) }) {
         val c = Cadangan.periksa(getApplication(), masukan(u))
         close()
         try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
@@ -611,6 +618,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         rincian = null
         jalankan({
             saring = Saring()
+            // nomor kategori dan dompetnya milik data sebelumnya
+            daftarCepat = emptyMap()
             // notifikasi lama menunjuk nomor catatan dari data sebelumnya
             getApplication<Application>().getSystemService(android.app.NotificationManager::class.java).cancelAll()
             beri(tr("Data dipulihkan", "Data restored")) }) {

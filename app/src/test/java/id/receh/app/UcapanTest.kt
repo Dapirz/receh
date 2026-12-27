@@ -114,6 +114,38 @@ class UcapanTest {
         assertEquals("koreksi mengalahkan singkatan", "Makan siang||makan siang", isi("makan siang 5 ribu", mapOf("makan siang" to "Makan siang")))
     }
 
+    @Test fun `gaji disebut pertama`() {
+        assertEquals(listOf("Gaji=2000000", "Kopi susu=18000"), ringkas("gaji 2 juta, kopi susu 18 ribu"))
+        assertEquals(listOf("=500000", "Kopi susu=18000"), ringkas("dapat 500 ribu, kopi susu 18 ribu").map { it.replace("Dapat", "") })
+        assertEquals(listOf("Kiriman ibu=500000"), ringkas("dapat 500 ribu kiriman ibu"))
+    }
+
+    @Test fun `gaji yang biasanya pengeluaran`() {
+        val m = b.copy(catatan = listOf(c("Gaji ART", 1)) + b.catatan)
+        assertEquals(Jenis.Keluar, uraikan("gaji art 500 ribu", m, kini).single().jenis)
+    }
+
+    @Test fun `dompet atau tanggal setelah koma`() {
+        assertEquals(2L, u("bensin 50 ribu, pakai gopay").single().dompet)
+        assertEquals(2L, u("bensin 50 ribu penuh pakai gopay").single().dompet); assertEquals("penuh", u("bensin 50 ribu penuh pakai gopay").single().ket)
+        assertEquals(listOf(2L, 1L), u("bensin 50 ribu, pakai gopay, parkir 2 ribu").map { it.dompet })
+        assertEquals(kini.minusDays(1), u("bensin 50 ribu, kemarin").single().tgl)
+        assertEquals(listOf("Bensin=50000", "Roti=0"), ringkas("bensin 50 ribu pakai cash, roti"))
+    }
+
+    @Test fun `angka lain di dekat nominal`() {
+        assertEquals(50_000L, u("kuota 50 ribu 500 mb").single().sen / 100)
+        assertEquals(listOf("Tahun baru 2026=50000"), ringkas("tahun baru 2026 50 ribu"))
+        assertEquals(listOf("Mayonaise=10000"), ringkas("tanggal 5 mayonaise 10 ribu"))
+    }
+
+    @Test fun `nama panjang tidak terpotong`() {
+        val i = u("martabak manis cokelat keju kacang wijen susu ekstra besar 45 ribu").single()
+        assertTrue(i.nama.length <= 40); assertEquals("Martabak manis cokelat keju kacang wijen susu ekstra besar", "${i.nama} ${i.ket}")
+    }
+
+    @Test fun `sebagian nominal di depan`() = assertEquals(listOf("Kopi susu=18000", "Parkir=2000"), ringkas("18 ribu kopi susu, parkir 2 ribu"))
+
     @Test fun `nominal di depan`() {
         assertEquals(listOf("Kopi susu=18000", "Parkir=2000"), ringkas("18 ribu kopi susu, 2 ribu parkir"))
         assertEquals(listOf("Coffee=18000"), ringkas("spent 18,000 on coffee"))

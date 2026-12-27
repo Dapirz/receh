@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
-        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { val b = vm.buku; if (b != null) Aplikasi(vm, b) else if (vm.gagalBuka) GagalBuka(vm) } }
+        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { val b = vm.buku; if (b != null) CompositionLocalProvider(LocalSuara provides rememberSuara(vm)) { Aplikasi(vm, b) } else if (vm.gagalBuka) GagalBuka(vm) } }
         // Vm harus sudah dibuat di sini: snapshotFlow tidak boleh menulis state, sedangkan Vm mengisi tema saat dibuat
         val v = vm
         lifecycleScope.launch { snapshotFlow { W.tema to (v.lembar != null) }.collect { (t, lembar) -> warnaiJendela(t, lembar) } }
