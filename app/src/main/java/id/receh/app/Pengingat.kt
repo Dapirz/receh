@@ -46,15 +46,15 @@ object Pengingat {
 
     fun tampilkan(ctx: Context, jumlah: Int) {
         val n = ctx.getSystemService(NotificationManager::class.java)
-        n.createNotificationChannel(NotificationChannel("harian", "Pengingat mencatat", NotificationManager.IMPORTANCE_DEFAULT))
+        n.createNotificationChannel(NotificationChannel("harian", tr("Pengingat mencatat", "Entry reminder"), NotificationManager.IMPORTANCE_DEFAULT))
         val buka = PendingIntent.getActivity(
             ctx, 2, Intent(ctx, MainActivity::class.java).putExtra(BUKA_FORM, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         n.notify(
             1,
-            Notification.Builder(ctx, "harian").setSmallIcon(R.drawable.ic_receipt_fill).setContentTitle("Ada pengeluaran hari ini?")
-                .setContentText(if (jumlah == 0) "Belum ada yang dicatat hari ini." else "Sudah $jumlah yang dicatat hari ini.")
+            Notification.Builder(ctx, "harian").setSmallIcon(R.drawable.ic_receipt_fill).setContentTitle(tr("Ada pengeluaran hari ini?", "Any spending today?"))
+                .setContentText(if (jumlah == 0) tr("Belum ada yang dicatat hari ini.", "Nothing recorded today yet.") else tr("Sudah $jumlah yang dicatat hari ini.", "$jumlah recorded today."))
                 .setContentIntent(buka).setAutoCancel(true).build(),
         )
     }
@@ -63,6 +63,7 @@ object Pengingat {
 /** Alarm harian, catatan berulang, dan jadwal ulang setelah HP menyala, jam berubah, atau aplikasi diperbarui. */
 class TerimaAlarm : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
+        Bahasa.muat(ctx)
         Pengingat.jadwalkan(ctx)
         val tunggu = goAsync()
         Thread {

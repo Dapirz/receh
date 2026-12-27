@@ -18,7 +18,7 @@ class DataTest {
     private lateinit var d: Data
     private val kini = LocalDate.of(2026, 12, 26)
 
-    @Before fun buka() { ctx.deleteDatabase("tes.db"); ctx.deleteDatabase("tes2.db"); d = Data(ctx, "tes.db") }
+    @Before fun buka() { ctx.deleteDatabase("tes.db"); ctx.deleteDatabase("tes2.db"); d = Data(ctx, "tes.db"); d.tambahAkun("Akun 2") }
     @After fun tutup() { d.close(); ctx.deleteDatabase("tes.db") }
 
     private fun akun(i: Int) = d.akun()[i].first
@@ -130,7 +130,7 @@ class DataTest {
         val asli = d.buku(akun(0)).catatan
         d.tambah(a.akun.id, c(a, 99_00, "Sesudah cadangan"))
         val isi = Cadangan.periksa(ctx, f.inputStream())
-        assertEquals(1, isi.catatan); assertEquals("Kosan dan Akun 2", isi.akun)
+        assertEquals(1, isi.catatan); assertEquals("Kosan, Akun 2", isi.akun)
         d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db")
         assertEquals(asli, d.buku(akun(0)).catatan); assertEquals("Kosan", akun(0).nama)
         // file Money Manager dan file rusak ditolak
@@ -151,6 +151,7 @@ class DataTest {
         val b = d.buku(akun(0))
         assertEquals(listOf("Sarapan" to 15_000_00L), b.catatan.map { it.nama to it.sen })
         assertEquals(18, b.kategori.size); assertEquals("Food", b.kategori.first().nama)
+        assertEquals("Akun 2 yang belum disentuh dibuang", 1, d.akun().size)
         val s = d.simpan(b.akun.id, b.catatan.single(), Pola.Harian, byteArrayOf(1))
         assertEquals(s, d.buku(akun(0)).catatan.single())
         d.hapus(b.akun.id, s.id)
@@ -302,5 +303,64 @@ class DataTest {
         // digabung ke yang tersembunyi tidak menyisakan akun tanpa dompet
         d.gabungkanDompet(b.dompet.first().id, gopay.id)
         assertEquals(listOf(false), d.buku(akun(0)).dompet.map { it.arsip })
+    }
+
+    @Test fun akunMulaiSatuSampaiLima() {
+        d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
+        assertEquals(listOf("Akun 1"), d.akun().map { it.first.nama })
+        assertThrows(IllegalStateException::class.java) { d.hapusAkun(akun(0).id) }
+        (2..5).forEach { d.tambahAkun("Akun $it") }
+        assertThrows(IllegalStateException::class.java) { d.tambahAkun("Akun 6") }
+        assertEquals(5, d.akun().map { it.first.warna }.toSet().size)
+        assertEquals(18, d.buku(akun(4)).kategori.size); assertEquals("Cash", d.buku(akun(4)).dompet.single().nama)
+
+        // hapus akun yang penuh isi, akun lain tetap utuh
+        val a = d.buku(akun(0)); d.tambah(a.akun.id, c(a, 100)); val b = d.buku(akun(1)); val i = b.akun.id
+        d.simpan(i, c(b, 200), Pola.Harian, byteArrayOf(1)); d.mulaiLibur(i, kini); d.simpanTempel(i, 0, "x"); d.hapus(i, d.tambah(i, c(b, 300)))
+        d.hapusAkun(i); d.bersihkanFoto()
+        assertEquals(4, d.akun().size); assertEquals(1, d.buku(akun(0)).catatan.size)
+        listOf("catatan", "ulang", "dompet", "kategori", "libur", "tempel").forEach { t -> d.readableDatabase.rawQuery("SELECT id FROM $t WHERE akun = $i", null).use { assertEquals(t, 0, it.count) } }
+        d.readableDatabase.rawQuery("SELECT id FROM foto", null).use { assertEquals(0, it.count) }
+        d.readableDatabase.rawQuery("PRAGMA foreign_key_check", null).use { assertEquals(0, it.count) }
+        d.tambahAkun("Baru"); assertEquals(5, d.akun().map { it.first.warna }.toSet().size)
+    }
+
+    @Test fun naikVersiHanyaMembuangAkunYangBelumDisentuh() {
+        fun naik(ubah: (Long) -> Unit): Int {
+            d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
+            ubah(d.tambahAkun("Akun 2"))
+            d.writableDatabase.version = 4; d.close(); d = Data(ctx, "tes.db")
+            return d.akun().size
+        }
+        assertEquals(1, naik { })
+        assertEquals("ada catatan", 2, naik { i -> d.tambah(i, c(d.buku(akun(1)), 100)) })
+        assertEquals("ada catatan terhapus", 2, naik { i -> d.hapus(i, d.tambah(i, c(d.buku(akun(1)), 100))) })
+        assertEquals("dompet ditambah", 2, naik { i -> d.tambahDompet(i, "GoPay") })
+        assertEquals("kategori diganti nama", 2, naik { d.buku(akun(1)).let { b -> d.simpanKategori(b.akun.id, b.kategori[2].id, Jenis.Keluar, "Kucing", "hewan") } })
+        assertEquals("nama akun diganti", 2, naik { i -> d.namaiAkun(i, "Rumah") })
+        assertEquals("sedang libur", 2, naik { i -> d.mulaiLibur(i, kini) })
+    }
+
+    @Test fun semuaJalanDalamBahasaInggris() {
+        val semula = Bahasa.en
+        try {
+            Bahasa.pilih(ctx, true)
+            d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
+            val i = akun(0).id
+            assertEquals("Account 1", akun(0).nama); assertEquals("Unexpected", d.buku(akun(0)).kategori[4].nama)
+            assertEquals(d.buku(akun(0)).kategori.size, d.buku(akun(0)).kategori.map { it.jenis to it.nama }.toSet().size)
+            d.simpan(i, c(d.buku(akun(0)), 200), Pola.Harian, byteArrayOf(1))
+            d.mulaiLibur(i, kini.minusDays(3)); assertEquals(true, d.sedangLibur(i))
+            d.akhiriLibur(i, d.buku(akun(0)).liburAktif!!, kini, null); assertEquals(false, d.sedangLibur(i))
+            val f = contoh(); val isi = bacaMoneyManager(f); hapusSementara(f)
+            assertEquals(10, d.impor(akun(0), isi).baru); assertEquals(0, d.impor(akun(0), isi).baru)
+            val s = java.io.File(ctx.cacheDir, "uji-inggris.db"); d.cadangkan(s)
+            val cad = Cadangan.periksa(ctx, s.inputStream()); val asli = d.buku(akun(0)).catatan
+            d.close(); Cadangan.pulihkan(ctx, cad, "tes.db"); d = Data(ctx, "tes.db"); s.delete()
+            assertEquals(asli, d.buku(akun(0)).catatan); assertEquals(1, d.buku(akun(0)).libur.size)
+            d.hapusAkun(d.tambahAkun("Two")); assertEquals(1, d.akun().size)
+            assertEquals("Today", kini.teks(kini)); assertEquals("Fri, 25 Dec", kini.minusDays(1).teks(kini.plusDays(5))); assertEquals("Every day", Pola.Harian.pendek); assertEquals("2 weeks", Pola.Minggu2.pendek)
+        } finally { Bahasa.pilih(ctx, semula) }
+        assertEquals("Hari ini", kini.teks(kini)); assertEquals("Tiap hari", Pola.Harian.pendek); assertEquals("2 minggu", Pola.Minggu2.pendek)
     }
 }

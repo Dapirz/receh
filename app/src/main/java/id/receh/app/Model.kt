@@ -67,7 +67,7 @@ class Buku(
     fun bulan(b: YearMonth) = perBulan[b].orEmpty()
     fun judul(c: Catatan) = c.nama.ifBlank { if (c.jenis == Jenis.Transfer) "Transfer" else kategori(c.kategori)?.nama.orEmpty() }
     fun tempat(c: Catatan) =
-        if (c.jenis == Jenis.Transfer) "${namaDompet(c.dompet)} ke ${namaDompet(c.ke)}" else kategori(c.kategori)?.nama.orEmpty()
+        if (c.jenis == Jenis.Transfer) tr("${namaDompet(c.dompet)} ke ${namaDompet(c.ke)}", "${namaDompet(c.dompet)} to ${namaDompet(c.ke)}") else kategori(c.kategori)?.nama.orEmpty()
 
     fun sedangLibur(tgl: LocalDate, hariIni: LocalDate) =
         libur.any { tgl >= it.mulai && tgl <= (it.selesai ?: hariIni) }
@@ -152,13 +152,17 @@ fun ribuan(sen: Long): String = rp((sen + 50_000) / 100_000 * 100)
 
 private val HARI = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 private val BULAN = listOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
+private val HARI_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val BULAN_EN = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+private val BLN_EN = BULAN_EN.map { it.take(3) }
 private val BLN = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 
-fun LocalDate.bln() = BLN[monthValue - 1]
-fun YearMonth.bln() = BLN[monthValue - 1]
-fun YearMonth.teks(hariIni: LocalDate) = BULAN[monthValue - 1] + if (year == hariIni.year) "" else " $year"
+fun namaHari() = if (Bahasa.en) HARI_EN else HARI
+fun LocalDate.bln() = (if (Bahasa.en) BLN_EN else BLN)[monthValue - 1]
+fun YearMonth.bln() = (if (Bahasa.en) BLN_EN else BLN)[monthValue - 1]
+fun YearMonth.teks(hariIni: LocalDate) = (if (Bahasa.en) BULAN_EN else BULAN)[monthValue - 1] + if (year == hariIni.year) "" else " $year"
 fun LocalDate.teks(hariIni: LocalDate): String = when (this) {
-    hariIni -> "Hari ini"
-    hariIni.minusDays(1) -> "Kemarin"
-    else -> "${HARI[dayOfWeek.value - 1]}, $dayOfMonth ${bln()}" + if (year == hariIni.year) "" else " $year"
+    hariIni -> tr("Hari ini", "Today")
+    hariIni.minusDays(1) -> tr("Kemarin", "Yesterday")
+    else -> "${namaHari()[dayOfWeek.value - 1]}, $dayOfMonth ${bln()}" + if (year == hariIni.year) "" else " $year"
 }

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.receh.app.tr
 import id.receh.app.Buku
 import id.receh.app.Catatan
 import id.receh.app.Jenis
@@ -95,7 +96,7 @@ fun TombolIkon(@DrawableRes id: Int, label: String, m: Modifier = Modifier, akti
     ) { Ik(id, label = label) }
 
 @Composable
-fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, keterangan: String = "Hapus", klik: () -> Unit) {
+fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, keterangan: String = tr("Hapus", "Delete"), klik: () -> Unit) {
     val warna = if (utama) W.DiTerang else W.Tinta
     Row(
         m.heightIn(min = 52.dp).alpha(if (aktif) 1f else .4f).clip(RoundedCornerShape(26.dp)).background(if (utama) W.Terang else latar)
@@ -230,8 +231,8 @@ private fun judul(b: Buku, c: Catatan, tambahan: Color) = buildAnnotatedString {
 /** Tanda kecil untuk catatan yang berulang atau punya foto. */
 @Composable
 private fun Tanda(b: Buku, c: Catatan, warna: Color) {
-    if (b.aturan(c) != null) Ik(R.drawable.ic_repeat, warna, 15.dp, "Berulang")
-    if (c.foto != null) Ik(R.drawable.ic_image, warna, 16.dp, "Ada foto")
+    if (b.aturan(c) != null) Ik(R.drawable.ic_repeat, warna, 15.dp, tr("Berulang", "Repeat"))
+    if (c.foto != null) Ik(R.drawable.ic_image, warna, 16.dp, tr("Ada foto", "Has a photo"))
 }
 
 private fun jumlah(c: Catatan) = if (c.jenis == Jenis.Masuk) plus(c.sen) else AnnotatedString(rp(c.sen))

@@ -33,9 +33,9 @@ class HasilImpor(val akun: String, val baru: Int, val sudahAda: Int, val masuk: 
 fun keSen(teks: String): Long = try {
     BigDecimal(teks.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
 } catch (e: ArithmeticException) {
-    throw GagalBaca("Ada jumlah yang tidak bisa dibaca di file itu.")
+    throw GagalBaca(tr("Ada jumlah yang tidak bisa dibaca di file itu.", "That file has an amount that can't be read."))
 } catch (e: NumberFormatException) {
-    throw GagalBaca("Ada jumlah yang tidak bisa dibaca di file itu.")
+    throw GagalBaca(tr("Ada jumlah yang tidak bisa dibaca di file itu.", "That file has an amount that can't be read."))
 }
 
 /** Buang emoji: "🔥bayar bulanan" menjadi "bayar bulanan". */
@@ -65,7 +65,7 @@ fun salinDatabase(ctx: Context, sumber: InputStream): File {
         sumber.use { i -> f.outputStream().use { i.copyTo(it) } }
         val kepala = ByteArray(16)
         val n = f.inputStream().use { it.read(kepala) }
-        if (n < 16 || String(kepala, 0, 15, Charsets.US_ASCII) != "SQLite format 3") throw GagalBaca("File itu bukan file cadangan.")
+        if (n < 16 || String(kepala, 0, 15, Charsets.US_ASCII) != "SQLite format 3") throw GagalBaca(tr("File itu bukan file cadangan.", "That isn't a backup file."))
         return f
     } catch (e: Exception) {
         f.delete()
@@ -81,7 +81,7 @@ fun SQLiteDatabase.punyaTabel(vararg nama: String): Boolean =
 fun bacaMoneyManager(f: File): IsiLama {
     val db = SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)
     return db.use {
-        if (!db.punyaTabel("INOUTCOME", "ASSETS", "ZCATEGORY")) throw GagalBaca("Ini bukan cadangan Money Manager.")
+        if (!db.punyaTabel("INOUTCOME", "ASSETS", "ZCATEGORY")) throw GagalBaca(tr("Ini bukan cadangan Money Manager.", "This isn't a Money Manager backup."))
         fun peta(sql: String) = db.rawQuery(sql, null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0).orEmpty().trim(), c.getString(1).orEmpty().trim()) } }
         val dompet = peta("SELECT uid, NIC_NAME FROM ASSETS")
         val kategori = peta("SELECT uid, NAME FROM ZCATEGORY")
@@ -101,7 +101,7 @@ fun bacaMoneyManager(f: File): IsiLama {
                     else -> {
                         val sen = keSen(s(2))
                         if (sen < 0) { lain++; continue }
-                        val tgl = try { LocalDate.parse(s(3)) } catch (e: java.time.DateTimeException) { throw GagalBaca("Ada tanggal yang tidak bisa dibaca di file itu.") }
+                        val tgl = try { LocalDate.parse(s(3)) } catch (e: java.time.DateTimeException) { throw GagalBaca(tr("Ada tanggal yang tidak bisa dibaca di file itu.", "That file has a date that can't be read.")) }
                         isi += BarisLama(s(0), jenis, sen, tgl, s(4).toLongOrNull() ?: 0, s(5), s(6), s(7), s(8).takeIf { jenis != Jenis.Sesuai })
                     }
                 }
@@ -111,18 +111,18 @@ fun bacaMoneyManager(f: File): IsiLama {
             db.rawQuery("SELECT title, content FROM MEMO WHERE pinned = 1 AND coalesce(isDel, 0) <> 1 ORDER BY id", null).use { c ->
                 buildList { while (c.moveToNext()) add(listOf(c.getString(0), c.getString(1)).filter { !it.isNullOrBlank() }.joinToString("\n") { it.trim() }) }
             }.filter { it.isNotEmpty() }
-        if (isi.isEmpty()) throw GagalBaca("Tidak ada catatan di file itu.")
+        if (isi.isEmpty()) throw GagalBaca(tr("Tidak ada catatan di file itu.", "There are no entries in that file."))
         IsiLama(isi, dompet, kategori, tempel, terhapus, lain)
     }
 }
 
 /** Semua catatan satu akun untuk dibuka di Excel. Titik koma dan BOM supaya terbaca benar di pengaturan Indonesia. */
 fun keCsv(b: Buku): String = buildString {
-    append('\uFEFF').append("Tanggal;Jenis;Kategori;Dompet;Ke;Catatan;Keterangan;Jumlah\r\n")
+    append('\uFEFF').append(tr("Tanggal;Jenis;Kategori;Dompet;Ke;Catatan;Keterangan;Jumlah\r\n", "Date;Type;Category;Wallet;To;Note;Details;Amount\r\n"))
     // teks yang diawali tanda rumus diberi petik supaya Excel tidak menjalankannya
     fun s(t: String) = (if (t.isNotEmpty() && t[0] in "=+-@\t\r") "'$t" else t).let { "\"" + it.replace("\"", "\"\"") + "\"" }
     for (c in b.catatan.asReversed()) {
-        val jenis = when (c.jenis) { Jenis.Keluar -> "Keluar"; Jenis.Masuk -> "Masuk"; Jenis.Transfer -> "Transfer"; Jenis.Sesuai -> "Penyesuaian" }
+        val jenis = when (c.jenis) { Jenis.Keluar -> tr("Keluar", "Expense"); Jenis.Masuk -> tr("Masuk", "Income"); Jenis.Transfer -> "Transfer"; Jenis.Sesuai -> tr("Penyesuaian", "Adjustment") }
         val jumlah = BigDecimal.valueOf(c.sen, 2).let { if (c.sen % 100 == 0L) it.setScale(0) else it }.toPlainString().replace('.', ',')
         append(listOf(c.tgl.toString(), jenis, s(b.kategori(c.kategori)?.nama.orEmpty()), s(b.namaDompet(c.dompet)), s(b.namaDompet(c.ke)), s(c.nama), s(c.ket), jumlah).joinToString(";")).append("\r\n")
     }

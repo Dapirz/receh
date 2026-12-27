@@ -6,12 +6,16 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /** Pola pengulangan, urutannya sama dengan Money Manager. [kode] yang disimpan di database, jangan diubah. */
-enum class Pola(val kode: String, val teks: String, private val minggu: Int = 0, private val bulan: Int = 0) {
-    Harian("h", "Setiap hari"), Kerja("k", "Hari kerja"), Pekan("p", "Akhir pekan"),
-    Minggu1("m1", "Setiap minggu", 1), Minggu2("m2", "Setiap 2 minggu", 2), Minggu4("m4", "Setiap 4 minggu", 4),
-    Bulan1("b1", "Setiap bulan", bulan = 1), AkhirBulan("ab", "Akhir bulan"),
-    Bulan2("b2", "Setiap 2 bulan", bulan = 2), Bulan3("b3", "Setiap 3 bulan", bulan = 3), Bulan4("b4", "Setiap 4 bulan", bulan = 4),
-    Bulan6("b6", "Setiap 6 bulan", bulan = 6), Tahunan("t", "Setiap tahun", bulan = 12);
+enum class Pola(val kode: String, private val id: String, private val en: String, private val minggu: Int = 0, private val bulan: Int = 0) {
+    Harian("h", "Setiap hari", "Every day"), Kerja("k", "Hari kerja", "Weekdays"), Pekan("p", "Akhir pekan", "Weekends"),
+    Minggu1("m1", "Setiap minggu", "Every week", 1), Minggu2("m2", "Setiap 2 minggu", "Every 2 weeks", 2), Minggu4("m4", "Setiap 4 minggu", "Every 4 weeks", 4),
+    Bulan1("b1", "Setiap bulan", "Every month", bulan = 1), AkhirBulan("ab", "Akhir bulan", "End of month"),
+    Bulan2("b2", "Setiap 2 bulan", "Every 2 months", bulan = 2), Bulan3("b3", "Setiap 3 bulan", "Every 3 months", bulan = 3), Bulan4("b4", "Setiap 4 bulan", "Every 4 months", bulan = 4),
+    Bulan6("b6", "Setiap 6 bulan", "Every 6 months", bulan = 6), Tahunan("t", "Setiap tahun", "Every year", bulan = 12);
+
+    val teks get() = tr(id, en)
+    /** Untuk ruang sempit di form: "Tiap hari", "2 minggu". */
+    val pendek get() = teks.replace("Setiap ", "Tiap ").replace(Regex("^(Tiap|Every) (?=\\d)"), "")
 
     /**
      * Tanggal pertama setelah [sesudah]. Selalu dihitung dari [mulai], jadi tanggal 31 kembali ke 31
@@ -47,7 +51,7 @@ data class Saring(val kategori: Set<Long> = emptySet(), val dompet: Set<Long> = 
 
 data class Cari(
     val q: String = "", val dari: LocalDate? = null, val sampai: LocalDate? = null,
-    val dompet: Long? = null, val kategori: Long? = null, val min: Long? = null, val maks: Long? = null,
+    val dompet: Set<Long> = emptySet(), val kategori: Set<Long> = emptySet(), val min: Long? = null, val maks: Long? = null,
 ) {
     val kosong get() = copy(q = q.trim()) == Cari()
     fun hasil(b: Buku): List<Catatan> {
@@ -55,7 +59,7 @@ data class Cari(
         val k = q.trim()
         return b.catatan.filter { c ->
             c.jenis != Jenis.Sesuai && (dari == null || c.tgl >= dari) && (sampai == null || c.tgl <= sampai) &&
-                (dompet == null || c.dompet == dompet || c.ke == dompet) && (kategori == null || c.kategori == kategori) &&
+                Saring(kategori, dompet).cocok(c) &&
                 (min == null || c.sen >= min) && (maks == null || c.sen <= maks) &&
                 (k.isEmpty() || "${b.judul(c)} ${c.ket} ${b.tempat(c)}".contains(k, true))
         }

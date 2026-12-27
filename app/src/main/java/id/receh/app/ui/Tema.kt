@@ -15,19 +15,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import id.receh.app.tr
 import id.receh.app.LEMBAR
 import id.receh.app.R
 import id.receh.app.lembarUntuk
+import id.receh.app.tr
 
 /** Warna tema. Dasar hitam AMOLED benar-benar #000000 supaya pikselnya mati. */
 enum class Tema(
-    val judul: String, val dasar: Color, val gelap: Color, val naik: Color, val atas: Color, val garis: Color,
+    private val id: String, private val en: String, val dasar: Color, val gelap: Color, val naik: Color, val atas: Color, val garis: Color,
     val redup: Color, val mati: Color, val sel: Color, val arsir: Color, val terang: Color,
 ) {
-    Hitam("Hitam AMOLED", Color(0xFF000000), Color(0xFF0B0C0D), Color(0xFF1B1D1F), Color(0xFF2B2F32), Color(0xFF2A2E31), Color(0xFFA6AEB1), Color(0xFF676F73), Color(0xFF111314), Color(0xFF24282B), Color(0xFFDFF5E6)),
-    Petrol("Petrol", Color(0xFF07272C), Color(0xFF041C20), Color(0xFF0E363C), Color(0xFF174A51), Color(0xFF1C4A50), Color(0xFFA5C0BF), Color(0xFF5D7C7E), Color(0xFF0B2F35), Color(0xFF154850), Color(0xFFDFF5E6)),
-    BiruMalam("Biru malam", Color(0xFF0A1430), Color(0xFF060D22), Color(0xFF152348), Color(0xFF203260), Color(0xFF26376A), Color(0xFFAAB5D6), Color(0xFF64719A), Color(0xFF101B3C), Color(0xFF22315C), Color(0xFFDCE6FF)),
-    Anggur("Anggur", Color(0xFF240B1C), Color(0xFF180612), Color(0xFF381530), Color(0xFF4C2042), Color(0xFF522848), Color(0xFFCFB0C4), Color(0xFF8C6680), Color(0xFF2D1024), Color(0xFF47203C), Color(0xFFFFE3F1)),
+    Hitam("Hitam AMOLED", "AMOLED black", Color(0xFF000000), Color(0xFF0B0C0D), Color(0xFF1B1D1F), Color(0xFF2B2F32), Color(0xFF2A2E31), Color(0xFFA6AEB1), Color(0xFF676F73), Color(0xFF111314), Color(0xFF24282B), Color(0xFFDFF5E6)),
+    Petrol("Petrol", "Teal", Color(0xFF07272C), Color(0xFF041C20), Color(0xFF0E363C), Color(0xFF174A51), Color(0xFF1C4A50), Color(0xFFA5C0BF), Color(0xFF5D7C7E), Color(0xFF0B2F35), Color(0xFF154850), Color(0xFFDFF5E6)),
+    BiruMalam("Biru malam", "Midnight blue", Color(0xFF0A1430), Color(0xFF060D22), Color(0xFF152348), Color(0xFF203260), Color(0xFF26376A), Color(0xFFAAB5D6), Color(0xFF64719A), Color(0xFF101B3C), Color(0xFF22315C), Color(0xFFDCE6FF)),
+    Anggur("Anggur", "Wine", Color(0xFF240B1C), Color(0xFF180612), Color(0xFF381530), Color(0xFF4C2042), Color(0xFF522848), Color(0xFFCFB0C4), Color(0xFF8C6680), Color(0xFF2D1024), Color(0xFF47203C), Color(0xFFFFE3F1));
+
+    val judul get() = tr(id, en)
 }
 
 object W {

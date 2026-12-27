@@ -14,15 +14,15 @@ object Cadangan {
         try {
             SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 fun satu(sql: String) = db.rawQuery(sql, null).use { it.moveToFirst(); it.getString(0) }
-                if (!db.punyaTabel("akun", "dompet", "kategori", "catatan", "libur", "tempel")) throw GagalBaca("Ini bukan cadangan Receh.")
-                if (db.version > Data.VERSI) throw GagalBaca("Cadangan ini dari Receh yang lebih baru. Perbarui aplikasinya dulu.")
-                if (satu("PRAGMA integrity_check") != "ok") throw GagalBaca("File cadangannya rusak.")
+                if (!db.punyaTabel("akun", "dompet", "kategori", "catatan", "libur", "tempel")) throw GagalBaca(tr("Ini bukan cadangan Receh.", "This isn't a Receh backup."))
+                if (db.version > Data.VERSI) throw GagalBaca(tr("Cadangan ini dari Receh yang lebih baru. Perbarui aplikasinya dulu.", "This backup is from a newer Receh. Update the app first."))
+                if (satu("PRAGMA integrity_check") != "ok") throw GagalBaca(tr("File cadangannya rusak.", "The backup file is damaged."))
                 val ada = if (db.version >= 2) "WHERE dihapus = 0 AND" else "WHERE"
-                return IsiCadangan(f, satu("SELECT count(*) FROM catatan $ada jenis <> 'adj'").toInt(), satu("SELECT group_concat(nama, ' dan ') FROM akun"), satu("SELECT max(tgl) FROM catatan $ada 1"))
+                return IsiCadangan(f, satu("SELECT count(*) FROM catatan $ada jenis <> 'adj'").toInt(), satu("SELECT group_concat(nama, ', ') FROM akun"), satu("SELECT max(tgl) FROM catatan $ada 1"))
             }
         } catch (e: Exception) {
             hapusSementara(f)
-            throw if (e is android.database.sqlite.SQLiteException) GagalBaca("File cadangannya rusak.") else e
+            throw if (e is android.database.sqlite.SQLiteException) GagalBaca(tr("File cadangannya rusak.", "The backup file is damaged.")) else e
         }
     }
 
@@ -42,7 +42,7 @@ object Cadangan {
             Data(ctx, nama).use { d -> d.akun().forEach { d.buku(it.first) } }
         } catch (e: Exception) {
             lama.copyTo(asli, overwrite = true)
-            throw GagalBaca("Cadangan itu tidak bisa dibuka. Datamu yang sekarang tidak berubah.")
+            throw GagalBaca(tr("Cadangan itu tidak bisa dibuka. Datamu yang sekarang tidak berubah.", "That backup can't be opened. Your current data is unchanged."))
         } finally {
             hapusSementara(c.file)
         }

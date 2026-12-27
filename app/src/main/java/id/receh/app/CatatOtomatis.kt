@@ -22,22 +22,22 @@ object CatatOtomatis {
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tgl.atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), aksi)
     }
 
-    fun teks(c: Catatan, d: Data) = "${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} tercatat"
+    fun teks(c: Catatan, d: Data) = tr("${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} tercatat", "${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} added")
 
     fun beriTahu(ctx: Context, isi: List<Catatan>, d: Data) {
         if (isi.isEmpty() || !Pengingat.bolehNotifikasi(ctx)) return
         val n = ctx.getSystemService(NotificationManager::class.java)
-        n.createNotificationChannel(NotificationChannel("berulang", "Catatan berulang", NotificationManager.IMPORTANCE_DEFAULT))
+        n.createNotificationChannel(NotificationChannel("berulang", tr("Catatan berulang", "Recurring entries"), NotificationManager.IMPORTANCE_DEFAULT))
         val buka = PendingIntent.getActivity(ctx, 4, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         fun dasar(judul: String) = Notification.Builder(ctx, "berulang").setSmallIcon(R.drawable.ic_receipt_fill).setContentTitle(judul).setContentIntent(buka).setAutoCancel(true)
-        if (isi.size > 3) return n.notify(2, dasar("${isi.size} catatan berulang tercatat").setContentText("Buka Receh untuk memeriksanya.").build())
+        if (isi.size > 3) return n.notify(2, dasar(tr("${isi.size} catatan berulang tercatat", "${isi.size} recurring entries added")).setContentText(tr("Buka Receh untuk memeriksanya.", "Open Receh to check them.")).build())
         for (c in isi) {
             val no = 1000 + (c.id % 1_000_000).toInt()
             val batal = PendingIntent.getBroadcast(
                 ctx, no, Intent(ctx, TerimaAlarm::class.java).setAction(TerimaAlarm.BATALKAN).putExtra("id", c.id).putExtra("no", no),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            n.notify(no, dasar(teks(c, d)).setContentText("Belum dibayar? Tekan Batalkan.").addAction(Notification.Action.Builder(null, "Batalkan", batal).build()).build())
+            n.notify(no, dasar(teks(c, d)).setContentText(tr("Belum dibayar? Tekan Batalkan.", "Not paid yet? Tap Undo.")).addAction(Notification.Action.Builder(null, tr("Batalkan", "Undo"), batal).build()).build())
         }
     }
 }

@@ -59,10 +59,10 @@ val BAWAH = 190.dp
 @Composable
 fun PilihBulan(vm: Vm, tampil: () -> YearMonth = { vm.bulan }) = Row(verticalAlignment = Alignment.CenterVertically) {
     val bulan = tampil()
-    TombolIkon(R.drawable.ic_caret_left, "Bulan sebelumnya", Modifier.offset(x = (-12).dp)) { vm.geserBulan(-1) }
+    TombolIkon(R.drawable.ic_caret_left, tr("Bulan sebelumnya", "Previous month"), Modifier.offset(x = (-12).dp)) { vm.geserBulan(-1) }
     // tahun lain disingkat supaya tombol di kanannya tetap muat
     T(if (bulan.year == vm.hariIni.year) bulan.teks(vm.hariIni) else "${bulan.bln()} ${bulan.year}", teks(sempit(18, 20.dp), 600), Modifier.offset(x = (-10).dp).semantics { contentDescription = bulan.teks(vm.hariIni) }, 1)
-    TombolIkon(R.drawable.ic_caret_right, "Bulan berikutnya", Modifier.offset(x = (-8).dp), bulan < YearMonth.from(vm.hariIni)) { vm.geserBulan(1) }
+    TombolIkon(R.drawable.ic_caret_right, tr("Bulan berikutnya", "Next month"), Modifier.offset(x = (-8).dp), bulan < YearMonth.from(vm.hariIni)) { vm.geserBulan(1) }
 }
 
 @Composable
@@ -72,8 +72,8 @@ fun Huruf(a: Akun, ukuran: Int = 30) = Box(Modifier.size(ukuran.dp).background(C
 
 @Composable
 fun TombolAkun(vm: Vm, b: Buku) = Row(
-    Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Ganti akun", role = Role.Button) { vm.lembar = Lembar.GantiAkun }
-        .semantics { contentDescription = "Akun ${b.akun.nama}" }.padding(start = 8.dp),
+    Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = tr("Ganti akun", "Switch account"), role = Role.Button) { vm.lembar = Lembar.GantiAkun }
+        .semantics { contentDescription = tr("Akun ${b.akun.nama}", "Account ${b.akun.nama}") }.padding(start = 8.dp),
     Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
 ) { Huruf(b.akun); Ik(R.drawable.ic_caret_up_down, ukuran = 20.dp) }
 
@@ -105,7 +105,7 @@ fun Beranda(vm: Vm, asli: Buku) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 PilihBulan(vm) { bulanDi(pager.targetPage) }
                 Row {
-                    TombolIkon(R.drawable.ic_magnifying_glass, "Cari") { vm.lembar = Lembar.Cari }
+                    TombolIkon(R.drawable.ic_magnifying_glass, tr("Cari", "Search")) { vm.lembar = Lembar.Cari() }
                     TombolIkon(if (vm.saring.aktif) R.drawable.ic_funnel_fill else R.drawable.ic_funnel, "Filter", Modifier.offset(x = (-6).dp)) { vm.lembar = Lembar.Filter }
                     TombolAkun(vm, b)
                 }
@@ -130,7 +130,7 @@ private fun PilihTampilan(vm: Vm) {
         Tampilan.entries.forEach { t ->
             val ya = t == vm.tampilan
             Box(Modifier.onPlaced { letak[t] = it.boundsInParent() }.height(46.dp).clickable(role = Role.Tab) { vm.tampilan = t }.semantics { selected = ya }, Alignment.Center) {
-                T(t.name, teks(sempit(15, 16.dp), if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
+                T(t.judul, teks(sempit(15, 16.dp), if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
             }
         }
     }
@@ -158,14 +158,14 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
                 Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).arsir().padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                T("Lagi libur sejak ${b.liburAktif.mulai.dayOfMonth} ${b.liburAktif.mulai.bln()}", teks(tebal = 500), Modifier.weight(1f))
-                Tombol("Akhiri") { vm.lembar = Lembar.AkhiriLibur }
+                T(tr("Lagi libur sejak ${b.liburAktif.mulai.dayOfMonth} ${b.liburAktif.mulai.bln()}", "On holiday since ${b.liburAktif.mulai.dayOfMonth} ${b.liburAktif.mulai.bln()}"), teks(tebal = 500), Modifier.weight(1f))
+                Tombol(tr("Akhiri", "End")) { vm.lembar = Lembar.AkhiriLibur }
             }
             Besar(keluar, Modifier.padding(top = 18.dp))
             Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-                T("Masuk", teks(warna = W.Redup)); T(rp(masuk), angka(15.sp, 600, W.Masuk), baris = 1)
+                T(tr("Masuk", "Income"), teks(warna = W.Redup)); T(rp(masuk), angka(15.sp, 600, W.Masuk), baris = 1)
                 Spacer(Modifier.width(12.dp))
-                T("Selisih", teks(warna = W.Redup)); T(rp(masuk - keluar), angka(15.sp, 600, if (masuk < keluar) W.Minus else W.Tinta), baris = 1)
+                T(tr("Selisih", "Net"), teks(warna = W.Redup)); T(rp(masuk - keluar), angka(15.sp, 600, if (masuk < keluar) W.Minus else W.Tinta), baris = 1)
             }
         }
         when (vm.tampilan) {
@@ -182,17 +182,17 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>, bulan: Yea
     if (b.catatan.isEmpty() && !vm.saring.aktif) {
         item("mulai") {
             Column(Modifier.animateItem().padding(top = 24.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp)) {
-                T("Isi uangmu sekarang dulu", teks(17.sp, 600))
-                T("Biar saldonya benar dari awal dan tidak langsung minus.", teks(warna = W.Redup), Modifier.padding(top = 4.dp, bottom = 14.dp))
-                Tombol("Isi uang di ${b.dompetAktif.first().nama}", Modifier.fillMaxWidth()) { vm.lembar = Lembar.Sesuaikan(b.dompetAktif.first()) }
-                Tombol("Pindah dari Money Manager", Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.MulaiImpor }
+                T(tr("Isi uangmu sekarang dulu", "Set your current money first"), teks(17.sp, 600))
+                T(tr("Biar saldonya benar dari awal dan tidak langsung minus.", "So the balance starts out right and doesn't go negative."), teks(warna = W.Redup), Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Tombol(tr("Isi uang di ${b.dompetAktif.first().nama}", "Set ${b.dompetAktif.first().nama} balance"), Modifier.fillMaxWidth()) { vm.lembar = Lembar.Sesuaikan(b.dompetAktif.first()) }
+                Tombol(tr("Pindah dari Money Manager", "Move from Money Manager"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.lembar = Lembar.MulaiImpor }
             }
         }
         return
     }
     item("batang") { Column(Modifier.animateItem()) { Batang(vm, isi, bulan) } }
     if (isi.isEmpty()) {
-        item("kosong") { Kosong(if (vm.saring.aktif) "Tidak ada yang cocok dengan filter di ${bulan.teks(vm.hariIni)}" else if (b.sedangLibur(bulan.atDay(1), vm.hariIni) || b.sedangLibur(bulan.atEndOfMonth(), vm.hariIni)) "Libur, tidak dicatat" else "Belum ada catatan di ${bulan.teks(vm.hariIni)}. Tekan + untuk mulai.", Modifier.animateItem().padding(top = 20.dp)) }
+        item("kosong") { Kosong(if (vm.saring.aktif) tr("Tidak ada yang cocok dengan filter di ${bulan.teks(vm.hariIni)}", "Nothing matches the filter in ${bulan.teks(vm.hariIni)}") else if (b.sedangLibur(bulan.atDay(1), vm.hariIni) || b.sedangLibur(bulan.atEndOfMonth(), vm.hariIni)) tr("Libur, tidak dicatat", "Holiday, not recorded") else tr("Belum ada catatan di ${bulan.teks(vm.hariIni)}. Tekan + untuk mulai.", "No entries in ${bulan.teks(vm.hariIni)}. Tap + to start."), Modifier.animateItem().padding(top = 20.dp)) }
         return
     }
     val hari = isi.groupBy { it.tgl }
@@ -242,7 +242,7 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
     val geser = bulan.atDay(1).dayOfWeek.value - 1
     val n = bulan.lengthOfMonth()
     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(5.dp)) {
-        Row { listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").forEach { T(it, teks(13.sp, warna = W.Redup).copy(textAlign = TextAlign.Center), Modifier.weight(1f)) } }
+        Row { namaHari().forEach { T(it, teks(13.sp, warna = W.Redup).copy(textAlign = TextAlign.Center), Modifier.weight(1f)) } }
         for (w in 0 until (geser + n + 6) / 7) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             for (k in 0..6) {
                 val d = w * 7 + k - geser + 1
@@ -270,12 +270,12 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
                 }
             }
         }
-        T("Pengeluaran per hari dalam ribuan. Arsiran berarti libur.", teks(warna = W.Redup), Modifier.padding(top = 10.dp))
+        T(tr("Pengeluaran per hari dalam ribuan. Arsiran berarti libur.", "Daily spending in thousands. Hatching means holiday."), teks(warna = W.Redup), Modifier.padding(top = 10.dp))
     }
 }
 
 private fun LazyListScope.bulanan(vm: Vm, b: Buku) {
-    val awal = b.pertama?.let(YearMonth::from) ?: return item("kosong") { Kosong("Belum ada catatan", Modifier.animateItem().padding(top = 20.dp)) }
+    val awal = b.pertama?.let(YearMonth::from) ?: return item("kosong") { Kosong(tr("Belum ada catatan", "No entries yet"), Modifier.animateItem().padding(top = 20.dp)) }
     val kini = YearMonth.from(vm.hariIni)
     items(generateSequence(kini) { it.minusMonths(1) }.takeWhile { it >= awal }.toList(), key = { "b$it" }, contentType = { "bulan" }) { m ->
         val c = b.bulan(m).filter { it.jenis != Jenis.Sesuai }
@@ -287,7 +287,7 @@ private fun LazyListScope.bulanan(vm: Vm, b: Buku) {
         ) {
             Column(Modifier.weight(1f)) {
                 T(m.bln() + if (m.year == kini.year) "" else " ${m.year}", teks(15.sp, 600))
-                if (c.isEmpty()) T(if (b.sedangLibur(m.atDay(15), vm.hariIni)) "Libur, tidak dicatat" else "Tidak ada catatan", teks(13.sp, warna = W.Redup))
+                if (c.isEmpty()) T(if (b.sedangLibur(m.atDay(15), vm.hariIni)) tr("Libur, tidak dicatat", "Holiday, not recorded") else tr("Tidak ada catatan", "No entries"), teks(13.sp, warna = W.Redup))
             }
             if (c.isNotEmpty()) {
                 T(plus(i), angka(15.sp, 500, W.Masuk), baris = 1)
@@ -305,11 +305,11 @@ private fun Total(vm: Vm, b: Buku, isi: List<Catatan>, keluar: Long, bulan: Year
     val r = remember(b, bulan, vm.hariIni) { ringkas(b, bulan, vm.hariIni) }
     val lalu = b.bulan(bulan.minusMonths(1)).jumlah(Jenis.Keluar)
     listOf(
-        "Rata-rata per hari" to rp(r.rata / 100 * 100),
-        "Hari libur, tidak dihitung" to "${r.hariLibur} hari",
-        "Dibanding bulan lalu" to if (lalu > 0) "${keluar * 100 / lalu}%" else "Tidak ada data",
-        "Dipindah antar dompet" to rp(isi.jumlah(Jenis.Transfer)),
-        "Jumlah catatan" to "${isi.size}",
+        tr("Rata-rata per hari", "Average per day") to rp(r.rata / 100 * 100),
+        tr("Hari libur, tidak dihitung", "Holidays, not counted") to tr("${r.hariLibur} hari", "${r.hariLibur} ${if (r.hariLibur == 1) "day" else "days"}"),
+        tr("Dibanding bulan lalu", "Compared to last month") to if (lalu > 0) "${keluar * 100 / lalu}%" else tr("Tidak ada data", "No data"),
+        tr("Dipindah antar dompet", "Moved between wallets") to rp(isi.jumlah(Jenis.Transfer)),
+        tr("Jumlah catatan", "Number of entries") to "${isi.size}",
     ).forEach { (k, v) ->
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).garisBawah(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(k); T(v, angka()) }
     }
@@ -323,7 +323,7 @@ private fun LazyListScope.tempel(vm: Vm, b: Buku) {
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) { Ik(R.drawable.ic_push_pin, ukuran = 20.dp); T(t.teks, teks(15.sp, 500)) }
     }
-    item("tambah") { Box(Modifier.animateItem()) { TombolPutus("Tambah catatan tempel") { vm.lembar = Lembar.IsiTempel(null) } } }
+    item("tambah") { Box(Modifier.animateItem()) { TombolPutus(tr("Tambah catatan tempel", "Add pinned note")) { vm.lembar = Lembar.IsiTempel(null) } } }
 }
 
 @Composable

@@ -17,6 +17,14 @@ private val KATEGORI_AWAL = listOf(
     Triple("in", "Kiriman", "kiriman"), Triple("in", "Gaji", "gaji"), Triple("in", "Bonus", "bonus"), Triple("in", "Lainnya", "lain"),
 )
 
+/** Nama Inggrisnya, urutan sama dengan [KATEGORI_AWAL]. Dipakai saat akun dibuat dalam bahasa Inggris. */
+private val KATEGORI_INGGRIS = listOf(
+    "Food", "Social Life", "Pets", "Transport", "Unexpected", "Groceries", "Monthly bills", "Snacks", "Health", "Education", "Gift", "Other", "Admin fees", "Shopping",
+    "Allowance", "Salary", "Bonus", "Other",
+)
+
+private val WARNA_AKUN = listOf(0xFF7748B3, 0xFFA35F22, 0xFF2A66C4, 0xFF1F7D4B, 0xFFC23342).map { it.toInt() }
+
 /** Jumlah nol boleh, karena ada di data lama. Yang dihapus hanya ditandai supaya impor ulang tidak memunculkannya lagi. */
 private const val TABEL_CATATAN = """CREATE TABLE catatan(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id),
                 jenis TEXT NOT NULL CHECK(jenis IN ('out','in','tf','adj')), tgl TEXT NOT NULL,
@@ -47,11 +55,30 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         ).forEach(db::execSQL)
         versi3(db)
         versi4(db)
-        listOf("Akun 1" to 0xFF7748B3, "Akun 2" to 0xFFA35F22).forEach { (nama, warna) ->
-            val a = db.insertOrThrow("akun", null, nilai("nama" to nama, "warna" to warna.toInt()))
-            db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
-            KATEGORI_AWAL.forEachIndexed { u, (j, n, i) -> db.insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to j, "nama" to n, "ikon" to i, "urut" to u)) }
+        buatAkun(db, tr("Akun 1", "Account 1"), WARNA_AKUN[0])
+    }
+
+    private fun buatAkun(db: SQLiteDatabase, nama: String, warna: Int): Long {
+        val a = db.insertOrThrow("akun", null, nilai("nama" to nama, "warna" to warna))
+        db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
+        KATEGORI_AWAL.forEachIndexed { u, (j, n, i) -> db.insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to j, "nama" to tr(n, KATEGORI_INGGRIS[u]), "ikon" to i, "urut" to u)) }
+        return a
+    }
+
+    /** Dulu selalu ada dua akun. Akun 2 dibuang hanya kalau benar-benar belum pernah disentuh. */
+    private fun versi5(db: SQLiteDatabase) {
+        fun daftar(sql: String, vararg a: String) = db.rawQuery(sql, a).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        daftar("SELECT id FROM akun WHERE nama = 'Akun 2' AND id > (SELECT min(id) FROM akun)").forEach { id ->
+            val kosong = listOf("catatan", "ulang", "libur", "tempel").all { daftar("SELECT id FROM $it WHERE akun = ? LIMIT 1", id).isEmpty() }
+            val bawaan = daftar("SELECT nama || arsip FROM dompet WHERE akun = ?", id) == listOf("Cash0") &&
+                daftar("SELECT jenis || nama || ikon || arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) == KATEGORI_AWAL.map { (j, n, i) -> "$j$n${i}0" }
+            if (kosong && bawaan) buangAkun(db, id)
         }
+    }
+
+    private fun buangAkun(db: SQLiteDatabase, id: String) {
+        listOf("catatan", "ulang", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
+        db.delete("akun", "id = ?", arrayOf(id))
     }
 
     override fun onUpgrade(db: SQLiteDatabase, lama: Int, baru: Int) {
@@ -68,6 +95,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         }
         if (lama < 3) versi3(db)
         if (lama < 4) versi4(db)
+        if (lama < 5) versi5(db)
     }
 
     /** 0 dipakai, 1 disembunyikan, 2 sudah digabung ke dompet lain dan tidak pernah tampil. */
@@ -208,6 +236,22 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     }
 
     fun namaiAkun(id: Long, nama: String) { writableDatabase.update("akun", nilai("nama" to nama), "id = ?", arrayOf("$id")) }
+    fun tambahAkun(nama: String): Long {
+        var id = 0L
+        writableDatabase.transaksi {
+            val warna = baca("SELECT warna FROM akun") { getInt(0) }
+            check(warna.size < MAKS_AKUN)
+            id = buatAkun(this, nama, WARNA_AKUN.firstOrNull { it !in warna } ?: WARNA_AKUN[0])
+        }
+        return id
+    }
+
+    /** Berikut semua isinya, tidak bisa diurungkan. Akun terakhir tidak boleh dihapus. */
+    fun hapusAkun(id: Long) = writableDatabase.transaksi {
+        check(baca("SELECT id FROM akun") { getLong(0) }.let { it.size > 1 && id in it })
+        buangAkun(this, "$id")
+    }
+
     fun tambahDompet(akun: Long, nama: String) { writableDatabase.insertOrThrow("dompet", null, nilai("akun" to akun, "nama" to nama)) }
     fun namaiDompet(id: Long, nama: String) { writableDatabase.update("dompet", nilai("nama" to nama), "id = ?", arrayOf("$id")) }
 
@@ -295,17 +339,17 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             var urut = baca("SELECT coalesce(max(urut), 0) FROM kategori WHERE akun = ?", "$a") { getInt(0) }.first()
             for (c in isi.catatan) {
                 if (c.uid in punya) { ada++; continue }
-                val nd = isi.dompet.getValue(c.dompet).ifEmpty { "Dompet" }
+                val nd = isi.dompet.getValue(c.dompet).ifEmpty { tr("Dompet", "Wallet") }
                 val d = dompet.getOrPut(nd.lowercase()) { insertOrThrow("dompet", null, nilai("akun" to a, "nama" to nd)) }
                 val k = if (c.jenis == Jenis.Sesuai) null else {
-                    val nk = isi.kategori[c.kategori]?.let(::rapikanNama)?.ifEmpty { null } ?: if (c.jenis == Jenis.Masuk) "Lainnya" else "Other"
+                    val nk = isi.kategori[c.kategori]?.let(::rapikanNama)?.ifEmpty { null } ?: if (c.jenis == Jenis.Keluar || Jenis.Masuk.kode to "lainnya" !in kategori && Bahasa.en) "Other" else "Lainnya"
                     kategori.getOrPut(c.jenis.kode to kunciKategori(nk)) { insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to c.jenis.kode, "nama" to nk, "ikon" to tebakIkon(nk), "urut" to ++urut)) }
                 }
                 insertOrThrow(
                     "catatan", null,
                     nilai(
                         "akun" to a, "jenis" to c.jenis.kode, "tgl" to c.tgl.toString(), "sen" to c.sen, "kategori" to k, "dompet" to d, "ke" to null,
-                        "nama" to c.nama.ifEmpty { if (c.jenis == Jenis.Sesuai) "Penyesuaian" else "" }, "ket" to c.ket, "dibuat" to c.waktu, "sumber_uid" to c.uid,
+                        "nama" to c.nama.ifEmpty { if (c.jenis == Jenis.Sesuai) tr("Penyesuaian", "Adjustment") else "" }, "ket" to c.ket, "dibuat" to c.waktu, "sumber_uid" to c.uid,
                     ),
                 )
                 baru++
@@ -319,7 +363,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         return HasilImpor(akun.nama, baru, ada, masuk, keluar, isi.terhapus, isi.takDikenal, b.dompet.map { it to (b.saldo[it.id] ?: 0) })
     }
 
-    /** Salinan utuh seluruh database, termasuk kedua akun. */
+    /** Salinan utuh seluruh database, termasuk semua akun. */
     fun cadangkan(tujuan: java.io.File) {
         tujuan.delete()
         writableDatabase.execSQL("VACUUM INTO ?", arrayOf(tujuan.path))
@@ -341,7 +385,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 4 }
+    companion object { const val VERSI = 5; const val MAKS_AKUN = 5 }
 }
 
 private fun Cursor.angka(i: Int): Long? = if (isNull(i)) null else getLong(i)

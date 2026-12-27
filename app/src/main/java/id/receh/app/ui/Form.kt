@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.core.content.FileProvider
+import id.receh.app.tr
 import id.receh.app.Lembar
 import id.receh.app.fotoKamera
 import android.view.HapticFeedbackConstants
@@ -115,7 +116,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     fun foto() {
         fokus.clearFocus()
         vm.lembar = Lembar.PilihFoto(
-            { vm.lembar = null; try { kamera.launch(alamat) } catch (e: ActivityNotFoundException) { vm.kabari("Tidak ada aplikasi kamera di HP ini") } },
+            { vm.lembar = null; try { kamera.launch(alamat) } catch (e: ActivityNotFoundException) { vm.kabari(tr("Tidak ada aplikasi kamera di HP ini", "There is no camera app on this phone")) } },
             { vm.lembar = null; galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         )
     }
@@ -125,8 +126,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     Box(Modifier.fillMaxSize().background(W.Dasar).clickable(interactionSource = null, indication = null) { fokus.clearFocus() }.statusBarsPadding().then(if (mengetik) Modifier.imePadding() else Modifier)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                TombolIkon(R.drawable.ic_arrow_left, "Kembali tanpa menyimpan") { vm.isian = null }
-                val jenis = listOf(Jenis.Masuk to "Masuk", Jenis.Keluar to "Keluar", Jenis.Transfer to "Transfer")
+                TombolIkon(R.drawable.ic_arrow_left, tr("Kembali tanpa menyimpan", "Back without saving")) { vm.isian = null }
+                val jenis = listOf(Jenis.Masuk to tr("Masuk", "Income"), Jenis.Keluar to tr("Keluar", "Expense"), Jenis.Transfer to "Transfer")
                 Pilihan(jenis.map { it.second to (it.first == f.jenis) }, Modifier.weight(1f)) {
                     if (jenis[it].first != f.jenis) {
                         fokus.clearFocus()
@@ -138,14 +139,14 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 // saat mengetik, jumlahnya mengecil supaya saran muat di atas keyboard
                 Jumlah(f, if (mengetik) Modifier.height(70.dp) else Modifier.weight(1f)) { ke(Langkah.Jumlah) }
                 Isi(
-                    "Tanggal", f.tgl.teks(vm.hariIni), false,
+                    tr("Tanggal", "Date"), f.tgl.teks(vm.hariIni), false,
                     ekor = {
                         Row(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Atur pengulangan", role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
-                                .semantics(true) { contentDescription = f.pola?.teks ?: "Tidak berulang" }.padding(horizontal = 13.dp),
+                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Atur pengulangan", "Set repeat"), role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
+                                .semantics(true) { contentDescription = f.pola?.teks ?: tr("Tidak berulang", "Doesn't repeat") }.padding(horizontal = 13.dp),
                             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
                         ) {
-                            if (f.pola != null) T(f.pola.teks.replace("Setiap ", "Tiap ").replace(Regex("^Tiap (?=\\d)"), ""), teks(sempit(14, 15.dp), 500, W.Masuk), baris = 1)
+                            if (f.pola != null) T(f.pola.pendek, teks(sempit(14, 15.dp), 500, W.Masuk), baris = 1)
                             Ik(R.drawable.ic_repeat, if (f.pola != null) W.Masuk else W.Redup)
                         }
                     },
@@ -155,32 +156,32 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     pilihTanggal(ctx, f.tgl, if (f.pola != null && f.id == 0L) vm.hariIni.plusYears(1) else vm.hariIni) { t -> vm.isian?.let { ubah(it.copy(tgl = t)) } }
                 }
                 if (f.jenis == Jenis.Transfer) {
-                    Isi("Dari", b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
-                    Isi("Ke", b.namaDompet(f.ke), f.langkah == Langkah.Ke) { ke(Langkah.Ke) }
+                    Isi(tr("Dari", "From"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
+                    Isi(tr("Ke", "To"), b.namaDompet(f.ke), f.langkah == Langkah.Ke) { ke(Langkah.Ke) }
                 } else {
                     val k = b.kategori(f.kategori)
-                    Isi("Kategori", k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon) { ke(Langkah.Kategori) }
-                    Isi("Dompet", b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
+                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon) { ke(Langkah.Kategori) }
+                    Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
                 }
                 Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
-                    Ketik("Catatan", f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
+                    Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
                 }
-                Ketik("Keterangan", f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
+                Ketik(tr("Keterangan", "Details"), f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
                     ekor = {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (f.adaFoto) "Lihat foto" else "Tambah foto", role = Role.Button) { foto() }, Alignment.Center) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (f.adaFoto) tr("Lihat foto", "View photo") else tr("Tambah foto", "Add photo"), role = Role.Button) { foto() }, Alignment.Center) {
                             val g = if (f.adaFoto) gambarFoto(vm, f.foto, f.fotoBaru) else null
-                            if (g != null) Image(g, "Foto catatan", Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            else Ik(R.drawable.ic_camera, W.Redup, label = "Tambah foto")
+                            if (g != null) Image(g, tr("Foto catatan", "Entry photo"), Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                            else Ik(R.drawable.ic_camera, W.Redup, label = tr("Tambah foto", "Add photo"))
                         }
                     },
                 ) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
                 Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
                     if (f.id != 0L) {
                         Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
-                        Tombol("Salin", utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
+                        Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                     }
-                    Tombol("Simpan", Modifier.weight(1f), aktif = f.siap) { fokus.clearFocus(); vm.simpan(false) }
-                    if (f.id == 0L) Tombol("Lanjut", utama = false, aktif = f.siap) { fokus.clearFocus(); vm.simpan(true) }
+                    Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap) { fokus.clearFocus(); vm.simpan(false) }
+                    if (f.id == 0L) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap) { fokus.clearFocus(); vm.simpan(true) }
                 }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
@@ -218,7 +219,7 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
     val lembar = remember(f.total) { pecah(f.total) }
     BoxWithConstraints(
         m.fillMaxWidth().garisBawah(if (f.langkah == Langkah.Jumlah) W.Terang else Color.Transparent, 1.5.dp)
-            .clickable(onClickLabel = "Ubah jumlah", onClick = klik).semantics { contentDescription = "Jumlah ${rp(f.total)}" },
+            .clickable(onClickLabel = tr("Ubah jumlah", "Edit amount"), onClick = klik).semantics { contentDescription = tr("Jumlah ${rp(f.total)}", "Amount ${rp(f.total)}") },
         Alignment.BottomCenter,
     ) {
         val n = lembar.size
@@ -311,7 +312,7 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
         Langkah.Dompet -> Kisi(b.dompetAktif.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {
             val lain = b.dompetAktif.filter { it.id != f.dompet }
-            if (lain.isEmpty()) Kosong("Baru ada satu dompet. Tambah dulu lewat menu Saldo.")
+            if (lain.isEmpty()) Kosong(tr("Baru ada satu dompet. Tambah dulu lewat menu Saldo.", "You only have one wallet. Add another under Balance."))
             else Kisi(lain.map { Triple(it.id, it.nama, null) }, f.ke) { lanjut(f.copy(ke = it)) }
         }
         else -> Angka(vm) { vm.isian?.let(lanjut) }
@@ -344,21 +345,21 @@ private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik:
 private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
     // selalu dari isian terbaru, supaya ketikan cepat tidak ada yang hilang
     fun ubah(aksi: Isian.() -> Isian) { vm.isian = vm.isian?.aksi() }
-    val hapus: @Composable RowScope.() -> Unit = { Tuts(label = "Hapus angka", ikon = R.drawable.ic_backspace, lama = { ubah { copy(sen = 0, dasar = 0) } }) { ubah { hapusAngka() } } }
+    val hapus: @Composable RowScope.() -> Unit = { Tuts(label = tr("Hapus angka", "Delete digit"), ikon = R.drawable.ic_backspace, lama = { ubah { copy(sen = 0, dasar = 0) } }) { ubah { hapusAngka() } } }
     val ganti: @Composable RowScope.() -> Unit = {
-        Tuts(label = if (vm.pakaiLembaran) "Pakai angka" else "Pakai lembaran uang", ikon = if (vm.pakaiLembaran) R.drawable.ic_numpad else R.drawable.ic_money) { vm.pakaiLembaran = !vm.pakaiLembaran }
+        Tuts(label = if (vm.pakaiLembaran) tr("Pakai angka", "Use numbers") else tr("Pakai lembaran uang", "Use banknotes"), ikon = if (vm.pakaiLembaran) R.drawable.ic_numpad else R.drawable.ic_money) { vm.pakaiLembaran = !vm.pakaiLembaran }
     }
     val baris = Modifier.weight(1f).fillMaxWidth()
     if (vm.pakaiLembaran) {
         LEMBAR.indices.chunked(4).forEachIndexed { r, isi ->
             Row(baris, Arrangement.spacedBy(7.dp)) {
-                isi.forEach { i -> Tuts("${LEMBAR[i].first / 1000} rb", warna = W.Lembar[i]) { ubah { lembar(LEMBAR[i].first) } } }
+                isi.forEach { i -> Tuts(tr("${LEMBAR[i].first / 1000} rb", "${LEMBAR[i].first / 1000}k"), warna = W.Lembar[i]) { ubah { lembar(LEMBAR[i].first) } } }
                 if (r == 1) Tuts("500") { ubah { lembar(500) } }
             }
         }
         Row(baris, Arrangement.spacedBy(7.dp)) {
             hapus(); ganti()
-            Tuts("Selesai", lebar = 2f, utama = true, klik = selesai)
+            Tuts(tr("Selesai", "Done"), lebar = 2f, utama = true, klik = selesai)
         }
     } else {
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "000")).forEachIndexed { r, isi ->
@@ -366,9 +367,9 @@ private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), 
                 isi.forEach { n -> Tuts(n) { ubah { angka(n) } } }
                 when (r) {
                     0 -> hapus()
-                    1 -> Tuts(label = "Tambah jumlah lain", ikon = R.drawable.ic_plus) { ubah { if (sen > 0) copy(dasar = total, sen = 0) else this } }
+                    1 -> Tuts(label = tr("Tambah jumlah lain", "Add another amount"), ikon = R.drawable.ic_plus) { ubah { if (sen > 0) copy(dasar = total, sen = 0) else this } }
                     2 -> ganti()
-                    else -> Tuts("Selesai", utama = true, klik = selesai)
+                    else -> Tuts(tr("Selesai", "Done"), utama = true, klik = selesai)
                 }
             }
         }

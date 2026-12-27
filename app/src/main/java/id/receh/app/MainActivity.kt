@@ -131,9 +131,9 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), horizontalAlignment = Alignment.End) {
         AnimatedVisibility(vm.tab == Tab.Catatan, enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
             Box(
-                Modifier.padding(bottom = 12.dp).shadow(12.dp, CircleShape).size(62.dp).clip(CircleShape).background(W.Terang).clickable(onClickLabel = "Tambah catatan", role = Role.Button) { vm.baru() },
+                Modifier.padding(bottom = 12.dp).shadow(12.dp, CircleShape).size(62.dp).clip(CircleShape).background(W.Terang).clickable(onClickLabel = tr("Tambah catatan", "Add entry"), role = Role.Button) { vm.baru() },
                 Alignment.Center,
-            ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, "Tambah catatan") }
+            ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
         }
         Pemberitahuan(vm, true)
         Menu(vm, kaca)
@@ -219,7 +219,7 @@ private fun Pemberitahuan(vm: Vm, bawah: Boolean) {
             T(p.teks, teks(15.sp, 500, W.DiTerang), Modifier.weight(1f).padding(vertical = 6.dp))
             p.urungkan?.let { u ->
                 // hanya sekali, walau ditekan lagi saat pesannya sedang menghilang
-                Box(Modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button) { if (vm.pesan === p) { vm.tutupPesan(); u() } }.padding(horizontal = 14.dp), Alignment.Center) { T("Urungkan", teks(15.sp, 700, W.DiTerang)) }
+                Box(Modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button) { if (vm.pesan === p) { vm.tutupPesan(); u() } }.padding(horizontal = 14.dp), Alignment.Center) { T(tr("Urungkan", "Undo"), teks(15.sp, 700, W.DiTerang)) }
             }
         }
     }

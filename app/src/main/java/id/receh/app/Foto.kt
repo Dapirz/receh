@@ -19,7 +19,7 @@ fun kecilkanFoto(ctx: Context, u: Uri): ByteArray {
             if (s < 1) d.setTargetSize((info.size.width * s).toInt().coerceAtLeast(1), (info.size.height * s).toInt().coerceAtLeast(1))
         }
     } catch (e: java.io.IOException) {
-        throw GagalBaca("Foto itu tidak bisa dibuka.")
+        throw GagalBaca(tr("Foto itu tidak bisa dibuka.", "That photo can't be opened."))
     }
     // satu baris database harus di bawah 2 MB supaya bisa dibaca lagi
     for (mutu in listOf(78, 55, 30)) {
@@ -27,5 +27,5 @@ fun kecilkanFoto(ctx: Context, u: Uri): ByteArray {
         b.compress(Bitmap.CompressFormat.JPEG, mutu, o)
         if (o.size() < 1_500_000) return o.toByteArray()
     }
-    throw GagalBaca("Foto itu terlalu besar.")
+    throw GagalBaca(tr("Foto itu terlalu besar.", "That photo is too large."))
 }

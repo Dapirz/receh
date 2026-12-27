@@ -161,6 +161,14 @@ class HitunganTest {
         assertEquals(3, b.saring(Saring()).catatan.size)
     }
 
+    @Test fun `cari di beberapa dompet sekaligus`() {
+        fun d(id: Long, dompet: Long, j: Jenis = Jenis.Keluar, ke: Long? = null) = c(j, 10, "x").copy(id = id, dompet = dompet, ke = ke)
+        val b = Buku(Akun(1, "a", 0), listOf(Dompet(1, "Cash"), Dompet(2, "Simpanan"), Dompet(3, "Account")), emptyList(),
+            listOf(d(1, 1), d(2, 2), d(3, 3), d(4, 1, Jenis.Transfer, 3), d(5, 2, Jenis.Sesuai)), emptyList(), emptyList())
+        assertEquals("transfer masuk ikut, penyesuaian tidak", listOf(2L, 3L, 4L), Cari(dompet = setOf(2, 3)).hasil(b).map { it.id })
+        assertEquals(listOf(1L, 4L), Cari(dompet = setOf(1)).hasil(b).map { it.id })
+    }
+
     @Test fun `saran tidak memilih dompet tersembunyi`() {
         val lama = c(Jenis.Keluar, 10, "Kopi")
         assertEquals(1L, Isian(tgl = kini).pakai(lama).dompet)
@@ -173,7 +181,7 @@ class HitunganTest {
         assertEquals(2, Cari(q = "nasi").hasil(b).size)
         assertEquals(1, Cari(q = "nasi", dari = d("2026-12-01")).hasil(b).size)
         assertEquals("batas ikut dihitung", 2, Cari(min = 10_000_00, maks = 25_000_00).hasil(b).size)
-        assertEquals(1, Cari(kategori = 7).hasil(b).size)
-        assertEquals(0, Cari(dompet = 2).hasil(b).size)
+        assertEquals(1, Cari(kategori = setOf(7)).hasil(b).size)
+        assertEquals(0, Cari(dompet = setOf(2)).hasil(b).size)
     }
 }
