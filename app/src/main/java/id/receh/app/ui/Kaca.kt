@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -58,10 +59,12 @@ enum class Kaca(private val id: String, private val en: String) {
     }
 }
 
-/** Tombol tambah. [kaca] null berarti warnanya polos. */
+/** Tombol tambah: ketuk untuk mengisi sendiri, tahan untuk bicara. [kaca] null berarti warnanya polos. */
 @Composable
-fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(
-    Modifier.padding(bottom = 12.dp).size(62.dp).then(
+fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(Modifier.padding(bottom = 12.dp)) {
+  val suara = bukaSuara(vm)
+  Box(
+    Modifier.size(62.dp).then(
         if (kaca == null) Modifier.shadow(12.dp, CircleShape).background(W.Terang, CircleShape)
         else Modifier.drawBackdrop(
             backdrop = kaca,
@@ -69,9 +72,17 @@ fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(
             effects = { vibrancy(); blur(3.dp.toPx()); lens(14.dp.toPx(), 30.dp.toPx(), chromaticAberration = true) },
             onDrawSurface = { drawRect(W.Terang.copy(.9f)) },
         ),
-    ).clip(CircleShape).clickable(onClickLabel = tr("Tambah catatan", "Add entry"), role = Role.Button) { vm.baru() },
+    ).clip(CircleShape).combinedClickable(
+        onClickLabel = tr("Tambah catatan", "Add entry"), role = Role.Button,
+        onLongClickLabel = tr("Catat lewat suara", "Add by voice"), onLongClick = suara,
+    ) { vm.baru() },
     Alignment.Center,
-) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
+  ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
+  // penanda kecil bahwa tombolnya juga bisa ditahan
+  Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(23.dp).background(W.Atas, CircleShape).border(1.dp, W.Garis, CircleShape), Alignment.Center) {
+      Ik(R.drawable.ic_microphone, W.Tinta, 13.dp)
+  }
+}
 
 /**
  * Menu bawah. Penanda tabnya bisa diseret di semua pilihan kaca. Pada [Kaca.Bening],

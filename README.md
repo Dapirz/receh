@@ -18,7 +18,7 @@ Every entry takes the colour of a rupiah banknote. Red is Rp 100,000, blue is Rp
 
 Receh can't send your data anywhere, because it never asks Android for internet access. There is no account to create, no ads and no tracking. Your entries live in one file on your phone, and you decide where the backup goes.
 
-**Voice entry (this branch only).** The microphone button opens your phone's own speech window, usually Google's. That app turns your voice into text and may send the audio to Google's servers. Receh only gets the text back, still without internet access. You can type the same sentence instead, and nothing is saved until you check it.
+**Voice entry (this branch only).** Hold the + button: it opens your phone's own speech window, usually Google's. That app turns your voice into text and may send the audio to Google's servers. Receh only gets the text back, still without internet access. You can type the same sentence instead, and nothing is saved until you check it.
 
 ## What it looks like
 
@@ -36,6 +36,8 @@ Receh can't send your data anywhere, because it never asks Android for internet 
 
 - **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
 - **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
+- **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
+- **Automatic backup** to one file in `Download/Receh`, if you turn it on.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, period or amount.

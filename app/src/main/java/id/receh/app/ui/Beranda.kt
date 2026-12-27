@@ -153,6 +153,19 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
                 T(tr("Lagi libur sejak ${b.liburAktif.mulai.dayOfMonth} ${b.liburAktif.mulai.bln()}", "On holiday since ${b.liburAktif.mulai.dayOfMonth} ${b.liburAktif.mulai.bln()}"), teks(tebal = 500), Modifier.weight(1f))
                 Tombol(tr("Akhiri", "End")) { vm.lembar = Lembar.AkhiriLibur }
             }
+            // cadangan yang macet diam-diam sama saja tidak punya cadangan
+            if (vm.otomatisCadangan.run { nyala && masalah != null }) Row(
+                Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(16.dp)).padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                T(if (vm.otomatisCadangan.masalah == CadanganOtomatis.Masalah.Gagal) tr("Cadangan otomatis gagal", "Automatic backup failed") else tr("Cadangan otomatis ditahan", "Automatic backup is on hold"), teks(tebal = 500, warna = W.Minus), Modifier.weight(1f))
+                Tombol(tr("Lihat", "View"), utama = false, latar = W.Dasar) { vm.tab = Tab.Lainnya }
+            }
+            // dari buku aslinya, supaya filter tidak membuat harinya kelihatan kosong
+            if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) {
+                val dicek = vm.dicek(asli.akun.id)
+                remember(asli, vm.hariIni, dicek) { asli.hariKosong(vm.hariIni, dicek) }?.let { KartuKosong(vm, it) }
+            }
             Besar(keluar, Modifier.padding(top = 18.dp))
             FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(19.dp)) {
                 listOf(Triple(tr("Masuk", "Income"), masuk, W.Masuk), Triple(tr("Selisih", "Net"), masuk - keluar, if (masuk < keluar) W.Minus else W.Tinta)).forEach { (s, n, w) ->
@@ -167,6 +180,19 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
             Tampilan.Total -> item("total") { Box(Modifier.animateItem()) { Total(vm, b, isi, keluar, bulan) } }
             Tampilan.Tempel -> tempel(vm, b)
         }
+    }
+}
+
+@Composable
+private fun KartuKosong(vm: Vm, k: HariKosong) = Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(16.dp)).padding(14.dp)) {
+    val n = k.hari.size
+    val awal = k.hari.first().teks(vm.hariIni)
+    T(if (n == 1) tr("$awal belum ada catatan", "No entries for ${k.hari.first().teksTengah(vm.hariIni)}") else tr("$n hari belum ada catatan", "$n days have no entries"), teks(tebal = 600))
+    if (n > 1) T(if (n == 2) awal + tr(" dan ", " and ") + k.hari[1].teksTengah(vm.hariIni) else tr("Mulai $awal", "From $awal"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
+    FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        Tombol(tr("Catat", "Add")) { vm.baru(k.hari.first()) }
+        Tombol(tr("Memang kosong", "Nothing spent"), utama = false, latar = W.Dasar) { vm.memangKosong(k) }
+        if (k.sejak != null) Tombol(tr("Libur", "Holiday"), utama = false, latar = W.Dasar) { vm.ternyataLibur(k) }
     }
 }
 

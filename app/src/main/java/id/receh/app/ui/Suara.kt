@@ -65,13 +65,9 @@ fun rememberSuara(vm: Vm): () -> Unit {
 
 /** Pertama kali, atau kalau masih ada yang belum disimpan, yang terbuka daftarnya dulu. */
 @Composable
-fun TombolSuara(vm: Vm) {
+fun bukaSuara(vm: Vm): () -> Unit {
     val bicara = LocalSuara.current
-    Box(
-        Modifier.padding(bottom = 12.dp).size(50.dp).shadow(10.dp, CircleShape).background(W.Atas, CircleShape).border(1.dp, W.Garis, CircleShape).clip(CircleShape)
-            .clickable(onClickLabel = tr("Catat lewat suara", "Add by voice"), role = Role.Button) { if (vm.suaraDisetujui && vm.cepat.isEmpty()) bicara() else vm.lembar = Lembar.CatatCepat },
-        Alignment.Center,
-    ) { Ik(R.drawable.ic_microphone, W.Tinta, 23.dp, tr("Catat lewat suara", "Add by voice")) }
+    return { if (vm.suaraDisetujui && vm.cepat.isEmpty()) bicara() else vm.lembar = Lembar.CatatCepat }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

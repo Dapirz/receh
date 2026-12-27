@@ -18,7 +18,7 @@ Tiap catatan memakai warna lembaran rupiah. Merah untuk seratus ribuan, biru lim
 
 Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta akses internet ke Android. Tidak perlu daftar, tidak ada iklan, tidak ada pelacak. Catatanmu ada di satu file di HP, dan kamu sendiri yang menentukan cadangannya ditaruh di mana.
 
-**Catat lewat suara (hanya di branch ini).** Tombol mikrofon membuka jendela suara bawaan HP, biasanya milik Google. Aplikasi itu yang mengubah suara jadi teks, dan suaranya bisa dikirim ke server Google. Receh hanya menerima teksnya, tetap tanpa akses internet. Kalimat yang sama juga bisa diketik, dan tidak ada yang tersimpan sebelum kamu cek.
+**Catat lewat suara (hanya di branch ini).** Tahan tombol +, lalu Receh membuka jendela suara bawaan HP, biasanya milik Google. Aplikasi itu yang mengubah suara jadi teks, dan suaranya bisa dikirim ke server Google. Receh hanya menerima teksnya, tetap tanpa akses internet. Kalimat yang sama juga bisa diketik, dan tidak ada yang tersimpan sebelum kamu cek.
 
 ## Tampilannya
 
@@ -36,12 +36,13 @@ Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta
 
 - **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
 - **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
+- **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
-- **Cadangkan, pulihkan, dan ekspor CSV** untuk dibuka di Excel.
+- **Cadangan otomatis** ke satu file di `Download/Receh`, kalau kamu nyalakan. Bisa juga cadangkan sendiri, pulihkan, dan ekspor CSV untuk Excel.
 - **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.
 - **Liquid glass** di menu bawah dan tombol tambah. Pilih bening, buram, atau mati.
 - **Bahasa Indonesia dan Inggris**, mengikuti bahasa HP.

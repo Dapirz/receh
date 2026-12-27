@@ -410,7 +410,8 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         else writableDatabase.update("tempel", nilai("teks" to teks), "id = ?", arrayOf("$id"))
     }
     fun hapusTempel(id: Long) { writableDatabase.delete("tempel", "id = ?", arrayOf("$id")) }
-    fun mulaiLibur(akun: Long, tgl: LocalDate) { writableDatabase.insertOrThrow("libur", null, nilai("akun" to akun, "mulai" to tgl.toString())) }
+    fun mulaiLibur(akun: Long, tgl: LocalDate, selesai: LocalDate? = null): Long = writableDatabase.insertOrThrow("libur", null, nilai("akun" to akun, "mulai" to tgl.toString(), "selesai" to selesai?.toString()))
+    fun hapusLibur(id: Long) { writableDatabase.delete("libur", "id = ?", arrayOf("$id")) }
 
     /**
      * Samakan saldo dompet dengan uang aslinya. Selisihnya dihitung di sini, bukan dari yang tampil di layar, karena

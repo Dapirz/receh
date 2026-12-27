@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         splashScreen.setSplashScreenTheme(if (t.cerah) R.style.Receh_Terang else R.style.Receh)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.cadangkanOtomatis()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         bukaForm(intent)
@@ -143,10 +148,7 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp).background(Brush.verticalGradient(0f to Color.Transparent, .55f to W.Dasar)))
     Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), horizontalAlignment = Alignment.End) {
         AnimatedVisibility(vm.tab == Tab.Catatan, enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TombolSuara(vm)
-                TombolTambah(vm, kaca.takeIf { vm.kaca == Kaca.Bening })
-            }
+            TombolTambah(vm, kaca.takeIf { vm.kaca == Kaca.Bening })
         }
         Pemberitahuan(vm, true)
         Menu(vm, kaca)

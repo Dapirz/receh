@@ -7,9 +7,10 @@
 | `Model.kt` | Data dan semua hitungan (saldo, saran, rata-rata, format rupiah), tanpa Android |
 | `Data.kt` | Database SQLite. Uang disimpan sebagai bilangan bulat sen |
 | `Ucapan.kt` | Mengubah ucapan atau ketikan jadi beberapa isian (nominal, tanggal, dompet, keterangan) |
-| `ui/Suara.kt` | Tombol mikrofon, jendela suara Google, dan daftar "Catat cepat" |
+| `ui/Suara.kt` | Buka suara (tahan tombol +), jendela suara Google, dan daftar "Catat cepat" |
 | `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
 | `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
+| `CadanganOtomatis.kt` | Satu file di Download/Receh lewat MediaStore, ditulis saat aplikasi ditinggalkan. File lama dihapus setelah yang baru selesai; ditahan kalau catatannya susut lebih dari setengah. Setelah Receh dipasang ulang, file lama bukan milik Receh lagi, jadi tidak ikut dihapus |
 | `Pengingat.kt` | Alarm harian dan notifikasi |
 | `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
 | `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
