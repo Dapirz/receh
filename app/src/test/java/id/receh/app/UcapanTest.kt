@@ -161,4 +161,9 @@ class UcapanTest {
         assertTrue(u("").isEmpty()); assertTrue(u("  , . ;").isEmpty()); assertEquals(listOf("=18000"), ringkas("18 ribu"))
         assertEquals("terlalu besar", 1, u("kopi 99999999999999999999999 ribu").size)
     }
+
+    @Test fun `contoh di README`() {
+        assertEquals(listOf("Sarapan=15000", "Parkir=2000"), ringkas("sarapan nasi uduk 15 ribu pakai cash, parkir 2 ribu"))
+        assertEquals(listOf("Coffee=18000", "Parking=2000"), ringkas("coffee 18 thousand with cash, parking 2 thousand"))
+    }
 }

@@ -18,7 +18,17 @@ Tiap catatan memakai warna lembaran rupiah. Merah untuk seratus ribuan, biru lim
 
 Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta akses internet ke Android. Tidak perlu daftar, tidak ada iklan, tidak ada pelacak. Catatanmu ada di satu file di HP, dan kamu sendiri yang menentukan cadangannya ditaruh di mana.
 
-**Catat lewat suara (hanya di branch ini).** Tahan tombol +, lalu Receh membuka jendela suara bawaan HP, biasanya milik Google. Aplikasi itu yang mengubah suara jadi teks, dan suaranya bisa dikirim ke server Google. Receh hanya menerima teksnya, tetap tanpa akses internet. Kalimat yang sama juga bisa diketik, dan tidak ada yang tersimpan sebelum kamu cek.
+Satu-satunya yang bisa sampai ke internet adalah suaramu, itu pun kalau kamu memakai catat lewat suara. Penjelasannya di bawah.
+
+## Catat lewat suara
+
+Ketuk **+** untuk mengisi sendiri, tahan **+** untuk bicara. Beberapa catatan bisa disebut sekaligus:
+
+> sarapan nasi uduk 15 ribu pakai cash, parkir 2 ribu
+
+Receh memisahkannya jadi dua catatan, lengkap dengan jumlah dan dompetnya. Kategorinya ditebak dari catatanmu sebelumnya. Tidak ada yang tersimpan sebelum kamu cek. Kalau ada nama yang kamu betulkan, Receh mengingatnya untuk berikutnya. Lagi tidak bisa bicara? Ketik saja kalimat yang sama.
+
+Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan suaramu bisa dikirim ke server mereka. Receh hanya menerima teksnya. Kalau fitur ini tidak dipakai, tidak ada suara yang direkam.
 
 ## Tampilannya
 
