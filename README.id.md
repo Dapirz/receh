@@ -40,6 +40,20 @@ Kamu bayar makan 75 ribu untuk bertiga. Tekan ikon dua orang, isi Andi dan Budi,
 
 Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau akhirnya kamu traktir, jadikan saja pengeluaranmu.
 
+## Habis berapa liburan kemarin?
+
+Tiket kereta, makan malam, dan oleh-oleh masuk ke tiga kategori yang berbeda. Tekan ikon tag di baris Catatan, beri tag yang sama, lalu Statistik menjumlahkannya. Tag bisa diganti nama, digabung, dan diurutkan di **Lainnya > Atur tag**.
+
+<p align="center"><img src="docs/gambar/tag-catat.webp" alt="Form catatan tiket kereta 75 ribu dengan tag Jogja trip" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/tag.webp" alt="Tag Jogja trip: total 238 ribu dari empat kategori" width="230"></p>
+
+## Dikunci dengan PIN
+
+Nyalakan di **Lainnya > Kunci aplikasi**. Tiap angka menjatuhkan selembar uang, dan bisa juga dibuka dengan sidik jari atau wajah kalau HP-mu mendukung. Receh meminta lagi setelah ditinggal 30 detik.
+
+<p align="center"><img src="docs/gambar/kunci.webp" alt="Layar kunci dengan tiga dari empat angka PIN terisi lembaran uang" width="230"></p>
+
+Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? Kunci layar HP-mu bisa menghapusnya.
+
 ## Tampilannya
 
 | Mencatat | Kalender | Statistik |
@@ -60,9 +74,7 @@ Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau akhirnya kamu trakt
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, tag, waktu, atau jumlah.
-- **Tag** untuk menjumlahkan satu liburan atau acara, walau kategorinya beda-beda.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
-- **Kunci aplikasi** dengan PIN, sidik jari, atau wajah, kalau kamu nyalakan. Yang dikunci hanya layarnya, bukan file cadangannya.
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
 - **Cadangan otomatis** ke satu file di `Download/Receh`, kalau kamu nyalakan. Bisa juga cadangkan sendiri, pulihkan, dan ekspor CSV untuk Excel.
 - **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.

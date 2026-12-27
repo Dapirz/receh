@@ -40,6 +40,20 @@ You pay 75,000 for three people. Tap the people icon, add Andi and Budi, and onl
 
 If a friend pays part of it, the rest stays on the list. If it turns out to be your treat, make it your own expense.
 
+## What did that trip cost?
+
+A train ticket, dinner and souvenirs land in three different categories. Tap the tag icon in the Note row, give them all the same tag, and Stats adds them up. You can rename, merge and reorder tags under **More > Manage tags**.
+
+<p align="center"><img src="docs/gambar/tag-catat.webp" alt="Entry form for a 75,000 train ticket with the tag Jogja trip" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/tag.webp" alt="The Jogja trip tag: 238,000 in total, split over four categories" width="230"></p>
+
+## Lock it with a PIN
+
+Turn it on under **More > App lock**. Each digit drops a banknote, and a fingerprint or face works too if your phone supports it. Receh asks again after 30 seconds away.
+
+<p align="center"><img src="docs/gambar/kunci.webp" alt="Lock screen with three of the four PIN digits filled in as banknotes" width="230"></p>
+
+The lock covers Receh's screen only, so backup files can still be opened. Forgot the PIN? Your phone's screen lock can remove it.
+
 ## What it looks like
 
 | Add an entry | Calendar | Stats |
@@ -60,9 +74,7 @@ If a friend pays part of it, the rest stays on the list. If it turns out to be y
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, tag, period or amount.
-- **Tags** to total one trip or event, even across categories.
 - **Photos** of receipts, stored with the entry and included in backups.
-- **App lock** with a PIN, fingerprint or face, if you turn it on. It locks the screen only, not the backup file.
 - **Undo** after saving, editing or deleting an entry.
 - **Automatic backup** to one file in `Download/Receh`, if you turn it on. You can also back up by hand, restore, and export CSV for spreadsheets.
 - **Themes:** AMOLED black by default, plus teal, midnight blue, wine, light and your own.
