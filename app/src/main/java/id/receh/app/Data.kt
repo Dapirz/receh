@@ -432,8 +432,12 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     fun urutkanKategori(id: List<Long>) = writableDatabase.transaksi { id.forEachIndexed { u, k -> update("kategori", nilai("urut" to u), "id = ?", arrayOf("$k")) } }
 
     fun sedangLibur(akun: Long) = baca("SELECT count(*) FROM libur WHERE selesai IS NULL AND akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$akun") { getInt(0) }.first() > 0
-    fun jumlahHariIni(akun: Long, tgl: LocalDate) =
-        baca("SELECT count(*) FROM catatan WHERE dihapus = 0 AND jenis <> 'adj' AND tgl = ? AND akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$tgl", "$akun") { getInt(0) }.first()
+    /** Untuk pengingat harian. Hari yang isinya cuma talangan juga sudah tercatat, sama seperti di [hariKosong]. */
+    fun jumlahHariIni(akun: Long, tgl: LocalDate): Int {
+        fun hitung(tabel: String, syarat: String) =
+            baca("SELECT count(*) FROM $tabel WHERE dihapus = 0 $syarat AND tgl = ? AND akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$tgl", "$akun") { getInt(0) }.first()
+        return hitung("catatan", "AND jenis <> 'adj'").takeIf { it > 0 } ?: hitung("talangan", "")
+    }
 
     /** Masukkan data lama ke [akun]. Yang uid-nya sudah ada dilewati, jadi aman diulang. Gagal di tengah berarti tidak ada yang masuk. */
     fun impor(akun: Akun, isi: IsiLama): HasilImpor {

@@ -125,6 +125,24 @@ class DataTest {
         d.kosongkanAkun(a); assertEquals(0, buku().talangan.size)
     }
 
+    @Test fun hariYangHanyaTalanganSudahTercatat() {
+        val b = d.buku(akun(0)); val a = b.akun.id
+        val (_, id) = d.simpanTalangan(a, null, null, null, listOf(Talangan(0, "Andi", "Makan", 20_000_00, kini, b.dompet.first().id)), null)
+        assertEquals(1, d.jumlahHariIni(a, kini)); assertEquals("hari lain", 0, d.jumlahHariIni(a, kini.minusDays(1)))
+        d.hapusTalangan(id.single()); assertEquals(0, d.jumlahHariIni(a, kini))
+    }
+
+    @Test fun cadanganSebelumAdaTalanganTetapBisaDipulihkan() {
+        val b = d.buku(akun(0)); d.tambah(b.akun.id, c(b, 15_000_00)); val asli = d.buku(akun(0)).catatan
+        val f = java.io.File(ctx.cacheDir, "uji-lama.db"); d.cadangkan(f)
+        android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TABLE talangan"); it.version = 5 }
+        d.simpanTalangan(b.akun.id, null, null, null, listOf(Talangan(0, "Andi", "Makan", 20_000_00, kini, b.dompet.first().id)), null)
+        val isi = Cadangan.periksa(ctx, f.inputStream()); assertEquals(1, isi.catatan)
+        d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db"); f.delete()
+        val pulih = d.buku(akun(0)); assertEquals(asli, pulih.catatan); assertEquals(0, pulih.talangan.size); assertEquals(-15_000_00L, pulih.saldo[b.dompet.first().id])
+        d.simpanTalangan(b.akun.id, null, null, null, listOf(Talangan(0, "Budi", "", 5_000_00, kini, b.dompet.first().id)), null); assertEquals(1, d.buku(akun(0)).belumBayar.size)
+    }
+
     @Test fun liburYangSudahLewat() {
         val i = akun(0).id
         val id = d.mulaiLibur(i, kini.minusDays(3), kini.minusDays(1))
