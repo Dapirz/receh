@@ -28,10 +28,10 @@ import id.receh.app.R
 
 /** Membuka jendela suara milik Google. Mikrofonnya dipakai aplikasi itu, jadi Receh tidak perlu izin mikrofon. */
 @Composable
-fun rememberSuara(vm: Vm): () -> Unit {
+fun rememberSuara(vm: Vm, batal: () -> Unit = {}): () -> Unit {
     val jendela = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { h ->
         val teks = h.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (h.resultCode == Activity.RESULT_OK && !teks.isNullOrBlank()) vm.dengar(teks)
+        if (h.resultCode == Activity.RESULT_OK && !teks.isNullOrBlank()) vm.dengar(teks) else batal()
     }
     return {
         vm.setujuSuara()
@@ -44,6 +44,7 @@ fun rememberSuara(vm: Vm): () -> Unit {
             )
         } catch (e: ActivityNotFoundException) {
             vm.kabari(tr("HP ini tidak punya pengenal suara. Ketik saja di sini.", "This phone has no speech recogniser. Type it here instead."))
+            batal()
         }
     }
 }
@@ -51,7 +52,8 @@ fun rememberSuara(vm: Vm): () -> Unit {
 /** Pertama kali, atau kalau masih ada yang belum disimpan, yang terbuka daftarnya dulu. */
 @Composable
 fun TombolSuara(vm: Vm) {
-    val bicara = rememberSuara(vm)
+    // batal bicara: masih bisa mengetik
+    val bicara = rememberSuara(vm) { vm.lembar = Lembar.CatatCepat }
     Box(
         Modifier.padding(bottom = 12.dp).size(50.dp).shadow(10.dp, CircleShape).background(W.Atas, CircleShape).border(1.dp, W.Garis, CircleShape).clip(CircleShape)
             .clickable(onClickLabel = tr("Catat lewat suara", "Add by voice"), role = Role.Button) { if (vm.suaraDisetujui && vm.cepat.isEmpty()) bicara() else vm.lembar = Lembar.CatatCepat },
@@ -98,5 +100,10 @@ fun IsiCepat(vm: Vm, b: Buku) {
         if (ketikan.isNotBlank()) Tombol(tr("Tambahkan", "Add"), Modifier.weight(1f), isi.isEmpty(), latar = W.Dasar) { tambah() }
         else Tombol(if (isi.isEmpty()) tr("Bicara", "Speak") else tr("Bicara lagi", "Speak again"), Modifier.weight(1f), isi.isEmpty(), ikon = R.drawable.ic_microphone, latar = W.Dasar, keterangan = tr("Bicara", "Speak")) { bicara() }
     }
-    if (isi.isNotEmpty()) Tombol(tr("Simpan ${isi.size} catatan", if (isi.size == 1) "Save 1 entry" else "Save ${isi.size} entries"), Modifier.padding(top = 9.dp).fillMaxWidth(), aktif = isi.all { it.siap }) { vm.simpanCepat() }
+    val kurang = isi.count { !it.siap }
+    if (isi.isNotEmpty()) Tombol(
+        if (kurang > 0) tr("Lengkapi $kurang catatan dulu", if (kurang == 1) "Complete 1 entry first" else "Complete $kurang entries first")
+        else tr("Simpan ${isi.size} catatan", if (isi.size == 1) "Save 1 entry" else "Save ${isi.size} entries"),
+        Modifier.padding(top = 9.dp).fillMaxWidth(),
+    ) { if (kurang > 0) vm.bukaCepat(isi.indexOfFirst { !it.siap }) else vm.simpanCepat() }
 }
