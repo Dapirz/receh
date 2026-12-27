@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import id.receh.app.ui.Kaca
 import id.receh.app.ui.Tema
 import id.receh.app.ui.W
 import id.receh.app.ui.WarnaSendiri
@@ -153,7 +154,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var pakaiLembaran by mutableStateOf(false)
     var pengingat by mutableStateOf(Pengingat.jam(app)); private set
     var cadanganTerakhir by mutableStateOf(setelan.getString("cadangan", null)?.let(LocalDate::parse)); private set
-    var kaca by mutableStateOf(setelan.getBoolean("kaca", true)); private set
+    var kaca by mutableStateOf(Kaca.baca(setelan.getString("gaya_kaca", null), setelan.getBoolean("kaca", true))); private set
     var warnaSendiri by mutableStateOf(WarnaSendiri.baca(setelan.getString("warna_sendiri", null))); private set
     var memuatFoto by mutableStateOf(false); private set
     /** Database tidak bisa dibuka sama sekali. */
@@ -189,9 +190,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
-    fun pilihKaca(ya: Boolean) {
-        kaca = ya
-        setelan.edit().putBoolean("kaca", ya).apply()
+    fun pilihKaca(k: Kaca) {
+        kaca = k
+        setelan.edit().putString("gaya_kaca", k.name).apply()
     }
 
     fun pilihTema(t: Tema) {

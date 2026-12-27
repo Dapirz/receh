@@ -188,6 +188,11 @@ class HitunganTest {
         assertEquals(0, Cari(dompet = setOf(2)).hasil(b).size)
     }
 
+    @Test fun `pilihan kaca dari versi lama terbawa`() {
+        assertEquals(id.receh.app.ui.Kaca.Bening, id.receh.app.ui.Kaca.baca(null, true)); assertEquals(id.receh.app.ui.Kaca.Mati, id.receh.app.ui.Kaca.baca(null, false))
+        assertEquals(id.receh.app.ui.Kaca.Buram, id.receh.app.ui.Kaca.baca("Buram", false)); assertEquals(id.receh.app.ui.Kaca.Bening, id.receh.app.ui.Kaca.baca("ngaco", true))
+    }
+
     @Test fun `warna sendiri selalu terbaca`() {
         fun kontras(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
             val x = a.luminance(); val y = b.luminance()

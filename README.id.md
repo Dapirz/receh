@@ -41,7 +41,7 @@ Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
 - **Cadangkan, pulihkan, dan ekspor CSV** untuk dibuka di Excel.
 - **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.
-- **Liquid glass** di menu bawah dan tombol tambah. Bisa dimatikan.
+- **Liquid glass** di menu bawah dan tombol tambah. Pilih bening, buram, atau mati.
 - **Bahasa Indonesia dan Inggris**, mengikuti bahasa HP.
 
 Ukuran APK-nya sekitar 3 MB.

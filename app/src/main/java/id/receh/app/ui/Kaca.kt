@@ -46,7 +46,19 @@ import kotlinx.coroutines.launch
 
 private val Pil = RoundedCornerShape(28.dp)
 
-/** Tombol tambah. [kaca] null berarti efek kacanya dimatikan. */
+/** Efek kaca di menu bawah. Namanya tersimpan di pengaturan, jangan diganti. */
+enum class Kaca(private val id: String, private val en: String) {
+    Bening("Bening", "Clear"), Buram("Buram", "Frosted"), Mati("Mati", "Off");
+
+    val judul get() = tr(id, en)
+
+    companion object {
+        /** [nyala] adalah pilihan nyala/mati dari versi 0.7.0. */
+        fun baca(s: String?, nyala: Boolean) = entries.firstOrNull { it.name == s } ?: if (nyala) Bening else Mati
+    }
+}
+
+/** Tombol tambah. [kaca] null berarti warnanya polos. */
 @Composable
 fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(
     Modifier.padding(bottom = 12.dp).size(62.dp).then(
@@ -62,7 +74,7 @@ fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(
 ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
 
 /**
- * Menu bawah. Selama disentuh atau berpindah, penanda tabnya menjadi tetesan kaca yang membiaskan
+ * Menu bawah. Pada [Kaca.Bening], selama disentuh atau berpindah, penanda tabnya menjadi tetesan kaca yang membiaskan
  * ikon di bawahnya, dan bisa diseret ke tab lain. Saat diam tetesannya tidak digambar, supaya ringan.
  */
 @Composable
@@ -71,14 +83,14 @@ fun Menu(vm: Vm, kaca: LayerBackdrop?) {
     val posisi = remember { Animatable(vm.tab.ordinal.toFloat()) }
     val tekan = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val adaKaca = kaca != null
+    val bening = vm.kaca == Kaca.Bening
     LaunchedEffect(vm.tab) {
         val ke = vm.tab.ordinal.toFloat()
         if (posisi.targetValue == ke && !posisi.isRunning && posisi.value == ke) return@LaunchedEffect
-        if (adaKaca) launch { tekan.animateTo(1f, tween(110)); tekan.animateTo(0f, tween(320, 90)) }
+        if (bening) launch { tekan.animateTo(1f, tween(110)); tekan.animateTo(0f, tween(320, 90)) }
         posisi.animateTo(ke, spring(.78f, 420f))
     }
-    val seret = if (!adaKaca) Modifier else Modifier.pointerInput(vm) {
+    val seret = if (!bening) Modifier else Modifier.pointerInput(vm) {
         awaitEachGesture {
             val awal = awaitFirstDown(false, PointerEventPass.Initial)
             var geser = false
@@ -110,11 +122,14 @@ fun Menu(vm: Vm, kaca: LayerBackdrop?) {
         Row(
             Modifier.fillMaxSize().then(
                 if (kaca == null) Modifier.shadow(10.dp, RoundedCornerShape(34.dp)).background(W.Atas, RoundedCornerShape(34.dp)).border(1.dp, W.Garis, RoundedCornerShape(34.dp))
-                else Modifier.layerBackdrop(isi).drawBackdrop(
+                else (if (bening) Modifier.layerBackdrop(isi) else Modifier).drawBackdrop(
                     backdrop = kaca,
                     shape = { RoundedCornerShape(34.dp) },
-                    effects = { vibrancy(); blur(5.dp.toPx()); lens(20.dp.toPx(), 40.dp.toPx(), chromaticAberration = true) },
-                    onDrawSurface = { drawRect(W.Atas.copy(.55f)) },
+                    effects = {
+                        vibrancy()
+                        if (bening) { blur(5.dp.toPx()); lens(20.dp.toPx(), 40.dp.toPx(), chromaticAberration = true) } else { blur(9.dp.toPx()); lens(16.dp.toPx(), 30.dp.toPx()) }
+                    },
+                    onDrawSurface = { drawRect(W.Atas.copy(if (bening) .64f else .6f)) },
                 ),
             ).padding(6.dp).drawBehind {
                 val l = size.width / n
@@ -130,7 +145,7 @@ fun Menu(vm: Vm, kaca: LayerBackdrop?) {
                     Tab.Lainnya -> if (ya) R.drawable.ic_dots_three_fill else R.drawable.ic_dots_three
                 }
                 // di atas kaca bening, abu-abu W.Redup bisa tenggelam oleh warna di belakangnya
-                val warna = if (ya) W.Tinta else if (adaKaca) W.Tinta.copy(.8f) else W.Redup
+                val warna = if (ya) W.Tinta else if (bening) W.Tinta.copy(.92f) else W.Redup
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(Pil)
                         .clickable(role = Role.Tab) { vm.tab = t; vm.rincian = null }.semantics { selected = ya },
@@ -142,7 +157,7 @@ fun Menu(vm: Vm, kaca: LayerBackdrop?) {
             }
         }
         val tampak by remember { derivedStateOf { tekan.value > .01f } }
-        if (kaca != null && tampak) Box(
+        if (kaca != null && bening && tampak) Box(
             Modifier.padding(6.dp).fillMaxHeight().fillMaxWidth(1f / n)
                 .graphicsLayer { translationX = posisi.value * size.width }
                 .drawBackdrop(

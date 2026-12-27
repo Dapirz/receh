@@ -41,7 +41,7 @@ Receh can't send your data anywhere, because it never asks Android for internet 
 - **Undo** after saving, editing or deleting an entry.
 - **Backup, restore and CSV export** for spreadsheets.
 - **Themes:** AMOLED black by default, plus teal, midnight blue, wine, light and your own.
-- **Liquid glass** on the bottom menu and add button. You can turn it off.
+- **Liquid glass** on the bottom menu and add button. Choose clear, frosted or off.
 - **English and Indonesian**, following your phone.
 
 The APK is about 3 MB.

@@ -340,8 +340,12 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
         }
     }
     Judul("Liquid glass")
-    T(tr("Menu bawah dan tombol tambah tembus pandang seperti kaca. Matikan kalau HP terasa berat.", "The bottom menu and add button look like clear glass. Turn it off if your phone feels slow."), teks(warna = W.Redup), Modifier.padding(top = 2.dp))
-    Pilihan(listOf(tr("Nyala", "On") to vm.kaca, tr("Mati", "Off") to !vm.kaca), Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihKaca(it == 0) }
+    T(when (vm.kaca) {
+        Kaca.Bening -> tr("Menu bawah dan tombol tambah bening seperti kaca. Tab di menu bisa diseret.", "The bottom menu and add button look like clear glass. You can drag between tabs.")
+        Kaca.Buram -> tr("Hanya menu bawah yang memakai kaca, dan isinya lebih samar.", "Only the bottom menu is glass, and what's behind it is more blurred.")
+        Kaca.Mati -> tr("Menu bawah polos. Paling ringan untuk HP.", "The bottom menu is solid. Lightest on your phone.")
+    }, teks(warna = W.Redup), Modifier.padding(top = 2.dp))
+    Pilihan(Kaca.entries.map { it.judul to (it == vm.kaca) }, Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihKaca(Kaca.entries[it]) }
     Judul("Bahasa / Language")
     val kode = listOf(null, "id", "en")
     Pilihan(listOf(tr("Ikuti HP", "Phone"), "Indonesia", "English").mapIndexed { i, s -> s to (kode[i] == Bahasa.pilihan) }, Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihBahasa(kode[it]) }
