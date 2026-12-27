@@ -24,6 +24,7 @@
 ## Aturan yang gampang terlupa
 
 - Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
+- Talangan teman ada di tabel `talangan`, terpisah dari `catatan`. Mengurangi saldo dompet yang membayar, dan menambah saldo dompet penerima (`lunas_ke`) saat dibayar, tapi tidak dihitung sebagai pengeluaran atau pemasukan. Bayar sebagian memecah barisnya jadi dua.
 - Penyesuaian saldo mengubah saldo, tapi tidak dihitung sebagai pemasukan atau pengeluaran.
 - Impor mengenali catatan dari `sumber_uid`, jadi aman diulang. Catatan yang dihapus hanya ditandai (`dihapus = 1`) supaya tidak muncul lagi saat impor ulang.
 - Dari Money Manager hanya jenis 0 (masuk), 1 (keluar), dan 7 (penyesuaian) dalam rupiah yang dibaca. Sisanya dihitung dan dilaporkan, tidak ditebak.

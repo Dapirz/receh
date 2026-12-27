@@ -36,6 +36,15 @@ data class Catatan(
     val foto: Long? = null,
 )
 
+/**
+ * Uang yang dibayarkan dulu untuk teman. Keluar dari [dompet] tapi bukan pengeluaran, dan saat dibayar masuk ke
+ * [lunasKe] tapi bukan pemasukan. [ket] untuk apa, misalnya "Makan malam".
+ */
+data class Talangan(
+    val id: Long, val orang: String, val ket: String, val sen: Long, val tgl: LocalDate, val dompet: Long,
+    val lunas: LocalDate? = null, val lunasKe: Long? = null,
+)
+
 /** Semua isi satu akun, dibaca sekali lalu dihitung di memori. [catatan] urut dari yang terbaru. */
 class Buku(
     val akun: Akun,
@@ -47,19 +56,23 @@ class Buku(
     /** Hanya aturan yang masih jalan. */
     val ulang: List<Ulang> = emptyList(),
     awal: LocalDate? = null,
+    /** Dari yang terbaru, termasuk yang sudah lunas. */
+    val talangan: List<Talangan> = emptyList(),
 ) {
     private val kat = kategori.associateBy { it.id }
     private val dom = dompet.associateBy { it.id }
     private val perBulan = catatan.groupBy { YearMonth.from(it.tgl) }
 
-    val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan)
+    val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan, talangan)
+    /** Per orang, dari talangan yang paling lama. Huruf besar kecil namanya tidak dibedakan. */
+    val belumBayar: List<List<Talangan>> = talangan.filter { it.lunas == null }.sortedWith(compareBy({ it.tgl }, { it.id })).groupBy { it.orang.lowercase() }.values.toList()
     /** Yang bisa dipilih. Dompet tersembunyi yang ternyata berisi uang muncul lagi, supaya tidak ada saldo yang hilang dari pandangan. */
     val dompetAktif = dompet.filter { !it.arsip || saldo[it.id] != 0L }
     val dompetSembunyi = dompet - dompetAktif.toSet()
     val pertama: LocalDate? = awal ?: catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
     val liburAktif = libur.firstOrNull { it.selesai == null }
 
-    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama) else this
+    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan) else this
     fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }
     fun kategori(id: Long?) = id?.let { kat[it] }
     fun namaDompet(id: Long?) = id?.let { dom[it]?.nama }.orEmpty()
@@ -81,7 +94,7 @@ data class HariKosong(val hari: List<LocalDate>, val sejak: LocalDate?, val suda
 /** Seminggu terakhir, atau lebih kalau kosongnya bersambung sampai kemarin. [dicek] dan sebelumnya sudah dipastikan pengguna. */
 fun Buku.hariKosong(hariIni: LocalDate, dicek: LocalDate?): HariKosong? {
     // catatan berulang masuk sendiri, jadi bukan tanda pengguna mencatat, kecuali di hari pengulangannya dibuat
-    val ada = catatan.filter { c -> c.ulang == null || aturan(c)?.mulai == c.tgl }.map { it.tgl }.toSet()
+    val ada = catatan.filter { c -> c.ulang == null || aturan(c)?.mulai == c.tgl }.map { it.tgl }.toSet() + talangan.map { it.tgl }
     val pertama = pertama ?: return null
     if (liburAktif != null) return null
     fun kosong(t: LocalDate) = t > pertama && (dicek == null || t > dicek) && t !in ada && !sedangLibur(t, hariIni)
@@ -91,7 +104,7 @@ fun Buku.hariKosong(hariIni: LocalDate, dicek: LocalDate?): HariKosong? {
     return (sambung + lain).sorted().ifEmpty { null }?.let { HariKosong(it, sambung.lastOrNull(), hariIni in ada) }
 }
 
-fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>): Map<Long, Long> {
+fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Talangan> = emptyList()): Map<Long, Long> {
     val s = dompet.associate { it.id to 0L }.toMutableMap()
     fun tambah(id: Long?, n: Long) { if (id != null) s[id] = (s[id] ?: 0) + n }
     for (c in catatan) when (c.jenis) {
@@ -99,6 +112,7 @@ fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>): Map<Long, Long> {
         Jenis.Keluar -> tambah(c.dompet, -c.sen)
         Jenis.Transfer -> { tambah(c.dompet, -c.sen); tambah(c.ke, c.sen) }
     }
+    for (t in talangan) { tambah(t.dompet, -t.sen); if (t.lunas != null) tambah(t.lunasKe, t.sen) }
     return s
 }
 

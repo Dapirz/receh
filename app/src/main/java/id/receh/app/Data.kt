@@ -59,6 +59,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         ).forEach(db::execSQL)
         versi3(db)
         versi4(db)
+        versi6(db)
         buatAkun(db, tr("Akun 1", "Account 1"), WARNA_AKUN[0])
     }
 
@@ -85,7 +86,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     }
 
     private fun buangIsi(db: SQLiteDatabase, id: String) =
-        listOf("catatan", "ulang", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
+        listOf("talangan", "catatan", "ulang", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
 
     private fun buangAkun(db: SQLiteDatabase, id: String) {
         buangIsi(db, id)
@@ -106,8 +107,16 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         }
         if (lama < 3) versi3(db)
         if (lama < 4) versi4(db)
+        // lebih dulu, karena membuang akun juga membuang talangannya
+        if (lama < 6) versi6(db)
         if (lama < 5) versi5(db)
     }
+
+    private fun versi6(db: SQLiteDatabase) = db.execSQL(
+        """CREATE TABLE IF NOT EXISTS talangan(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), orang TEXT NOT NULL, ket TEXT NOT NULL,
+            sen INTEGER NOT NULL CHECK(sen > 0), tgl TEXT NOT NULL, dompet INTEGER NOT NULL REFERENCES dompet(id),
+            lunas TEXT, lunas_ke INTEGER REFERENCES dompet(id), dihapus INTEGER NOT NULL DEFAULT 0, CHECK((lunas IS NULL) = (lunas_ke IS NULL)))""",
+    )
 
     /** 0 dipakai, 1 disembunyikan, 2 sudah digabung ke dompet lain dan tidak pernah tampil. */
     private fun versi4(db: SQLiteDatabase) = db.execSQL("ALTER TABLE dompet ADD COLUMN arsip INTEGER NOT NULL DEFAULT 0")
@@ -142,8 +151,70 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
             baca("SELECT id, mulai, selesai FROM libur WHERE akun = ? ORDER BY id", id) { Libur(getLong(0), LocalDate.parse(getString(1)), getString(2)?.let(LocalDate::parse)) },
             baca("SELECT id, teks FROM tempel WHERE akun = ? ORDER BY id", id) { Tempel(getLong(0), getString(1)) },
             aturan(akun.id),
+            talangan = talangan(akun.id),
         )
     }
+
+    private fun talangan(akun: Long) = baca("SELECT id, orang, ket, sen, tgl, dompet, lunas, lunas_ke FROM talangan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", "$akun") {
+        Talangan(getLong(0), getString(1), getString(2), getLong(3), LocalDate.parse(getString(4)), getLong(5), getString(6)?.let(LocalDate::parse), angka(7))
+    }
+
+    private fun tambahTalangan(akun: Long, t: Talangan): Long = writableDatabase.insertOrThrow(
+        "talangan", null,
+        nilai("akun" to akun, "orang" to t.orang, "ket" to t.ket, "sen" to t.sen, "tgl" to t.tgl.toString(), "dompet" to t.dompet, "lunas" to t.lunas?.toString(), "lunas_ke" to t.lunasKe),
+    )
+
+    private fun ubahTalangan(t: Talangan) =
+        check(writableDatabase.update("talangan", nilai("sen" to t.sen, "lunas" to t.lunas?.toString(), "lunas_ke" to t.lunasKe), "id = ? AND dihapus = 0", arrayOf("${t.id}")) == 1)
+
+    fun hapusTalangan(id: Long, ya: Boolean = true) = check(writableDatabase.update("talangan", nilai("dihapus" to if (ya) 1 else 0), "id = ?", arrayOf("$id")) == 1)
+
+    /**
+     * Simpan bagian sendiri [c] bersama bagian teman [isi]. [c] null kalau semuanya untuk teman; catatan [lama] yang
+     * sedang diedit lalu dihapus. [ganti]: talangan yang akhirnya menjadi pengeluaran sendiri, seluruhnya atau sebagian.
+     */
+    fun simpanTalangan(akun: Long, lama: Catatan?, c: Catatan?, foto: ByteArray?, isi: List<Talangan>, ganti: Talangan?): Pair<Catatan?, List<Long>> {
+        var s: Catatan? = null
+        var id = emptyList<Long>()
+        writableDatabase.transaksi {
+            if (c != null) s = this@Data.simpan(akun, c, null, foto) else if (lama != null) hapus(akun, lama.id)
+            id = isi.map { tambahTalangan(akun, it) }
+            // yang diambil alih hanya sebagian: sisanya tetap ditagih
+            if (ganti != null) { if (c != null && c.sen < ganti.sen) ubahTalangan(ganti.copy(sen = ganti.sen - c.sen)) else hapusTalangan(ganti.id) }
+        }
+        return s to id
+    }
+
+    fun urungkanTalangan(akun: Long, lama: Catatan?, s: Catatan?, id: List<Long>, ganti: Talangan?) = writableDatabase.transaksi {
+        if (lama != null) { ubah(akun, lama); hapus(akun, lama.id, false) } else if (s != null) hapus(akun, s.id)
+        id.forEach { hapusTalangan(it) }
+        if (ganti != null) { hapusTalangan(ganti.id, false); ubahTalangan(ganti) }
+    }
+
+    /** [semula]: talangan sebelum dibayar. [baru]: potongan yang lunas kalau yang terakhir hanya dibayar sebagian. */
+    class Bayaran(val semula: List<Talangan>, val baru: Long?)
+
+    /** Bayaran [sen] dari satu orang melunasi yang paling lama dulu. Sisanya tetap belum lunas. */
+    fun bayarTalangan(akun: Long, orang: String, sen: Long, ke: Long, tgl: LocalDate): Bayaran {
+        val semula = ArrayList<Talangan>()
+        var baru: Long? = null
+        writableDatabase.transaksi {
+            val utang = talangan(akun).filter { it.lunas == null && it.orang.equals(orang, true) }.reversed()
+            require(sen > 0 && sen <= utang.sumOf { it.sen })
+            var sisa = sen
+            for (t in utang) {
+                if (sisa == 0L) break
+                semula += t
+                if (sisa >= t.sen) { ubahTalangan(t.copy(lunas = tgl, lunasKe = ke)); sisa -= t.sen }
+                else { ubahTalangan(t.copy(sen = t.sen - sisa)); baru = tambahTalangan(akun, t.copy(sen = sisa, lunas = tgl, lunasKe = ke)); sisa = 0 }
+            }
+        }
+        return Bayaran(semula, baru)
+    }
+
+    fun urungkanBayar(b: Bayaran) = writableDatabase.transaksi { b.baru?.let { hapusTalangan(it) }; b.semula.forEach(::ubahTalangan) }
+    fun belumLunas(t: Talangan) = ubahTalangan(t.copy(lunas = null, lunasKe = null))
+    fun lunasLagi(t: Talangan) = ubahTalangan(t)
 
     private fun isi(c: Catatan) = nilai(
         "jenis" to c.jenis.kode, "tgl" to c.tgl.toString(), "sen" to c.sen, "kategori" to c.kategori,
@@ -308,7 +379,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
                         Triple(t, "dompet", id("SELECT id FROM $t WHERE dompet = ?1 AND ke IS NOT ?2", *s)),
                         Triple(t, "ke", id("SELECT id FROM $t WHERE ke = ?1 AND dompet <> ?2", *s)),
                     )
-                },
+                } + listOf("dompet", "lunas_ke").map { Triple("talangan", it, id("SELECT id FROM talangan WHERE $it = ?", "$dari")) },
             )
             update("catatan", nilai("dihapus" to 1), "id IN (${g.transfer.joinToString()})", null)
             update("ulang", nilai("aktif" to 0), "id IN (${g.aturan.joinToString()})", null)
@@ -334,7 +405,9 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
      */
     fun hapusDompet(id: Long) = writableDatabase.transaksi {
         fun ada(syarat: String) = baca("SELECT count(*) FROM catatan WHERE (dompet = ?1 OR ke = ?1) AND $syarat", "$id") { getInt(0) }.first() > 0
-        if (ada("dihapus = 1 AND sumber_uid IS NOT NULL") && !ada("dihapus = 0") && aturan().none { it.isi.dompet == id || it.isi.ke == id }) {
+        delete("talangan", "dihapus = 1 AND (dompet = ? OR lunas_ke = ?)", arrayOf("$id", "$id"))
+        val talangan = baca("SELECT count(*) FROM talangan WHERE dompet = ?1 OR lunas_ke = ?1", "$id") { getInt(0) }.first() > 0
+        if (!talangan && ada("dihapus = 1 AND sumber_uid IS NOT NULL") && !ada("dihapus = 0") && aturan().none { it.isi.dompet == id || it.isi.ke == id }) {
             update("dompet", nilai("arsip" to 2, "nama" to "#hapus$id"), "id = ?", arrayOf("$id"))
             return@transaksi
         }
@@ -436,7 +509,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 5; const val MAKS_AKUN = 5 }
+    companion object { const val VERSI = 6; const val MAKS_AKUN = 5 }
 }
 
 private fun Cursor.angka(i: Int): Long? = if (isNull(i)) null else getLong(i)

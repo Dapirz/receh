@@ -49,6 +49,7 @@ The listening is done by your phone's own speech app, usually Google's, and it m
 - **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
 - **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
 - **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
+- **Money friends owe you.** Paid for everyone? Your friends' share stays out of your spending, and stays on the home screen until they pay you back.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, period or amount.

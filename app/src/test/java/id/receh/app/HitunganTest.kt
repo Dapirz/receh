@@ -223,4 +223,30 @@ class HitunganTest {
         assertTrue("tanggal HP yang ngaco", acak.hari(LocalDate.of(1960, 5, 5)).rona in 0f..360f)
         assertEquals("nama tema lama tetap dikenali", listOf("Hitam", "Petrol", "BiruMalam", "Anggur", "Terang"), Tema.bawaan.map { it.nama })
     }
+
+    private fun utang(id: Long, orang: String, rupiah: Long, tgl: LocalDate = kini, lunas: LocalDate? = null) = Talangan(id, orang, "Makan", rupiah * 100, tgl, 1, lunas, if (lunas == null) null else 2)
+    private fun bukuTalangan(isi: List<Catatan>, t: List<Talangan>) = Buku(Akun(1, "A", 0), listOf(cash, simpan), listOf(Kategori(1, Jenis.Keluar, "Food", "makan")), isi, emptyList(), emptyList(), talangan = t)
+
+    @Test fun `talangan mengurangi saldo tapi bukan pengeluaran`() {
+        val b = bukuTalangan(listOf(c(Jenis.Keluar, 30_000)), listOf(utang(1, "Andi", 20_000), utang(2, "Budi", 10_000, lunas = kini), utang(3, "andi", 5_000, kini.minusDays(3))))
+        assertEquals(-65_000_00L, b.saldo[1]); assertEquals(10_000_00L, b.saldo[2])
+        assertEquals(30_000_00L, b.catatan.jumlah(Jenis.Keluar))
+        assertEquals("satu orang, yang lama dulu", listOf(listOf(3L, 1L)), b.belumBayar.map { o -> o.map { it.id } })
+        assertEquals("filter tidak mengubahnya", 1, b.saring(Saring(dompet = setOf(2))).belumBayar.size)
+    }
+
+    @Test fun `isian dengan bagian teman`() {
+        val f = Isian(tgl = kini, sen = 50_000_00, dompet = 1, kategori = 1, teman = listOf(BagianTeman("Andi", 20_000_00)))
+        assertEquals(true, f.siap); assertEquals(30_000_00L, f.catatan().sen)
+        assertEquals("semuanya untuk teman tidak perlu kategori", true, f.copy(sen = 20_000_00, kategori = null).siap)
+        assertEquals("kategori tetap wajib untuk bagian sendiri", false, f.copy(kategori = null).siap)
+        assertEquals("bagian teman melebihi jumlahnya", false, f.copy(sen = 10_000_00).siap)
+    }
+
+    @Test fun `csv memuat talangan di kedua tanggalnya`() {
+        val baris = keCsv(bukuTalangan(listOf(c(Jenis.Keluar, 30_000, "Makan")), listOf(utang(1, "Andi", 20_000, kini.minusDays(2), kini.plusDays(1))))).trim().lines()
+        assertEquals(4, baris.size)
+        assertEquals("2026-12-24;Talangan;\"\";\"Cash\";\"\";\"Andi\";\"Makan\";20000", baris[1])
+        assertEquals("2026-12-27;Talangan dibayar;\"\";\"\";\"Simpanan\";\"Andi\";\"Makan\";20000", baris[3])
+    }
 }

@@ -49,6 +49,7 @@ Yang mendengarkan adalah aplikasi suara bawaan HP, biasanya milik Google, dan su
 - **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
 - **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
 - **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
+- **Talangan teman.** Bayarin makan bareng? Bagian teman tidak masuk pengeluaranmu, dan tetap tampil di layar utama sampai dia bayar.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.

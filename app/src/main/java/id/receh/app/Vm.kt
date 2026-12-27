@@ -37,6 +37,9 @@ enum class Tampilan(private val en: String) {
 
 enum class Langkah { Jumlah, Kategori, Dompet, Ke, Nama, Ket, Tidak }
 
+/** Bagian satu teman dari yang sedang dicatat. */
+data class BagianTeman(val orang: String, val sen: Long) : java.io.Serializable
+
 data class Isian(
     val id: Long = 0,
     val jenis: Jenis = Jenis.Keluar,
@@ -61,16 +64,22 @@ data class Isian(
     val cepat: Int? = null,
     /** Yang terdengar untuk namanya, sebelum dicocokkan, supaya koreksinya bisa diingat. */
     val ucap: String = "",
+    /** Dibayarkan dulu untuk teman, jadi tidak ikut dihitung sebagai pengeluaran sendiri. */
+    val teman: List<BagianTeman> = emptyList(),
+    /** Talangan yang akhirnya dijadikan pengeluaran sendiri. */
+    val dariTalangan: Long? = null,
 ) : java.io.Serializable {
+    val milik get() = total - teman.sumOf { it.sen }
+    private val semuaTeman get() = teman.isNotEmpty() && milik == 0L
     val adaFoto get() = foto != null || fotoBaru != null
     val total get() = dasar + sen
-    val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else kategori != null
+    val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else milik >= 0 && (kategori != null || semuaTeman)
 
     /** Pindah ke bagian pertama yang masih kosong, urutannya sama dengan aplikasi lama. */
     fun lanjut() = copy(
         langkah = when {
             total <= 0 -> Langkah.Jumlah
-            jenis != Jenis.Transfer && kategori == null -> Langkah.Kategori
+            jenis != Jenis.Transfer && kategori == null && !semuaTeman -> Langkah.Kategori
             dompet == null -> Langkah.Dompet
             jenis == Jenis.Transfer && ke == null -> Langkah.Ke
             else -> Langkah.Nama
@@ -96,7 +105,7 @@ data class Isian(
     )
 
     fun catatan() = Catatan(
-        id, jenis, tgl, total, kategori.takeIf { jenis != Jenis.Transfer }, dompet!!,
+        id, jenis, tgl, milik, kategori.takeIf { jenis != Jenis.Transfer }, dompet!!,
         ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(), ulang, foto,
     )
 
@@ -124,6 +133,10 @@ sealed interface Lembar {
     /** [dariForm]: kategori barunya langsung dipakai di isian yang sedang terbuka. */
     data class IsiKategori(val jenis: Jenis, val lama: Kategori?, val dariForm: Boolean = false) : Lembar
     data object AturWarna : Lembar
+    data object IsiTeman : Lembar
+    data object DaftarTalangan : Lembar
+    data class BayarTalangan(val orang: String) : Lembar
+    data class SatuTalangan(val talangan: Talangan) : Lembar
     data object CatatCepat : Lembar
     data object MulaiImpor : Lembar
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
@@ -334,6 +347,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val b = buku ?: return
         val f = isian?.takeIf { it.siap && !memuatFoto } ?: return
         if (f.cepat != null) return tutupForm(f)
+        if (f.jenis == Jenis.Keluar && (f.teman.isNotEmpty() || f.dariTalangan != null)) return simpanTalangan(b, f, lagi)
         val c = f.catatan()
         val a = b.akun.id
         // tanggal yang belum datang: hanya dijadwalkan
@@ -368,6 +382,45 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 beri(pesan) { urung { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
             }) { s = simpan(a, c, f.pola, f.fotoBaru) }
         }
+    }
+
+    private fun simpanTalangan(b: Buku, f: Isian, lagi: Boolean) {
+        val a = b.akun.id
+        val lama = if (f.id == 0L) null else b.catatan.firstOrNull { it.id == f.id } ?: return sudahTiada()
+        val c = f.catatan().takeIf { it.sen > 0 }?.copy(ulang = lama?.ulang)
+        val ganti = f.dariTalangan?.let { id -> b.talangan.firstOrNull { it.id == id } ?: return sudahTiada() }
+        val untuk = f.nama.trim().ifEmpty { f.ket.trim() }.ifEmpty { b.kategori(f.kategori)?.nama.orEmpty() }
+        val isi = f.teman.map { Talangan(0, it.orang, untuk, it.sen, f.tgl, f.dompet!!) }
+        lateinit var s: Pair<Catatan?, List<Long>>
+        jalankan({
+            if (lagi) isian = Isian(tgl = f.tgl) else tutupIsian(c)
+            val minus = (buku?.saldo?.get(f.dompet!!) ?: 0) < 0
+            beri(
+                if (minus) tr("${b.namaDompet(f.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(f.dompet)} is now negative, check Balance")
+                else if (isi.isEmpty()) tr("Jadi pengeluaranmu ${rp(f.total)}", "Now your expense: ${rp(f.total)}")
+                else tr("Tersimpan, ${isi.joinToString { "${it.orang} ${rp(it.sen)}" }} belum bayar", "Saved, ${isi.joinToString { "${it.orang} ${rp(it.sen)}" }} to be paid back"),
+            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti) } }
+        }) { s = simpanTalangan(a, lama, c, f.fotoBaru, isi, ganti) }
+    }
+
+    fun bayarTalangan(orang: String, sen: Long, ke: Long) {
+        val a = buku?.akun?.id ?: return
+        var hasil: Data.Bayaran? = null
+        jalankan({
+            lembar = null
+            val sisa = buku!!.belumBayar.firstOrNull { it[0].orang.equals(orang, true) }?.sumOf { it.sen } ?: 0
+            beri(if (sisa == 0L) tr("$orang sudah lunas", "$orang has paid you back") else tr("$orang bayar ${rp(sen)}, sisa ${rp(sisa)}", "$orang paid ${rp(sen)}, ${rp(sisa)} left")) { urung { urungkanBayar(hasil!!) } }
+        }) { hasil = bayarTalangan(a, orang, sen, ke, hariIni) }
+    }
+
+    fun hapusTalangan(t: Talangan) = jalankan({ lembar = null; beri(tr("Talangan ${t.orang} terhapus", "Removed what ${t.orang} owed")) { urung { hapusTalangan(t.id, false) } } }) { hapusTalangan(t.id) }
+    fun belumLunas(t: Talangan) = jalankan({ lembar = null; beri(tr("${t.orang} belum bayar ${rp(t.sen)}", "${t.orang} still owes ${rp(t.sen)}")) { urung { lunasLagi(t) } } }) { belumLunas(t) }
+
+    /** Temannya tidak jadi bayar. Talangannya baru hilang setelah pengeluarannya disimpan. */
+    fun jadikanPengeluaran(t: Talangan) {
+        val b = buku ?: return
+        lembar = null
+        isian = Isian(tgl = t.tgl, sen = t.sen, dompet = t.dompet.takeIf { d -> b.dompetAktif.any { it.id == d } }, nama = t.ket.take(40), ket = t.orang, dariTalangan = t.id).lanjut()
     }
 
     /** Menutup form tanpa menyimpan. Untuk catat cepat, kembali ke daftarnya, dengan [baru] kalau diperbaiki. */
@@ -486,7 +539,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }) { hapus(b.akun.id, id) }
     }
 
-    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null, form = System.nanoTime()) }
+    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null, form = System.nanoTime(), teman = emptyList(), dariTalangan = null) }
 
     fun pilihAkun(id: Long) {
         jalankan({ saring = Saring(); lembar = null; rincian = null; pesan = null }) { setelan.edit().putLong("akun", id).apply() }

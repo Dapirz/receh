@@ -260,6 +260,7 @@ fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding =
     }
     item("bawah") {
       Column(Modifier.animateItem()) {
+        if (b.talangan.isNotEmpty()) KartuTalangan(vm, b, selalu = true)
         TombolPutus(tr("Tambah dompet", "Add wallet")) { vm.lembar = Lembar.IsiDompet(null) }
         if (b.dompetSembunyi.isNotEmpty()) {
             Judul(tr("Disembunyikan", "Hidden"))

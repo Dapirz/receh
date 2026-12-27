@@ -132,7 +132,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Pilihan(jenis.map { it.second to (it.first == f.jenis) }, Modifier.weight(1f)) {
                     if (jenis[it].first != f.jenis) {
                         fokus.clearFocus()
-                        ubah(f.copy(jenis = jenis[it].first, kategori = null, ke = null).let { n -> if (n.id == 0L) n.lanjut() else n.copy(langkah = if (n.jenis == Jenis.Transfer) Langkah.Ke else Langkah.Kategori) })
+                        ubah(f.copy(jenis = jenis[it].first, kategori = null, ke = null, teman = emptyList()).let { n -> if (n.id == 0L) n.lanjut() else n.copy(langkah = if (n.jenis == Jenis.Transfer) Langkah.Ke else Langkah.Kategori) })
                     }
                 }
             }
@@ -142,7 +142,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Isi(
                     tr("Tanggal", "Date"), f.tgl.teks(vm.hariIni), false,
                     ekor = {
-                        if (f.cepat == null) Row(
+                        // yang berulang tidak bisa dibagi dengan teman, dan sebaliknya
+                        if (f.cepat == null && f.teman.isEmpty() && f.dariTalangan == null) Row(
                             Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Atur pengulangan", "Set repeat"), role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
                                 .semantics(true) { contentDescription = f.pola?.teks ?: tr("Tidak berulang", "Doesn't repeat") }.padding(horizontal = 13.dp),
                             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
@@ -166,7 +167,25 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                             Ik(R.drawable.ic_plus, W.Redup, label = tr("Tambah kategori", "Add category"))
                         }
                     }) { ke(Langkah.Kategori) }
-                    Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
+                    Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, ekor = {
+                        if (f.jenis == Jenis.Keluar && f.cepat == null && f.pola == null && f.dariTalangan == null) Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                                fokus.clearFocus()
+                                if (f.total > 0) vm.lembar = Lembar.IsiTeman else vm.kabari(tr("Isi dulu jumlah yang kamu bayar", "Enter the amount you paid first"))
+                            }, Alignment.Center,
+                        ) { Ik(R.drawable.ic_users, if (f.teman.isEmpty()) W.Redup else W.Masuk, label = tr("Bayarin teman", "Paid for a friend")) }
+                    }) { ke(Langkah.Dompet) }
+                    if (f.teman.isNotEmpty()) Row(
+                        Modifier.fillMaxWidth().height(48.dp).garisBawah(W.Garis, 1.5.dp).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiTeman },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        T(tr("Talangan", "Lent"), teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
+                        val siapa = "${f.teman.joinToString { it.orang }} ${rp(f.total - f.milik)}"
+                        T(
+                            if (f.milik < 0) tr("Bagian teman melebihi jumlahnya", "Friends' share is more than the total") else tr("$siapa, bagianmu ${rp(f.milik)}", "$siapa, your share ${rp(f.milik)}"),
+                            teks(sempit(14, 15.dp), warna = if (f.milik < 0) W.Minus else W.Tinta), Modifier.weight(1f), 2,
+                        )
+                    }
                 }
                 Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
                     Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }

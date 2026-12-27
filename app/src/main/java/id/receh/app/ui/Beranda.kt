@@ -166,6 +166,7 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
                 val dicek = vm.dicek(asli.akun.id)
                 remember(asli, vm.hariIni, dicek) { asli.hariKosong(vm.hariIni, dicek) }?.let { KartuKosong(vm, it) }
             }
+            if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) KartuTalangan(vm, asli)
             Besar(keluar, Modifier.padding(top = 18.dp))
             FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(19.dp)) {
                 listOf(Triple(tr("Masuk", "Income"), masuk, W.Masuk), Triple(tr("Selisih", "Net"), masuk - keluar, if (masuk < keluar) W.Minus else W.Tinta)).forEach { (s, n, w) ->

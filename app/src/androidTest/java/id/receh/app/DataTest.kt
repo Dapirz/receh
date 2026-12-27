@@ -77,6 +77,54 @@ class DataTest {
         }
     }
 
+    @Test fun talanganSatuMakanDanUrungkan() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        fun t(orang: String, sen: Long) = Talangan(0, orang, "Makan", sen, kini, cash)
+        fun saldo() = d.buku(akun(0)).saldo[cash]
+        // makan 50 ribu, 20 ribu di antaranya untuk Andi
+        val (s, id) = d.simpanTalangan(a, null, c(b, 30_000_00, "Makan"), null, listOf(t("Andi", 20_000_00)), null)
+        assertEquals(-50_000_00L, saldo()); assertEquals(30_000_00L, d.buku(akun(0)).catatan.single().sen)
+        d.urungkanTalangan(a, null, s, id, null)
+        assertEquals(0L, saldo()); assertEquals(0, d.buku(akun(0)).talangan.size)
+        // catatan lama dibagi belakangan, lalu semuanya ternyata untuk teman
+        val lama = c(b, 50_000_00, "Makan").let { it.copy(id = d.tambah(a, it)) }
+        val bagi = d.simpanTalangan(a, lama, lama.copy(sen = 30_000_00), null, listOf(t("Andi", 20_000_00)), null)
+        assertEquals(-50_000_00L, saldo()); assertEquals(1, d.buku(akun(0)).catatan.size)
+        d.urungkanTalangan(a, lama, bagi.first, bagi.second, null); assertEquals(lama, d.buku(akun(0)).catatan.single())
+        val semua = d.simpanTalangan(a, lama, null, null, listOf(t("Andi", 50_000_00)), null)
+        assertEquals(-50_000_00L, saldo()); assertEquals(0, d.buku(akun(0)).catatan.size)
+        val utang = d.buku(akun(0)).talangan.single()
+        // ditraktir sebagian: sisanya tetap ditagih
+        val separuh = d.simpanTalangan(a, null, c(b, 30_000_00, "Traktir"), null, emptyList(), utang)
+        assertEquals(-50_000_00L, saldo()); assertEquals(20_000_00L, d.buku(akun(0)).belumBayar.single().single().sen)
+        d.urungkanTalangan(a, null, separuh.first, separuh.second, utang); assertEquals(utang, d.buku(akun(0)).talangan.single())
+        // tidak jadi dibayar: menjadi pengeluaran, saldonya tidak bergerak
+        val jadi = d.simpanTalangan(a, null, c(b, 50_000_00, "Traktir"), null, emptyList(), utang)
+        assertEquals(-50_000_00L, saldo()); assertEquals(0, d.buku(akun(0)).talangan.size)
+        d.urungkanTalangan(a, null, jadi.first, jadi.second, utang); assertEquals(1, d.buku(akun(0)).belumBayar.size)
+        d.urungkanTalangan(a, lama, null, semua.second, null); assertEquals(lama, d.buku(akun(0)).catatan.single()); assertEquals(-50_000_00L, saldo())
+    }
+
+    @Test fun talanganDibayarSebagianDanDompetnyaDigabung() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        d.tambahDompet(a, "GoPay"); val gopay = d.buku(akun(0)).dompet.last().id
+        fun buku() = d.buku(akun(0))
+        d.simpanTalangan(a, null, null, null, listOf(Talangan(0, "Andi", "Makan", 20_000_00, kini.minusDays(2), cash), Talangan(0, "andi", "Kopi", 15_000_00, kini, cash), Talangan(0, "Budi", "", 5_000_00, kini, cash)), null)
+        assertEquals(listOf(35_000_00L, 5_000_00L), buku().belumBayar.map { o -> o.sumOf { it.sen } })
+        val bayar = d.bayarTalangan(a, "ANDI", 25_000_00, gopay, kini)
+        assertEquals(listOf(10_000_00L, 5_000_00L), buku().belumBayar.map { o -> o.sumOf { it.sen } }); assertEquals("yang tersisa yang terbaru", "Kopi", buku().belumBayar[0].single().ket)
+        assertEquals(-40_000_00L, buku().saldo[cash]); assertEquals(25_000_00L, buku().saldo[gopay]); assertEquals("bukan pemasukan", 0, buku().catatan.size)
+        d.urungkanBayar(bayar); assertEquals(3, buku().talangan.size); assertEquals(0L, buku().saldo[gopay]); assertEquals(35_000_00L, buku().belumBayar[0].sumOf { it.sen })
+        assertThrows(IllegalArgumentException::class.java) { d.bayarTalangan(a, "Andi", 35_000_01, gopay, kini) }
+        d.bayarTalangan(a, "Andi", 35_000_00, gopay, kini)
+        assertThrows("masih dipakai talangan", SQLiteConstraintException::class.java) { d.hapusDompet(gopay) }
+        assertEquals(35_000_00L, buku().saldo[gopay])
+        val g = d.gabungkanDompet(gopay, cash); assertEquals(-5_000_00L, buku().saldo[cash]); assertEquals(setOf(cash), buku().talangan.flatMap { listOfNotNull(it.dompet, it.lunasKe) }.toSet())
+        d.urungkanGabung(g); assertEquals(35_000_00L, buku().saldo[gopay]); assertEquals(-40_000_00L, buku().saldo[cash])
+        val lunas = buku().talangan.first { it.ket == "Makan" }; d.belumLunas(lunas); assertEquals(15_000_00L, buku().saldo[gopay]); d.lunasLagi(lunas); assertEquals(35_000_00L, buku().saldo[gopay])
+        d.kosongkanAkun(a); assertEquals(0, buku().talangan.size)
+    }
+
     @Test fun liburYangSudahLewat() {
         val i = akun(0).id
         val id = d.mulaiLibur(i, kini.minusDays(3), kini.minusDays(1))
