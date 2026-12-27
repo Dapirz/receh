@@ -75,12 +75,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
-        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { vm.buku?.let { Aplikasi(vm, it) } } }
+        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { val b = vm.buku; if (b != null) Aplikasi(vm, b) else if (vm.gagalBuka) GagalBuka(vm) } }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
         akar.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (vm.buku == null && vm.pesan == null) return false
+                if (vm.buku == null && !vm.gagalBuka) return false
                 akar.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
@@ -140,8 +140,25 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
         Menu(vm, kaca)
     }
     LapisForm(vm, b)
-    if (vm.isian != null) Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, 62.dp)) { Pemberitahuan(vm, false) }
     LembarBawah(vm, b)
+    // di atas form dan lembar, supaya "sudah ada" dan Urungkan tetap terlihat
+    if (vm.isian != null || vm.lembar != null) Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, if (vm.lembar != null) 8.dp else 62.dp)) { Pemberitahuan(vm, false) }
+}
+
+/** Menahan sentuhan selama animasi menutup. */
+@Composable
+private fun Penahan() = Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } })
+
+@Composable
+private fun GagalBuka(vm: Vm) = Box(Modifier.fillMaxSize().background(W.Dasar).safeDrawingPadding().padding(20.dp), Alignment.Center) {
+    val pilih = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::pulihkanLangsung) }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        T(tr("Data Receh tidak bisa dibuka", "Receh's data can't be opened"), teks(20.sp, 600))
+        T(tr("Filenya tidak dihapus. Coba lagi dulu. Kalau tetap gagal, pulihkan dari cadangan, dan file yang sekarang tetap disisakan.", "The file hasn't been deleted. Try again first. If it still fails, restore a backup, and the current file is kept aside."), teks(warna = W.Redup))
+        vm.pesan?.let { T(it.teks, teks(warna = W.Minus)) }
+        Tombol(tr("Coba lagi", "Try again"), Modifier.fillMaxWidth()) { vm.muat() }
+        Tombol(tr("Pulihkan cadangan", "Restore backup"), Modifier.fillMaxWidth(), utama = false) { pilih.launch(arrayOf("*/*")) }
+    }
 }
 
 /** Form naik dari bawah saat dibuka dan turun lagi saat ditutup. */
@@ -159,7 +176,7 @@ private fun LapisForm(vm: Vm, b: Buku) {
         Box(if (vm.lembar != null || f == null) Modifier.clearAndSetSemantics { } else Modifier) {
             (f ?: terakhir)?.let { Form(vm, b, it) }
             // sentuhan saat menutup tidak boleh membuka form lagi
-            if (f == null) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } })
+            if (f == null) Penahan()
         }
     }
 }
@@ -246,6 +263,7 @@ private fun LembarBawah(vm: Vm, b: Buku) {
                     .clickable(interactionSource = null, indication = null) { }
                     .imePadding().navigationBarsPadding().animateContentSize(tween(260, easing = Halus)).then(if (terakhir is Lembar.Cari || terakhir is Lembar.PilihFoto) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
             ) { terakhir?.let { IsiLembar(vm, b, it) } }
+            if (l == null) Penahan()
         }
     }
 }

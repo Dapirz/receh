@@ -69,15 +69,15 @@ class DataTest {
         d.mulaiLibur(i, kini.minusDays(5))
         val aktif = d.buku(akun(0)).liburAktif!!
         // penyesuaian gagal: libur juga tidak boleh berakhir
-        assertThrows(SQLiteConstraintException::class.java) { d.akhiriLibur(i, aktif, kini, c(a, 1, j = Jenis.Sesuai).copy(dompet = 999)) }
+        assertThrows(SQLiteConstraintException::class.java) { d.akhiriLibur(a.akun, aktif, kini, 999, 1) }
         assertEquals(aktif, d.buku(akun(0)).liburAktif)
-        d.akhiriLibur(i, aktif, kini, c(a, -700_00, "Selesai libur", Jenis.Sesuai))
+        d.akhiriLibur(a.akun, aktif, kini, a.dompet.first().id, -700_00)
         val b = d.buku(akun(0))
         assertNull(b.liburAktif)
         assertEquals(kini.minusDays(1), b.libur.single().selesai)
         assertEquals(-700_00L, b.saldo[a.dompet.first().id])
         d.mulaiLibur(i, kini)
-        d.akhiriLibur(i, d.buku(akun(0)).liburAktif!!, kini, null)
+        d.akhiriLibur(a.akun, d.buku(akun(0)).liburAktif!!, kini, a.dompet.first().id, null)
         assertEquals("mulai dan selesai di hari yang sama tidak meninggalkan jejak", 1, d.buku(akun(0)).libur.size)
     }
 
@@ -353,7 +353,7 @@ class DataTest {
             assertEquals(d.buku(akun(0)).kategori.size, d.buku(akun(0)).kategori.map { it.jenis to it.nama }.toSet().size)
             d.simpan(i, c(d.buku(akun(0)), 200), Pola.Harian, byteArrayOf(1))
             d.mulaiLibur(i, kini.minusDays(3)); assertEquals(true, d.sedangLibur(i))
-            d.akhiriLibur(i, d.buku(akun(0)).liburAktif!!, kini, null); assertEquals(false, d.sedangLibur(i))
+            d.akhiriLibur(akun(0), d.buku(akun(0)).liburAktif!!, kini, d.buku(akun(0)).dompet.first().id, null); assertEquals(false, d.sedangLibur(i))
             val f = contoh(); val isi = bacaMoneyManager(f); hapusSementara(f)
             assertEquals(10, d.impor(akun(0), isi).baru); assertEquals(0, d.impor(akun(0), isi).baru)
             val s = java.io.File(ctx.cacheDir, "uji-inggris.db"); d.cadangkan(s)
@@ -404,5 +404,44 @@ class DataTest {
         val f = java.io.File(ctx.cacheDir, "uji-emoji.db"); d.cadangkan(f); val isi = Cadangan.periksa(ctx, f.inputStream())
         d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db"); f.delete()
         assertEquals("👨‍👩‍👧‍👦", d.buku(akun(0)).kategori.last { it.jenis == Jenis.Keluar }.ikon)
+    }
+
+    /** Alarm mencatat lewat koneksi lain selagi layar masih menampilkan data lama. */
+    @Test fun alarmDiTengahPemakaian() {
+        val layar = d.buku(akun(0)); val a = layar.akun; val cash = layar.dompet.first().id
+        d.simpan(a.id, c(layar, 50_000_00), Pola.Harian, null)
+        val aturanLayar = d.buku(a).ulang.single()
+        Data(ctx, "tes.db").use { assertEquals(1, it.catatUlang(kini.plusDays(1)).size) }
+
+        d.sesuaikan(a, cash, 200_000_00, kini.plusDays(1), "Penyesuaian")
+        assertEquals("saldo sama dengan yang diketik", 200_000_00L, d.buku(a).saldo[cash])
+        assertNull("sudah cocok", d.sesuaikan(a, cash, 200_000_00, kini.plusDays(1), "Penyesuaian"))
+
+        d.ubahJumlahAturan(aturanLayar.id, 60_000_00)
+        d.hentikan(aturanLayar.id); d.lanjutkanAturan(aturanLayar.id)
+        assertEquals("hari yang sama tidak dicatat dua kali", 0, d.catatUlang(kini.plusDays(1)).size)
+        assertEquals(60_000_00L, d.catatUlang(kini.plusDays(2)).single().sen)
+    }
+
+    @Test fun hapusDompetTidakMemunculkanImporLama() {
+        val f = contoh(); val isi = bacaMoneyManager(f); hapusSementara(f); val a = akun(0)
+        assertEquals("uid kembar dalam satu file dilewati", 10, d.impor(a, IsiLama(isi.catatan + isi.catatan.first(), isi.dompet, isi.kategori, isi.tempel, 0, 0)).baru)
+        val x = d.buku(a).dompet.first { it.nama.equals("simpanan", true) }
+        assertThrows(SQLiteConstraintException::class.java) { d.hapusDompet(x.id) }
+        d.buku(a).catatan.filter { it.dompet == x.id || it.ke == x.id }.forEach { d.hapus(a.id, it.id) }
+        val sisa = d.buku(a).catatan
+        d.hapusDompet(x.id)
+        assertEquals(false, d.buku(a).dompet.any { it.id == x.id })
+        assertEquals(0, d.impor(a, isi).baru); assertEquals(sisa, d.buku(a).catatan); assertEquals(false, d.buku(a).dompet.any { it.nama.equals("simpanan", true) })
+        d.tambahDompet(a.id, x.nama)
+    }
+
+    @Test fun databaseRusakTidakDihapus() {
+        d.tambah(akun(0).id, c(d.buku(akun(0)), 100)); d.close()
+        val f = ctx.getDatabasePath("tes.db"); val rusak = f.readBytes().also { it.fill(7, 0, 4096) }; f.writeBytes(rusak)
+        listOf("-wal", "-shm", "-journal").forEach { java.io.File(f.path + it).delete() }
+        repeat(2) { assertThrows(android.database.sqlite.SQLiteException::class.java) { Data(ctx, "tes.db").use { x -> x.akun() } } }
+        assertEquals("isinya persis sama", true, rusak.contentEquals(f.readBytes()))
+        d = Data(ctx, "tes2.db")
     }
 }

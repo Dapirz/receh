@@ -19,7 +19,6 @@ import id.receh.app.tr
 import id.receh.app.LEMBAR
 import id.receh.app.R
 import id.receh.app.lembarUntuk
-import id.receh.app.tr
 
 /** Warna tema. Dasar hitam AMOLED benar-benar #000000 supaya pikselnya mati. */
 enum class Tema(

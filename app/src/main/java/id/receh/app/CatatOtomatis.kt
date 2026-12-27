@@ -11,8 +11,8 @@ import java.time.ZoneId
 
 /** Catatan berulang di latar belakang. Aplikasi yang sedang dibuka mencatat sendiri lewat Vm. */
 object CatatOtomatis {
-    /** Diisi kalau data berubah saat aplikasinya di latar belakang, supaya layar dibaca ulang. */
-    @Volatile var berubah = false
+    /** Naik tiap kali alarm atau notifikasi mengubah data, supaya layar yang sedang terbuka dibaca ulang. */
+    val berubah = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     /** Alarm pukul 07.00 di tanggal pengulangan terdekat. Tanpa aturan berulang, tidak ada alarm sama sekali. */
     fun jadwalkan(ctx: Context, d: Data) {

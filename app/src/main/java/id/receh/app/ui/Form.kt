@@ -1,5 +1,6 @@
 package id.receh.app.ui
 
+import androidx.compose.ui.semantics.selected
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -180,8 +181,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
                         Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                     }
-                    Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap) { fokus.clearFocus(); vm.simpan(false) }
-                    if (f.id == 0L) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap) { fokus.clearFocus(); vm.simpan(true) }
+                    Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(false) }
+                    if (f.id == 0L) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
                 }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
@@ -286,7 +287,7 @@ private fun Ketik(label: String, isi: String, maks: Int, aktif: Boolean, aksi: I
             nilai,
             { v ->
                 val t = v.text.replace("\n", " ")
-                if (t.length <= maks) {
+                if (t.length <= maks || t.length < nilai.text.length) {
                     nilai = v.copy(text = t)
                     if (t != isi) ubah(t)
                 }
@@ -329,7 +330,7 @@ private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik:
                 val ya = id == dipilih
                 Row(
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else W.Naik)
-                        .clickable(role = Role.Button) { klik(id) }.padding(horizontal = 7.dp),
+                        .clickable(role = Role.RadioButton) { klik(id) }.semantics { selected = ya }.padding(horizontal = 7.dp),
                     Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
                 ) {
                     if (ikon != null) GambarKategori(ikon, 26.dp) else Ik(R.drawable.ic_wallet, if (ya) W.DiTerang else W.Tinta, 20.dp)

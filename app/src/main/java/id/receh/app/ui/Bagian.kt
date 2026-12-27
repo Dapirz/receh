@@ -1,5 +1,7 @@
 package id.receh.app.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.annotation.DrawableRes
@@ -312,6 +314,6 @@ fun Pilihan(isi: List<Pair<String, Boolean>>, m: Modifier = Modifier, klik: (Int
 @Composable
 private fun RowScope.Segmen(s: String, aktif: Boolean, klik: () -> Unit) = Box(
     Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp))
-        .clickable(role = Role.Tab, onClick = klik),
+        .clickable(role = Role.Tab, onClick = klik).semantics { selected = aktif },
     Alignment.Center,
 ) { T(s, teks(sempit(15, 16.dp), if (aktif) 600 else 500, if (aktif) W.Tinta else W.Redup), baris = 1) }

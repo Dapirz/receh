@@ -40,7 +40,11 @@ class Gabungan(
 )
 
 /** Database di HP. Kalau skema berubah: naikkan VERSI dan tulis langkahnya di onUpgrade, jangan hapus tabel. */
-class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nama, null, VERSI) {
+class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
+    ctx, nama, null, VERSI,
+    // bawaan Android menghapus file yang rusak lalu membuat yang kosong. Di sini filenya dibiarkan, dan kesalahannya sampai ke layar.
+    { android.util.Log.e("Receh", "Database rusak, filenya tidak dihapus") },
+) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -197,6 +201,10 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         writableDatabase.update("ulang", nilai("aktif" to 1, "pola" to u.pola.kode, "mulai" to u.mulai.toString(), "terakhir" to u.terakhir.toString(), "sen" to u.isi.sen), "id = ?", arrayOf("${u.id}"))
     }
 
+    /** Jumlahnya saja, supaya tanggal terakhir yang mungkin baru dimajukan alarm tidak ikut mundur. */
+    fun ubahJumlahAturan(id: Long, sen: Long) { writableDatabase.update("ulang", nilai("sen" to sen), "id = ?", arrayOf("$id")) }
+    fun lanjutkanAturan(id: Long) { writableDatabase.update("ulang", nilai("aktif" to 1), "id = ?", arrayOf("$id")) }
+
     fun hentikan(id: Long) { writableDatabase.update("ulang", nilai("aktif" to 0), "id = ?", arrayOf("$id")) }
 
     /** Urungkan aturan yang baru dibuat, berikut yang sudah telanjur dicatatnya. */
@@ -313,8 +321,16 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
         update("ulang", nilai("aktif" to 1), "id IN (${g.aturan.joinToString()})", null)
     }
 
-    /** Gagal kalau dompetnya masih dipakai catatan, dijaga oleh foreign key. Yang sudah dihapus ikut dibersihkan. */
+    /**
+     * Gagal kalau dompetnya masih dipakai catatan, dijaga oleh foreign key. Yang sudah dihapus ikut dibersihkan,
+     * kecuali yang dari impor: tandanya tetap disimpan supaya impor ulang tidak memunculkannya lagi.
+     */
     fun hapusDompet(id: Long) = writableDatabase.transaksi {
+        fun ada(syarat: String) = baca("SELECT count(*) FROM catatan WHERE (dompet = ?1 OR ke = ?1) AND $syarat", "$id") { getInt(0) }.first() > 0
+        if (ada("dihapus = 1 AND sumber_uid IS NOT NULL") && !ada("dihapus = 0") && aturan().none { it.isi.dompet == id || it.isi.ke == id }) {
+            update("dompet", nilai("arsip" to 2, "nama" to "#hapus$id"), "id = ?", arrayOf("$id"))
+            return@transaksi
+        }
         delete("catatan", "dihapus = 1 AND (dompet = ? OR ke = ?)", arrayOf("$id", "$id"))
         delete("ulang", "aktif = 0 AND (dompet = ? OR ke = ?)", arrayOf("$id", "$id"))
         delete("dompet", "id = ?", arrayOf("$id"))
@@ -352,7 +368,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
             val kategori = baca("SELECT id, jenis, nama FROM kategori WHERE akun = ?", "$a") { (getString(1) to kunciKategori(getString(2))) to getLong(0) }.toMap(HashMap())
             var urut = baca("SELECT coalesce(max(urut), 0) FROM kategori WHERE akun = ?", "$a") { getInt(0) }.first()
             for (c in isi.catatan) {
-                if (c.uid in punya) { ada++; continue }
+                if (!punya.add(c.uid)) { ada++; continue }
                 val nd = isi.dompet.getValue(c.dompet).ifEmpty { tr("Dompet", "Wallet") }
                 val d = dompet.getOrPut(nd.lowercase()) { insertOrThrow("dompet", null, nilai("akun" to a, "nama" to nd)) }
                 val k = if (c.jenis == Jenis.Sesuai) null else {
@@ -389,11 +405,24 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(ctx, nam
     fun hapusTempel(id: Long) { writableDatabase.delete("tempel", "id = ?", arrayOf("$id")) }
     fun mulaiLibur(akun: Long, tgl: LocalDate) { writableDatabase.insertOrThrow("libur", null, nilai("akun" to akun, "mulai" to tgl.toString())) }
 
-    /** Hari ini sudah mencatat lagi, jadi libur berakhir kemarin. Uang asli dicocokkan dalam transaksi yang sama. */
-    fun akhiriLibur(akun: Long, l: Libur, hariIni: LocalDate, sesuai: Catatan?) = writableDatabase.transaksi {
+    /**
+     * Samakan saldo dompet dengan uang aslinya. Selisihnya dihitung di sini, bukan dari yang tampil di layar, karena
+     * alarm bisa baru saja mencatat sesuatu. Null kalau sudah cocok.
+     */
+    fun sesuaikan(akun: Akun, dompet: Long, asli: Long, tgl: LocalDate, nama: String): Long? {
+        var id: Long? = null
+        writableDatabase.transaksi {
+            val n = asli - (buku(akun).saldo[dompet] ?: 0)
+            if (n != 0L) id = tambah(akun.id, Catatan(0, Jenis.Sesuai, tgl, n, null, dompet, null, nama, ""))
+        }
+        return id
+    }
+
+    /** Hari ini sudah mencatat lagi, jadi libur berakhir kemarin. Uang asli, kalau diisi, dicocokkan dalam transaksi yang sama. */
+    fun akhiriLibur(akun: Akun, l: Libur, hariIni: LocalDate, dompet: Long, asli: Long?) = writableDatabase.transaksi {
         if (l.mulai >= hariIni) delete("libur", "id = ?", arrayOf("${l.id}"))
         else update("libur", nilai("selesai" to hariIni.minusDays(1).toString()), "id = ?", arrayOf("${l.id}"))
-        if (sesuai != null) tambah(akun, sesuai)
+        if (asli != null) sesuaikan(akun, dompet, asli, hariIni, tr("Selesai libur", "End of holiday"))
     }
 
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =

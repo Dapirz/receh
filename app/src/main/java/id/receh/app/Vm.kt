@@ -2,11 +2,13 @@ package id.receh.app
 
 import android.app.Application
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import id.receh.app.ui.Tema
 import id.receh.app.ui.W
@@ -14,6 +16,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,7 +52,9 @@ data class Isian(
     val foto: Long? = null,
     /** Foto yang belum disimpan, sudah dikecilkan. */
     val fotoBaru: ByteArray? = null,
-) {
+    /** Penanda form, supaya foto yang selesai belakangan tidak masuk ke form lain. */
+    val form: Long = System.nanoTime(),
+) : java.io.Serializable {
     val adaFoto get() = foto != null || fotoBaru != null
     val total get() = dasar + sen
     val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else kategori != null
@@ -123,7 +128,7 @@ enum class Jangka(private val id: String, private val en: String) {
 
 class Pesan(val teks: String, val urungkan: (() -> Unit)?)
 
-class Vm(app: Application) : AndroidViewModel(app) {
+class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     private val setelan = setelan(app)
     private var data: Data
     private val io = Dispatchers.IO.limitedParallelism(1)
@@ -146,14 +151,38 @@ class Vm(app: Application) : AndroidViewModel(app) {
     var pakaiLembaran by mutableStateOf(false)
     var pengingat by mutableStateOf(Pengingat.jam(app)); private set
     var cadanganTerakhir by mutableStateOf(setelan.getString("cadangan", null)?.let(LocalDate::parse)); private set
+    var memuatFoto by mutableStateOf(false); private set
+    /** Database tidak bisa dibuka sama sekali. */
+    var gagalBuka by mutableStateOf(false); private set
     private var sibuk = false
+    private var otomatis: List<Catatan> = emptyList()
 
     init {
         Bahasa.muat(app)
         data = Data(app)
         W.tema = Tema.entries.firstOrNull { it.name == setelan.getString("tema", null) } ?: Tema.Hitam
         Pengingat.jadwalkan(app)
-        jalankan { bersihkanFoto() }
+        // isian yang belum disimpan tetap ada kalau Android menutup Receh, misalnya saat kamera terbuka
+        simpanan.get<Bundle>("layar")?.let { s ->
+            runCatching {
+                @Suppress("DEPRECATION")
+                isian = s.getSerializable("isian") as Isian?
+                tab = Tab.entries[s.getInt("tab")]
+            }
+        }
+        simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal) } }
+        muat()
+        viewModelScope.launch { CatatOtomatis.berubah.drop(1).collect { jalankan(tunggu = true) { } } }
+    }
+
+    fun muat() = jalankan {
+        try {
+            bersihkanFoto()
+            // sisa pemeriksaan cadangan yang dibatalkan
+            getApplication<Application>().cacheDir.listFiles { f -> f.name.startsWith("masuk") }?.forEach { it.delete() }
+        } catch (e: Exception) {
+            Log.e("Receh", "Gagal bersih-bersih", e)
+        }
     }
 
     fun pilihTema(t: Tema) {
@@ -163,31 +192,46 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     fun pilihBahasa(kode: String?) = Bahasa.pilih(getApplication(), kode)
 
-    /** Tulis ke database lalu baca ulang. [sesudah] hanya dipanggil kalau berhasil. */
-    private fun jalankan(sesudah: () -> Unit = {}, tulis: Data.() -> Unit) {
-        if (sibuk) return
-        sibuk = true
+    /** Untuk Urungkan: menunggu giliran, karena pesannya sudah telanjur ditutup. */
+    private fun urung(tulis: Data.() -> Unit) = jalankan(tunggu = true, tulis = tulis)
+
+    /** Tulis ke database lalu baca ulang. [sesudah] hanya dipanggil kalau berhasil. Tanpa [tunggu], ketukan ganda diabaikan. */
+    private fun jalankan(sesudah: () -> Unit = {}, tunggu: Boolean = false, tulis: Data.() -> Unit) {
+        if (sibuk && !tunggu) return
         viewModelScope.launch {
+            while (sibuk) delay(20)
+            sibuk = true
+            var tertulis = false
             try {
-                val oto: List<Catatan>
+                var oto = emptyList<Catatan>()
                 val (a, b) = withContext(io) {
                     data.tulis()
-                    oto = data.catatUlang(LocalDate.now())
-                    CatatOtomatis.jadwalkan(getApplication(), data)
-                    CatatOtomatis.berubah = false
+                    tertulis = true
+                    // kalau yang berulang gagal, yang barusan disimpan tetap tersimpan
+                    try {
+                        oto = data.catatUlang(LocalDate.now())
+                        CatatOtomatis.jadwalkan(getApplication(), data)
+                    } catch (e: Exception) {
+                        Log.e("Receh", "Gagal mencatat yang berulang", e)
+                    }
                     val semua = data.akun()
                     val dipilih = setelan.getLong("akun", 0)
                     semua to data.buku((semua.firstOrNull { it.first.id == dipilih } ?: semua.first()).first)
                 }
                 akun = a
                 buku = b
+                gagalBuka = false
+                otomatis = oto
+                // lebih dulu, supaya Urungkan milik tindakan pengguna tidak tertimpa
+                if (oto.isNotEmpty()) beri(if (oto.size == 1) CatatOtomatis.teks(oto[0], data) else tr("${oto.size} catatan berulang tercatat", "${oto.size} recurring entries added")) { urung { oto.forEach { batalkan(it.id) } } }
                 sesudah()
-                if (oto.isNotEmpty()) beri(if (oto.size == 1) CatatOtomatis.teks(oto[0], data) else tr("${oto.size} catatan berulang tercatat", "${oto.size} recurring entries added")) { jalankan { oto.forEach { batalkan(it.id) } } }
             } catch (e: GagalBaca) {
                 beri(e.message!!)
             } catch (e: Exception) {
                 Log.e("Receh", "Gagal menulis atau membaca data", e)
-                beri(tr("Gagal, datanya tidak berubah. Coba lagi.", "That failed, nothing was changed. Try again."))
+                if (buku == null) gagalBuka = true
+                else if (tertulis) beri(tr("Sudah tersimpan, tapi layarnya gagal dimuat. Buka ulang Receh.", "Saved, but the screen couldn't refresh. Reopen Receh."))
+                else beri(tr("Gagal, datanya tidak berubah. Coba lagi.", "That failed, nothing was changed. Try again."))
             } finally {
                 sibuk = false
             }
@@ -207,8 +251,8 @@ class Vm(app: Application) : AndroidViewModel(app) {
         if (baru != hariIni) {
             if (bulan == YearMonth.from(hariIni)) bulan = YearMonth.from(baru)
             hariIni = baru
-            jalankan { }
-        } else if (CatatOtomatis.berubah) jalankan { }
+            jalankan(tunggu = true) { }
+        }
     }
 
     /** Rentang yang sedang ditampilkan di Statistik. */
@@ -243,7 +287,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     fun simpan(lagi: Boolean) {
         val b = buku ?: return
-        val f = isian?.takeIf { it.siap } ?: return
+        val f = isian?.takeIf { it.siap && !memuatFoto } ?: return
         val c = f.catatan()
         val a = b.akun.id
         // tanggal yang belum datang: hanya dijadwalkan
@@ -251,28 +295,31 @@ class Vm(app: Application) : AndroidViewModel(app) {
             var id = 0L
             return jalankan({
                 if (lagi) isian = Isian(tgl = hariIni, jenis = c.jenis) else tutupIsian(null)
-                beri(tr("Dijadwalkan mulai ${c.tgl.teks(hariIni)}", "Scheduled from ${c.tgl.teks(hariIni)}")) { jalankan { batalkanAturan(id) } }
+                beri(tr("Dijadwalkan mulai ${c.tgl.teks(hariIni)}", "Scheduled from ${c.tgl.teks(hariIni)}")) { urung { batalkanAturan(id) } }
             }) { id = buatAturan(a, c, f.pola, c.tgl.minusDays(1)) }
         }
         lateinit var s: Catatan
         if (f.id != 0L) {
-            val lama = b.catatan.first { it.id == f.id }
-            val aturan = b.aturan(lama)
+            val lama = b.catatan.firstOrNull { it.id == f.id } ?: return sudahTiada()
+            var aturanLama: Ulang? = null
             jalankan({
+                val ikut = otomatis.filter { it.ulang == s.ulang }
                 tutupIsian(c)
                 beri(tr("Perubahan tersimpan", "Changes saved")) {
-                    jalankan {
-                        if (aturan != null) aturUlang(aturan) else if (f.pola != null) batalkanAturan(s.ulang!!, s.id)
+                    urung {
+                        ikut.forEach { batalkan(it.id) }
+                        val u = aturanLama
+                        if (u != null) aturUlang(u) else if (f.pola != null) batalkanAturan(s.ulang!!, s.id)
                         ubah(a, lama)
                     }
                 }
-            }) { s = simpan(a, c.copy(ulang = c.ulang ?: lama.ulang.takeIf { f.pola == null }), f.pola, f.fotoBaru) }
+            }) { aturanLama = aturan(a).firstOrNull { it.id == lama.ulang }; s = simpan(a, c.copy(ulang = c.ulang ?: lama.ulang.takeIf { f.pola == null }), f.pola, f.fotoBaru) }
         } else {
             jalankan({
                 if (lagi) isian = Isian(tgl = c.tgl, jenis = c.jenis) else tutupIsian(c)
                 val minus = c.jenis != Jenis.Masuk && (buku?.saldo?.get(c.dompet) ?: 0) < 0
                 val pesan = if (minus) tr("${b.namaDompet(c.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(c.dompet)} is now negative, check Balance") else tr("Tersimpan ${rp(c.sen)}", "Saved ${rp(c.sen)}") + if (f.pola != null) ", ${f.pola.teks.lowercase()}" else ""
-                beri(pesan) { jalankan { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
+                beri(pesan) { urung { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
             }) { s = simpan(a, c, f.pola, f.fotoBaru) }
         }
     }
@@ -291,17 +338,23 @@ class Vm(app: Application) : AndroidViewModel(app) {
         isian = isian?.let { it.copy(pola = p, tgl = if (p == null) minOf(it.tgl, hariIni) else it.tgl) }
     }
 
-    fun ubahAturan(u: Ulang, sen: Long) = jalankan({ lembar = Lembar.DaftarUlang; beri(tr("Berlaku mulai ${u.berikut.teks(hariIni)}", "Applies from ${u.berikut.teks(hariIni)}")) { jalankan { aturUlang(u) } } }) { aturUlang(u.copy(isi = u.isi.copy(sen = sen))) }
-    fun hentikan(u: Ulang) = jalankan({ lembar = null; beri(tr("Pengulangan dihentikan", "Recurring entry stopped")) { jalankan { aturUlang(u) } } }) { hentikan(u.id) }
+    fun ubahAturan(u: Ulang, sen: Long) = jalankan({ lembar = Lembar.DaftarUlang; beri(tr("Berlaku mulai ${u.berikut.teks(hariIni)}", "Applies from ${u.berikut.teks(hariIni)}")) { urung { ubahJumlahAturan(u.id, u.isi.sen) } } }) { ubahJumlahAturan(u.id, sen) }
+    fun hentikan(u: Ulang) = jalankan({ lembar = null; beri(tr("Pengulangan dihentikan", "Recurring entry stopped")) { urung { lanjutkanAturan(u.id) } } }) { hentikan(u.id) }
 
     fun ambilFoto(u: Uri) {
+        val form = isian?.form ?: return
+        memuatFoto = true
         viewModelScope.launch {
             try {
                 val b = withContext(Dispatchers.IO) { kecilkanFoto(getApplication(), u) }
-                isian = isian?.copy(fotoBaru = b)
+                isian = isian?.let { if (it.form == form) it.copy(fotoBaru = b) else it }
             } catch (e: GagalBaca) {
                 beri(e.message!!)
+            } catch (e: Exception) {
+                Log.e("Receh", "Foto gagal dibaca", e)
+                beri(tr("Foto itu tidak bisa dibuka.", "That photo can't be opened."))
             } finally {
+                memuatFoto = false
                 withContext(Dispatchers.IO) { fotoKamera(getApplication()).delete() }
             }
         }
@@ -311,22 +364,23 @@ class Vm(app: Application) : AndroidViewModel(app) {
     fun kabari(teks: String) = beri(teks)
     suspend fun foto(id: Long): ByteArray? = withContext(io) { data.foto(id) }
 
+    /** Misalnya dibatalkan lewat notifikasi selagi formnya terbuka. */
+    private fun sudahTiada() { isian = null; lembar = null; beri(tr("Catatan itu sudah dihapus", "That entry was already deleted")) }
+
     fun hapus(id: Long) {
         val b = buku ?: return
-        val c = b.catatan.first { it.id == id }
+        val c = b.catatan.firstOrNull { it.id == id } ?: return sudahTiada()
         jalankan({
             isian = null
             lembar = null
-            beri(tr("Terhapus ${rp(c.sen)}", "Deleted ${rp(c.sen)}") + if (b.aturan(c) != null) tr(", pengulangannya tetap jalan", ", it will still repeat") else "") { jalankan { hapus(b.akun.id, id, false) } }
+            beri(tr("Terhapus ${rp(c.sen)}", "Deleted ${rp(c.sen)}") + if (b.aturan(c) != null) tr(", pengulangannya tetap jalan", ", it will still repeat") else "") { urung { hapus(b.akun.id, id, false) } }
         }) { hapus(b.akun.id, id) }
     }
 
-    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null) }
+    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null, form = System.nanoTime()) }
 
     fun pilihAkun(id: Long) {
-        setelan.edit().putLong("akun", id).apply()
-        saring = Saring()
-        jalankan({ lembar = null; rincian = null; pesan = null }) { }
+        jalankan({ saring = Saring(); lembar = null; rincian = null; pesan = null }) { setelan.edit().putLong("akun", id).apply() }
     }
 
     fun tambahAkun() {
@@ -354,7 +408,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     fun sembunyikanDompet(d: Dompet, ya: Boolean) = jalankan({
         lembar = null
-        beri(if (ya) tr("${d.nama} disembunyikan", "${d.nama} hidden") else tr("${d.nama} muncul lagi", "${d.nama} is back")) { jalankan { sembunyikanDompet(d.id, !ya) } }
+        beri(if (ya) tr("${d.nama} disembunyikan", "${d.nama} hidden") else tr("${d.nama} muncul lagi", "${d.nama} is back")) { urung { sembunyikanDompet(d.id, !ya) } }
     }) { sembunyikanDompet(d.id, ya) }
 
     fun gabungkanDompet(dari: Dompet, ke: Dompet) {
@@ -362,7 +416,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
         jalankan({
             lembar = null
             saring = saring.copy(dompet = saring.dompet - dari.id)
-            beri(tr("${dari.nama} digabung ke ${ke.nama}", "${dari.nama} merged into ${ke.nama}")) { jalankan { urungkanGabung(g) } }
+            beri(tr("${dari.nama} digabung ke ${ke.nama}", "${dari.nama} merged into ${ke.nama}")) { urung { urungkanGabung(g) } }
         }) { g = gabungkanDompet(dari.id, ke.id) }
     }
 
@@ -370,18 +424,14 @@ class Vm(app: Application) : AndroidViewModel(app) {
     fun simpanTempel(lama: Tempel?, teks: String) = teks.trim().let { t -> if (t.isNotEmpty()) jalankan({ lembar = null }) { simpanTempel(buku!!.akun.id, lama?.id ?: 0, t) } }
     fun hapusTempel(t: Tempel) = jalankan({ lembar = null }) { hapusTempel(t.id) }
 
-    private fun selisih(d: Dompet, asli: Long, nama: String): Catatan? {
-        val n = asli - (buku!!.saldo[d.id] ?: 0)
-        return if (n == 0L) null else Catatan(0, Jenis.Sesuai, hariIni, n, null, d.id, null, nama, "")
-    }
-
     fun sesuaikan(d: Dompet, asli: Long) {
         val b = buku ?: return
         val pertama = b.catatan.none { it.jenis == Jenis.Sesuai && it.dompet == d.id }
-        val c = selisih(d, asli, if (pertama) tr("Saldo awal", "Opening balance") else tr("Penyesuaian", "Adjustment"))
-        if (c == null) { lembar = null; return beri(tr("Sudah cocok", "Already matches")) }
-        var id = 0L
-        jalankan({ lembar = null; beri(tr("Saldo ${d.nama} disesuaikan", "${d.nama} balance adjusted")) { jalankan { hapus(b.akun.id, id) } } }) { id = tambah(b.akun.id, c) }
+        var id: Long? = null
+        jalankan({
+            lembar = null
+            id?.let { n -> beri(tr("Saldo ${d.nama} disesuaikan", "${d.nama} balance adjusted")) { urung { hapus(b.akun.id, n) } } } ?: beri(tr("Sudah cocok", "Already matches"))
+        }) { id = sesuaikan(b.akun, d.id, asli, hariIni, if (pertama) tr("Saldo awal", "Opening balance") else tr("Penyesuaian", "Adjustment")) }
     }
 
     fun mulaiLibur() = buku!!.akun.id.let { a -> jalankan { mulaiLibur(a, hariIni) } }
@@ -389,8 +439,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
     fun akhiriLibur(asli: Long?) {
         val b = buku ?: return
         val l = b.liburAktif ?: return
-        val c = asli?.let { selisih(b.dompetAktif.first(), it, tr("Selesai libur", "End of holiday")) }
-        jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }) { akhiriLibur(b.akun.id, l, hariIni, c) }
+        jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }) { akhiriLibur(b.akun, l, hariIni, b.dompetAktif.first().id, asli) }
     }
 
     fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String) {
@@ -447,10 +496,21 @@ class Vm(app: Application) : AndroidViewModel(app) {
         jalankan({ lembar = Lembar.Pulihkan(isi!!) }) { isi = Cadangan.periksa(getApplication(), masukan(u)) }
     }
 
+    /** Dari layar gagal buka: periksa dan pulihkan sekaligus. Data yang rusak disisakan oleh [Cadangan.pulihkan]. */
+    fun pulihkanLangsung(u: Uri) = jalankan({ beri(tr("Data dipulihkan", "Data restored")) }) {
+        val c = Cadangan.periksa(getApplication(), masukan(u))
+        close()
+        try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
+    }
+
     fun pulihkan(c: IsiCadangan) {
         lembar = null
         rincian = null
-        jalankan({ beri(tr("Data dipulihkan", "Data restored")) }) {
+        jalankan({
+            saring = Saring()
+            // notifikasi lama menunjuk nomor catatan dari data sebelumnya
+            getApplication<Application>().getSystemService(android.app.NotificationManager::class.java).cancelAll()
+            beri(tr("Data dipulihkan", "Data restored")) }) {
             close()
             try { Cadangan.pulihkan(getApplication(), c) } finally { data = Data(getApplication()) }
         }

@@ -1,15 +1,10 @@
 package id.receh.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,12 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.*
@@ -93,9 +86,9 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
     val tombol = Modifier.padding(top = 14.dp).fillMaxWidth()
     when (l) {
         is Lembar.Hari -> {
-            val isi = remember(b, l.tgl) { b.bulan(YearMonth.from(l.tgl)).filter { it.tgl == l.tgl && it.jenis != Jenis.Sesuai } }
+            val isi = remember(b, l.tgl, vm.saring) { b.bulan(YearMonth.from(l.tgl)).filter { it.tgl == l.tgl && it.jenis != Jenis.Sesuai && (!vm.saring.aktif || vm.saring.cocok(it)) } }
             Kepala(vm, l.tgl.teks(vm.hariIni))
-            Penjelasan(tr("Keluar ${rp(isi.jumlah(Jenis.Keluar))}", "Spent ${rp(isi.jumlah(Jenis.Keluar))}"))
+            Penjelasan(tr("Keluar ${rp(isi.jumlah(Jenis.Keluar))}", "Spent ${rp(isi.jumlah(Jenis.Keluar))}") + if (vm.saring.aktif) tr(", sesuai filter", ", filtered") else "")
             Spacer(Modifier.height(14.dp))
             if (isi.isEmpty()) Kosong(if (b.sedangLibur(l.tgl, vm.hariIni)) tr("Hari libur, tidak dicatat", "Holiday, not recorded") else tr("Tidak ada catatan", "No entries")) else Tumpukan(b, isi, vm::buka)
             Row(tombol, Arrangement.spacedBy(9.dp)) {

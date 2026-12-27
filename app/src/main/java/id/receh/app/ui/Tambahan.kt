@@ -209,7 +209,8 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
     val fokus = LocalFocusManager.current
     var c by remember { mutableStateOf(awal) }
     var buka by remember { mutableIntStateOf(-1) }
-    val hasil = remember(b, c) { c.hasil(b) }
+    val temuan by produceState<List<Catatan>?>(null, b, c) { value = withContext(Dispatchers.Default) { c.hasil(b) } }
+    val hasil = temuan.orEmpty()
     val kini = vm.hariIni
     val bln = YearMonth.from(kini)
     val periode = listOf(
@@ -246,6 +247,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
     T(
         when {
             c.kosong -> tr("Ketik atau pilih filter untuk mencari di semua bulan.", "Type or pick a filter to search all months.")
+            temuan == null -> ""
             hasil.isEmpty() -> tr("Tidak ditemukan", "Nothing found")
             else -> ringkas(hasil)
         },

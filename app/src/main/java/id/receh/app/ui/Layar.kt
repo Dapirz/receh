@@ -16,21 +16,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -94,6 +88,9 @@ fun Statistik(vm: Vm, b: Buku) {
     ) { id -> b.kategori(id)?.let { Rincian(vm, b, it) } ?: RingkasanStatistik(vm, b, daftar) }
 }
 
+/** Dihitung sekali per rentang, bukan tiap bingkai animasi. [pita]: warna lembaran dan jumlahnya. */
+private data class Kelompok(val kategori: Kategori, val n: Int, val jumlah: Long, val pita: List<Pair<Int, Float>>)
+
 @Composable
 private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
     val ctx = LocalContext.current
@@ -101,8 +98,12 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
     val sebutan = if (masuk) tr("pemasukan", "income") else tr("pengeluaran", "spending")
     val isi = isiRentang(vm, b, vm.statistik)
     val semua = isi.sumOf { it.sen }
-    val kelompok = remember(isi) { isi.groupBy { it.kategori }.mapNotNull { (k, c) -> b.kategori(k)?.let { it to c } }.sortedByDescending { it.second.sumOf { c -> c.sen } } }
-    val maks = kelompok.firstOrNull()?.second?.sumOf { it.sen } ?: 1
+    val kelompok = remember(isi) {
+        isi.groupBy { it.kategori }.mapNotNull { (k, c) ->
+            b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }) }
+        }.sortedByDescending { it.jumlah }
+    }
+    val maks = kelompok.firstOrNull()?.jumlah ?: 1
     LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item("atas") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -116,13 +117,12 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
             }
             val atas = kelompok.firstOrNull()
             T(
-                if (atas == null) tr("Belum ada $sebutan", "No $sebutan yet") else tr("${atas.first.nama} paling besar, ${(maks * 100 + semua / 2) / semua}% dari $sebutan", "${atas.first.nama} is the largest, ${(maks * 100 + semua / 2) / semua}% of $sebutan"),
+                if (atas == null) tr("Belum ada $sebutan", "No $sebutan yet") else tr("${atas.kategori.nama} paling besar, ${(maks * 100 + semua / 2) / semua}% dari $sebutan", "${atas.kategori.nama} is the largest, ${(maks * 100 + semua / 2) / semua}% of $sebutan"),
                 angka(27.sp, 700), Modifier.padding(top = 16.dp),
             )
             T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
         }
-        items(kelompok, key = { it.first.id }) { (k, c) ->
-            val jumlah = c.sumOf { it.sen }
+        items(kelompok, key = { it.kategori.id }) { (k, n, jumlah, pita) ->
             val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
             Row(
                 Modifier.animateItem().padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.rincian = k.id }.padding(vertical = 4.dp),
@@ -133,13 +133,13 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             T(k.nama, teks(15.sp, 600), Modifier.weight(1f, false), 1)
-                            T(tr("${c.size} kali", "${c.size}x"), teks(13.sp, warna = W.Redup), baris = 1)
+                            T(tr("$n kali", "${n}x"), teks(13.sp, warna = W.Redup), baris = 1)
                         }
                         T(rp(jumlah), angka(), baris = 1)
                     }
                     Row(Modifier.padding(top = 6.dp).fillMaxWidth(lebar).height(20.dp), Arrangement.spacedBy(2.dp)) {
-                        c.groupBy { lembarUntuk(it.sen) }.toSortedMap().forEach { (w, a) ->
-                            Box(Modifier.weight(a.sumOf { it.sen }.toFloat()).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f))
+                        pita.forEach { (w, a) ->
+                            Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f))
                         }
                     }
                 }
@@ -288,7 +288,7 @@ fun DaftarAkun(vm: Vm, b: Buku, latar: Color) {
   vm.akun.forEach { (a, n) ->
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(latar)
-            .clickable(role = Role.RadioButton) { if (a.id == b.akun.id) vm.lembar = null else vm.pilihAkun(a.id) }.padding(horizontal = 14.dp),
+            .clickable(role = Role.RadioButton) { if (a.id == b.akun.id) vm.lembar = null else vm.pilihAkun(a.id) }.semantics { selected = a.id == b.akun.id }.padding(horizontal = 14.dp),
         Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
     ) {
         Huruf(a, 40)

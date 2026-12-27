@@ -29,19 +29,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.*
 import id.receh.app.R
-import java.time.LocalDate
 import java.time.YearMonth
 
 /** Ruang di bawah daftar supaya baris terakhir tidak tertutup menu. */
@@ -162,10 +154,10 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
                 Tombol(tr("Akhiri", "End")) { vm.lembar = Lembar.AkhiriLibur }
             }
             Besar(keluar, Modifier.padding(top = 18.dp))
-            Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-                T(tr("Masuk", "Income"), teks(warna = W.Redup)); T(rp(masuk), angka(15.sp, 600, W.Masuk), baris = 1)
-                Spacer(Modifier.width(12.dp))
-                T(tr("Selisih", "Net"), teks(warna = W.Redup)); T(rp(masuk - keluar), angka(15.sp, 600, if (masuk < keluar) W.Minus else W.Tinta), baris = 1)
+            FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(19.dp)) {
+                listOf(Triple(tr("Masuk", "Income"), masuk, W.Masuk), Triple(tr("Selisih", "Net"), masuk - keluar, if (masuk < keluar) W.Minus else W.Tinta)).forEach { (s, n, w) ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) { T(s, teks(warna = W.Redup)); T(rp(n), angka(15.sp, 600, w), baris = 1) }
+                }
             }
         }
         when (vm.tampilan) {
@@ -266,7 +258,7 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
                     Arrangement.SpaceBetween, Alignment.CenterHorizontally,
                 ) {
                     T("$d", angka(13.sp, 500, if (lewat) W.Tinta else W.Mati))
-                    if (v > 0) T(ribuan(v), angka(15.sp, 600), baris = 1)
+                    if (v > 0) T(ribuan(v), angka(sempit(15, 16.dp), 600), baris = 1)
                 }
             }
         }

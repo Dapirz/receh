@@ -20,7 +20,6 @@ class HitunganTest {
         val b = buku(listOf(c(Jenis.Sesuai, 100_000), c(Jenis.Masuk, 500_000), c(Jenis.Keluar, 75_000), c(Jenis.Transfer, 200_000, ke = 2), c(Jenis.Sesuai, -5_000)))
         assertEquals(320_000_00L, b.saldo[1])
         assertEquals(200_000_00L, b.saldo[2])
-        assertEquals("penyesuaian tidak dihitung", 3, b.terlihat)
     }
 
     @Test fun `tanpa data tidak ada saran`() {

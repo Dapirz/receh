@@ -56,7 +56,6 @@ class Buku(
     /** Yang bisa dipilih. Dompet tersembunyi yang ternyata berisi uang muncul lagi, supaya tidak ada saldo yang hilang dari pandangan. */
     val dompetAktif = dompet.filter { !it.arsip || saldo[it.id] != 0L }
     val dompetSembunyi = dompet - dompetAktif.toSet()
-    val terlihat = catatan.count { it.jenis != Jenis.Sesuai }
     val pertama: LocalDate? = awal ?: catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
     val liburAktif = libur.firstOrNull { it.selesai == null }
 
@@ -94,7 +93,7 @@ fun saran(catatan: List<Catatan>, jenis: Jenis, ketikan: String, maks: Int = 5):
     val q = ketikan.trim().lowercase()
     if (q.isEmpty()) return emptyList()
     return catatan.asSequence()
-        .filter { it.jenis == jenis && it.nama.isNotBlank() }
+        .filter { it.jenis == jenis && it.nama.contains(q, true) }
         .groupBy { it.nama.trim().lowercase() }
         .filterKeys { q in it && it != q }
         .entries

@@ -1,5 +1,6 @@
 package id.receh.app
 
+import kotlinx.coroutines.flow.update
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -71,17 +72,20 @@ class TerimaAlarm : BroadcastReceiver() {
                 Data(ctx).use { d ->
                     if (i.action == BATALKAN) {
                         d.batalkan(i.getLongExtra("id", 0))
-                        CatatOtomatis.berubah = true
+                        CatatOtomatis.berubah.update { it + 1 }
                         ctx.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("no", 0))
                         return@use
                     }
                     val baru = d.catatUlang(java.time.LocalDate.now())
-                    if (baru.isNotEmpty()) CatatOtomatis.berubah = true
+                    if (baru.isNotEmpty()) CatatOtomatis.berubah.update { it + 1 }
                     CatatOtomatis.beriTahu(ctx, baru, d)
                     CatatOtomatis.jadwalkan(ctx, d)
                     // selama libur tidak mengganggu
                     if (i.action == INGATKAN && Pengingat.jam(ctx) != null && !d.sedangLibur(setelan(ctx).getLong("akun", 0))) Pengingat.tampilkan(ctx, d.jumlahHariIni(setelan(ctx).getLong("akun", 0), java.time.LocalDate.now()))
                 }
+            } catch (e: Exception) {
+                // dicoba lagi saat Receh dibuka
+                android.util.Log.e("Receh", "Alarm gagal", e)
             } finally {
                 tunggu.finish()
             }
