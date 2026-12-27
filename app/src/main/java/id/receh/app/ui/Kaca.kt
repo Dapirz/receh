@@ -74,8 +74,9 @@ fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(
 ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
 
 /**
- * Menu bawah. Pada [Kaca.Bening], selama disentuh atau berpindah, penanda tabnya menjadi tetesan kaca yang membiaskan
- * ikon di bawahnya, dan bisa diseret ke tab lain. Saat diam tetesannya tidak digambar, supaya ringan.
+ * Menu bawah. Penanda tabnya bisa diseret di semua pilihan kaca. Pada [Kaca.Bening],
+ * selama disentuh atau berpindah, penandanya menjadi tetesan kaca yang membiaskan
+ * ikon di bawahnya. Saat diam tetesannya tidak digambar, supaya ringan.
  */
 @Composable
 fun Menu(vm: Vm, kaca: LayerBackdrop?) {
@@ -90,7 +91,7 @@ fun Menu(vm: Vm, kaca: LayerBackdrop?) {
         if (bening) launch { tekan.animateTo(1f, tween(110)); tekan.animateTo(0f, tween(320, 90)) }
         posisi.animateTo(ke, spring(.78f, 420f))
     }
-    val seret = if (!bening) Modifier else Modifier.pointerInput(vm) {
+    val seret = Modifier.pointerInput(vm) {
         awaitEachGesture {
             val awal = awaitFirstDown(false, PointerEventPass.Initial)
             var geser = false

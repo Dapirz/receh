@@ -341,7 +341,7 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     }
     Judul("Liquid glass")
     T(when (vm.kaca) {
-        Kaca.Bening -> tr("Menu bawah dan tombol tambah bening seperti kaca. Tab di menu bisa diseret.", "The bottom menu and add button look like clear glass. You can drag between tabs.")
+        Kaca.Bening -> tr("Menu bawah dan tombol tambah bening seperti kaca.", "The bottom menu and add button look like clear glass.")
         Kaca.Buram -> tr("Hanya menu bawah yang memakai kaca, dan isinya lebih samar.", "Only the bottom menu is glass, and what's behind it is more blurred.")
         Kaca.Mati -> tr("Menu bawah polos. Paling ringan untuk HP.", "The bottom menu is solid. Lightest on your phone.")
     }, teks(warna = W.Redup), Modifier.padding(top = 2.dp))
