@@ -11,3 +11,13 @@ kunci/
 
 # APK lama, mockup, dan riwayat lama. Hanya di komputer ini
 arsip/
+
+# Cadangan dan ekspor Receh, kunci, dan salinan riwayat, di mana pun ditaruh
+*.db
+*.db-*
+*.csv
+*.p12
+*.jks
+*.keystore
+*.bundle
+*.aab
