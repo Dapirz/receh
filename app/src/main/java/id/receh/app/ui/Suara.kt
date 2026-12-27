@@ -74,6 +74,7 @@ fun TombolSuara(vm: Vm) {
     ) { Ik(R.drawable.ic_microphone, W.Tinta, 23.dp, tr("Catat lewat suara", "Add by voice")) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IsiCepat(vm: Vm, b: Buku) {
     val bicara = LocalSuara.current
@@ -81,12 +82,18 @@ fun IsiCepat(vm: Vm, b: Buku) {
     var ketikan by remember { mutableStateOf("") }
     fun tambah() { if (ketikan.isNotBlank()) { fokus.clearFocus(); vm.dengar(ketikan); ketikan = "" } }
     val isi = vm.cepat
+    val gulir = rememberScrollState()
+    var banyak by remember { mutableIntStateOf(isi.size) }
+    // yang baru ditambahkan ada di bawah
+    LaunchedEffect(isi.size) { if (isi.size > banyak) gulir.animateScrollTo(Int.MAX_VALUE); banyak = isi.size }
+    // selama mengetik hanya yang perlu, supaya muat di atas keyboard dan ketikannya tidak tertinggal saat menyimpan
+    val mengetik = WindowInsets.isImeVisible || ketikan.isNotBlank()
     if (!vm.suaraDisetujui) T(
         tr("Suaramu diubah jadi teks oleh Google dan bisa dikirim ke server mereka. Receh sendiri tetap tidak punya akses internet. Kalau tidak mau, ketik saja.", "Google turns your voice into text and may send it to their servers. Receh itself still has no internet access. If you'd rather not, just type."),
         teks(warna = W.Redup),
     ) else if (isi.isEmpty()) T(tr("Sebut beberapa sekaligus: sarapan nasi uduk 15 ribu pakai cash, parkir 2 ribu.", "Say several at once: coffee 18 thousand with cash, parking 2 thousand."), teks(warna = W.Redup))
     if (vm.terdengar.isNotEmpty()) T("“${vm.terdengar}”", teks(13.sp, warna = W.Redup), Modifier.padding(top = 4.dp), 3)
-    Column(Modifier.padding(top = 8.dp).heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.padding(top = 8.dp).heightIn(max = if (mengetik) 200.dp else 300.dp).verticalScroll(gulir)) {
         isi.forEachIndexed { i, f ->
             val k = b.kategori(f.kategori)
             Row(
@@ -109,16 +116,16 @@ fun IsiCepat(vm: Vm, b: Buku) {
         }
     }
     Kotak(ketikan, tr("Ketik: kopi 18rb, parkir 2rb", "Type: coffee 18k, parking 2k"), false, selesai = ::tambah) { ketikan = it.take(400) }
-    Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    if (!mengetik) Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         T(tr("Bahasa suara", "Voice language"), teks(14.sp, warna = W.Redup), Modifier.weight(.7f), 2)
         Pilihan(listOf("Indonesia" to !vm.suaraInggris, "English" to vm.suaraInggris), Modifier.weight(1f)) { vm.pilihSuara(it == 1) }
     }
     Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
-        if (ketikan.isNotBlank()) Tombol(tr("Tambahkan", "Add"), Modifier.weight(1f), isi.isEmpty(), latar = W.Dasar) { tambah() }
+        if (ketikan.isNotBlank()) Tombol(tr("Tambahkan", "Add"), Modifier.weight(1f)) { tambah() }
         else Tombol(if (isi.isEmpty()) tr("Bicara", "Speak") else tr("Bicara lagi", "Speak again"), Modifier.weight(1f), isi.isEmpty(), ikon = R.drawable.ic_microphone, latar = W.Dasar, keterangan = tr("Bicara", "Speak")) { bicara() }
     }
     val kurang = isi.count { !it.siap }
-    if (isi.isNotEmpty()) Tombol(
+    if (isi.isNotEmpty() && !mengetik) Tombol(
         if (kurang > 0) tr("Lengkapi $kurang catatan dulu", if (kurang == 1) "Complete 1 entry first" else "Complete $kurang entries first")
         else tr("Simpan ${isi.size} catatan", if (isi.size == 1) "Save 1 entry" else "Save ${isi.size} entries"),
         Modifier.padding(top = 9.dp).fillMaxWidth(),
