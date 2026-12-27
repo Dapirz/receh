@@ -63,13 +63,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import id.receh.app.ui.*
 import kotlin.math.abs
 
@@ -122,11 +117,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.Dasar)) {
-    val kaca = rememberLayerBackdrop()
+    val lapis = rememberLayerBackdrop()
+    val kaca = if (vm.kaca) lapis else null
     BackHandler(vm.tab != Tab.Catatan) { vm.tab = Tab.Catatan }
     // yang tertutup form atau lembar tidak ikut dibaca TalkBack
     val tertutup = if (vm.isian != null || vm.lembar != null) Modifier.clearAndSetSemantics { } else Modifier
-    Box(tertutup.fillMaxSize().layerBackdrop(kaca).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).then(if (vm.tab == Tab.Statistik) Modifier.geser(vm) else Modifier)) {
+    Box(tertutup.fillMaxSize().then(if (kaca != null) Modifier.layerBackdrop(kaca) else Modifier).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).then(if (vm.tab == Tab.Statistik) Modifier.geser(vm) else Modifier)) {
         AnimatedContent(
             vm.tab,
             transitionSpec = {
@@ -147,10 +143,7 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp).background(Brush.verticalGradient(0f to Color.Transparent, .55f to W.Dasar)))
     Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), horizontalAlignment = Alignment.End) {
         AnimatedVisibility(vm.tab == Tab.Catatan, enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
-            Box(
-                Modifier.padding(bottom = 12.dp).shadow(12.dp, CircleShape).size(62.dp).clip(CircleShape).background(W.Terang).clickable(onClickLabel = tr("Tambah catatan", "Add entry"), role = Role.Button) { vm.baru() },
-                Alignment.Center,
-            ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
+            TombolTambah(vm, kaca)
         }
         Pemberitahuan(vm, true)
         Menu(vm, kaca)
@@ -204,34 +197,6 @@ private fun Modifier.geser(vm: Vm) = pointerInput(vm) {
         onDragStart = { x = 0f },
         onDragEnd = { if (abs(x) > 70.dp.toPx()) vm.geserBulan(if (x < 0) 1 else -1) },
     ) { _, d -> x += d }
-}
-
-@Composable
-private fun Menu(vm: Vm, kaca: LayerBackdrop) = Row(
-    Modifier.fillMaxWidth().height(68.dp).drawBackdrop(
-        backdrop = kaca,
-        shape = { RoundedCornerShape(34.dp) },
-        effects = { vibrancy(); blur(9.dp.toPx()); lens(16.dp.toPx(), 30.dp.toPx()) },
-        onDrawSurface = { drawRect(W.Atas.copy(.6f)) },
-    ).padding(6.dp).pil(vm.tab.ordinal, Tab.entries.size, W.Tinta.copy(.10f), 28.dp),
-) {
-    Tab.entries.forEach { t ->
-        val ya = t == vm.tab
-        val ikon = when (t) {
-            Tab.Catatan -> if (ya) R.drawable.ic_receipt_fill else R.drawable.ic_receipt
-            Tab.Statistik -> if (ya) R.drawable.ic_chart_bar_horizontal_fill else R.drawable.ic_chart_bar_horizontal
-            Tab.Saldo -> if (ya) R.drawable.ic_wallet_fill else R.drawable.ic_wallet
-            Tab.Lainnya -> if (ya) R.drawable.ic_dots_three_fill else R.drawable.ic_dots_three
-        }
-        Column(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(28.dp))
-                .clickable(role = Role.Tab) { vm.tab = t; vm.rincian = null }.semantics { selected = ya },
-            Arrangement.Center, Alignment.CenterHorizontally,
-        ) {
-            Ik(ikon, if (ya) W.Tinta else W.Redup)
-            T(t.judul, teks(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
-        }
-    }
 }
 
 @Composable

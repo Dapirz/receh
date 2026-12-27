@@ -1,0 +1,7 @@
+This folder contains the backdrop library from AndroidLiquidGlass by Kyant0
+(https://github.com/Kyant0/AndroidLiquidGlass), licensed under the Apache License 2.0.
+See LICENSE in this folder.
+
+It was copied from Artefact, Copyright (c) 2026 Chethan616, which adapted the library and
+added files of its own. Artefact's changes are licensed under MIT OR Apache-2.0; they are
+used here under the Apache License 2.0.

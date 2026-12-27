@@ -1,52 +1,81 @@
+<div align="center">
+
 # Receh
 
-Pencatat uang pribadi untuk Android. Urutan mencatatnya mengikuti kebiasaan di Money Manager, tampilannya memakai warna lembaran rupiah. Semua data ada di HP, tanpa izin internet.
+**A money tracker that looks like the money in your wallet.**
 
-## Susunan
+*Receh* is Indonesian for small change, the kind that disappears without you noticing.
 
-| File | Isi |
-|---|---|
-| `Model.kt` | Data dan semua hitungan (saldo, saran, rata-rata, format rupiah), tanpa Android |
-| `Data.kt` | Database SQLite. Uang disimpan sebagai bilangan bulat sen |
-| `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
-| `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
-| `Pengingat.kt` | Alarm harian dan notifikasi |
-| `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
-| `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
-| `Foto.kt` | Mengecilkan foto sebelum disimpan |
-| `Bahasa.kt` | Pilihan bahasa (bawaannya ikut HP), `tr("teks", "text")` untuk semua teks di layar |
-| `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
-| `ui/` | Layar, form, lembar bawah, tema |
-| `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0) |
+[Bahasa Indonesia](README.id.md) · [Download](../../releases/latest) · [Technical notes](docs/CATATAN-TEKNIS.md)
 
-## Aturan yang gampang terlupa
+<img src="docs/gambar/sampul.webp" alt="The Receh home screen in the light, AMOLED black and custom green themes" width="760">
 
-- Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
-- Penyesuaian saldo mengubah saldo, tapi tidak dihitung sebagai pemasukan atau pengeluaran.
-- Impor mengenali catatan dari `sumber_uid`, jadi aman diulang. Catatan yang dihapus hanya ditandai (`dihapus = 1`) supaya tidak muncul lagi saat impor ulang.
-- Dari Money Manager hanya jenis 0 (masuk), 1 (keluar), dan 7 (penyesuaian) dalam rupiah yang dibaca. Sisanya dihitung dan dilaporkan, tidak ditebak.
-- `contoh.sqlite` di `androidTest/assets` berisi data palsu. Jangan pernah memasukkan cadangan asli ke git.
-- Pengingat memakai alarm persis, karena yang tidak persis boleh mundur sampai satu jam. Selama mode libur pengingat diam.
-- Catatan berulang dicatat oleh alarm pukul 07.00 atau saat aplikasi dibuka, mana yang lebih dulu, dengan tanggal aslinya. Tidak bergantung pada notifikasi atau mode libur.
-- Tanggal berulang selalu dihitung dari `mulai`, bukan dari catatan terakhir, supaya tanggal 31 tidak bergeser permanen ke 28.
-- Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
-- Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
-- `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
-- Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
-- `kategori.ikon` berisi kunci dari `IKON`, atau langsung emoji pilihan pengguna. Emoji digambar oleh huruf di HP, jadi tampilannya beda tiap merek.
-- Warna baru ditulis lewat `W`, dan harus cocok di tema terang juga. Tulisan di atas lembaran uang pakai `W.DiUang`. Keterbacaan semua warna sendiri dijaga oleh tes.
-- Database yang rusak tidak pernah dihapus otomatis: layar gagal buka menawarkan coba lagi atau pulihkan cadangan.
-- Yang bergantung pada saldo atau aturan berulang dihitung di `Data`, bukan dari isi layar, karena alarm bisa mencatat selagi aplikasi terbuka.
-- Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.
-- Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus atau mengosongkan akun membuang isinya dan tidak bisa diurungkan. Akun yang dikosongkan kembali ke dompet dan kategori awal, dan boleh diimpori file yang sama lagi.
-- Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
-- `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
-- Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.
+</div>
 
-## Perintah
+Every entry takes the colour of a rupiah banknote. Red is Rp 100,000, blue is Rp 50,000, green is Rp 20,000. Scroll through a month and you can see where the big notes went before you read a single number.
 
-    ./gradlew :app:testDebugUnitTest
-    ./gradlew :app:assembleDebugAndroidTest   # lalu adb install dan am instrument, supaya data uji tidak terhapus
-    ./gradlew :app:assembleRelease
+## No internet permission
 
-Lisensi ikon dan huruf ada di `lisensi/`.
+Receh can't send your data anywhere, because it never asks Android for internet access. There is no account to create, no ads and no tracking. Your entries live in one file on your phone, and you decide where the backup goes.
+
+## What it looks like
+
+| Add an entry | Calendar | Stats |
+|:---:|:---:|:---:|
+| <img src="docs/gambar/catat.webp" alt="Entry form with banknote buttons" width="230"> | <img src="docs/gambar/kalender.webp" alt="Calendar with each day coloured by spending" width="230"> | <img src="docs/gambar/statistik.webp" alt="Spending by category" width="230"> |
+| Type the amount, or tap banknotes to add them up. | Each day is coloured by how much you spent. | See which category eats the most. |
+
+| Balance | Your own colour |
+|:---:|:---:|
+| <img src="docs/gambar/saldo.webp" alt="Wallet balances in the light theme" width="230"> | <img src="docs/gambar/warna.webp" alt="Custom colour sheet with the random daily option" width="230"> |
+| Cash and savings kept apart. Wrong balance? Adjust it. | Pick a colour, or let it change every day. |
+
+## What it can do
+
+- **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
+- **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
+- **Recurring entries** for rent, subscriptions and anything else that comes back.
+- **Up to five accounts**, each with its own entries, wallets and balance.
+- **Search and filter** by wallet, category, period or amount.
+- **Photos** of receipts, stored with the entry and included in backups.
+- **Undo** after saving, editing or deleting an entry.
+- **Backup, restore and CSV export** for spreadsheets.
+- **Themes:** AMOLED black by default, plus teal, midnight blue, wine, light and your own.
+- **Liquid glass** on the bottom menu and add button. You can turn it off.
+- **English and Indonesian**, following your phone.
+
+The APK is about 3 MB.
+
+## Coming from Money Manager?
+
+Receh reads Money Manager backups (`.sqlite`), and the entry form follows the same order, so your habits carry over. Go to **More > Move from Money Manager**. You can import the same file again without creating duplicates.
+
+Only income, expenses and balance adjustments in rupiah are imported. Anything skipped is counted and shown to you.
+
+## Install
+
+1. Download the APK from [Releases](../../releases/latest).
+2. Open it on your phone and allow the install when Android asks.
+
+You need Android 12 or newer. Receh works in rupiah only.
+
+## Build it yourself
+
+You need JDK 17 or newer and the Android SDK (platform 37).
+
+```
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+```
+
+The debug build installs next to the real app with separate data. Code comments and the [technical notes](docs/CATATAN-TEKNIS.md) are in Indonesian.
+
+## Licence
+
+Receh is free software under the [GPL-3.0](LICENSE). It also includes:
+
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant (Apache 2.0), as adapted by [Artefact](https://github.com/ArtefactApp/Artefact), in `backdrop/`
+- [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft and [Phosphor Icons](https://phosphoricons.com) (MIT)
+- The Anybody and Onest typefaces (SIL OFL 1.1)
+
+Their licences are in `lisensi/` and `backdrop/LICENSE`. Receh is not affiliated with Money Manager or its makers. The entries in the screenshots are made up.

@@ -215,6 +215,7 @@ class HitunganTest {
             assertEquals(a, acak.hari(kini.plusDays(i))); assertEquals(Latar.Terang, a.latar); assertEquals(.5f, a.pekat)
         }
         assertEquals("tanpa acak tidak berubah", WarnaSendiri(), WarnaSendiri().hari(kini))
+        assertTrue("tanggal HP yang ngaco", acak.hari(LocalDate.of(1960, 5, 5)).rona in 0f..360f)
         assertEquals("nama tema lama tetap dikenali", listOf("Hitam", "Petrol", "BiruMalam", "Anggur", "Terang"), Tema.bawaan.map { it.nama })
     }
 }

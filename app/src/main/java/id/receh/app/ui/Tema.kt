@@ -55,7 +55,7 @@ enum class Latar(private val id: String, private val en: String) {
 /** Warna pilihan pengguna. [rona] 0 sampai 360, [pekat] 0 sampai 1. */
 data class WarnaSendiri(val rona: Float = 265f, val pekat: Float = .7f, val latar: Latar = Latar.Hitam, val acak: Boolean = false) {
     /** Kalau [acak], ronanya ditentukan tanggal: sama sepanjang hari, dan lompat 137,5 derajat tiap ganti hari supaya selalu beda jauh dari kemarin. */
-    fun hari(tgl: LocalDate) = if (acak) copy(rona = (tgl.toEpochDay() * 137.508 % 360).toFloat()) else this
+    fun hari(tgl: LocalDate) = if (acak) copy(rona = (tgl.toEpochDay() * 137.508).mod(360.0).toFloat()) else this
 
     /** Terang tiap bagian dikunci, jadi keterbacaannya sama untuk warna apa pun. */
     fun tema(nama: String = NAMA, id: String = "Warna sendiri", en: String = "Custom colour"): Tema {

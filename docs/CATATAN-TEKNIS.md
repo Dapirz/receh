@@ -1,0 +1,50 @@
+# Catatan teknis Receh
+
+## Susunan
+
+| File | Isi |
+|---|---|
+| `Model.kt` | Data dan semua hitungan (saldo, saran, rata-rata, format rupiah), tanpa Android |
+| `Data.kt` | Database SQLite. Uang disimpan sebagai bilangan bulat sen |
+| `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
+| `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
+| `Pengingat.kt` | Alarm harian dan notifikasi |
+| `Ulang.kt` | Pola berulang, filter, dan pencarian, tanpa Android |
+| `CatatOtomatis.kt` | Mencatat yang berulang di latar belakang dan notifikasinya |
+| `Foto.kt` | Mengecilkan foto sebelum disimpan |
+| `Bahasa.kt` | Pilihan bahasa (bawaannya ikut HP), `tr("teks", "text")` untuk semua teks di layar |
+| `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
+| `ui/` | Layar, form, lembar bawah, tema |
+| `ui/Kaca.kt` | Menu bawah dan tombol tambah, dengan atau tanpa efek kaca |
+| `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0), disalin dari Artefact. Lihat `backdrop/NOTICE` |
+
+## Aturan yang gampang terlupa
+
+- Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
+- Penyesuaian saldo mengubah saldo, tapi tidak dihitung sebagai pemasukan atau pengeluaran.
+- Impor mengenali catatan dari `sumber_uid`, jadi aman diulang. Catatan yang dihapus hanya ditandai (`dihapus = 1`) supaya tidak muncul lagi saat impor ulang.
+- Dari Money Manager hanya jenis 0 (masuk), 1 (keluar), dan 7 (penyesuaian) dalam rupiah yang dibaca. Sisanya dihitung dan dilaporkan, tidak ditebak.
+- `contoh.sqlite` di `androidTest/assets` berisi data palsu. Jangan pernah memasukkan cadangan asli ke git.
+- Pengingat memakai alarm persis, karena yang tidak persis boleh mundur sampai satu jam. Selama mode libur pengingat diam.
+- Catatan berulang dicatat oleh alarm pukul 07.00 atau saat aplikasi dibuka, mana yang lebih dulu, dengan tanggal aslinya. Tidak bergantung pada notifikasi atau mode libur.
+- Tanggal berulang selalu dihitung dari `mulai`, bukan dari catatan terakhir, supaya tanggal 31 tidak bergeser permanen ke 28.
+- Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
+- Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
+- `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
+- Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
+- `kategori.ikon` berisi kunci dari `IKON`, atau langsung emoji pilihan pengguna. Emoji digambar oleh huruf di HP, jadi tampilannya beda tiap merek.
+- Warna baru ditulis lewat `W`, dan harus cocok di tema terang juga. Tulisan di atas lembaran uang pakai `W.DiUang`. Keterbacaan semua warna sendiri dijaga oleh tes.
+- Database yang rusak tidak pernah dihapus otomatis: layar gagal buka menawarkan coba lagi atau pulihkan cadangan.
+- Yang bergantung pada saldo atau aturan berulang dihitung di `Data`, bukan dari isi layar, karena alarm bisa mencatat selagi aplikasi terbuka.
+- Semua teks yang dilihat pengguna ditulis lewat `tr(...)`. Nama tabel, kunci setelan, dan nilai di database tidak boleh lewat `tr`. Nama kategori awal ikut bahasa saat akun dibuat, sesudah itu milik pengguna.
+- Akun mulai dari satu, paling banyak lima (`MAKS_AKUN`). Menghapus atau mengosongkan akun membuang isinya dan tidak bisa diurungkan. Akun yang dikosongkan kembali ke dompet dan kategori awal, dan boleh diimpori file yang sama lagi.
+- Kalau skema berubah, naikkan `VERSI` di `Data.kt` dan tulis langkahnya di `onUpgrade`.
+- `kunci/` berisi kunci tanda tangan dan tidak ikut git. Tanpa itu, versi baru tidak bisa dipasang di atas versi lama.
+- Versi debug memakai ID `id.receh.app.uji`, jadi datanya terpisah dari aplikasi asli.
+
+## Perintah
+
+    ./gradlew :app:testDebugUnitTest
+    ./gradlew :app:assembleDebugAndroidTest   # lalu adb install dan am instrument, supaya data uji tidak terhapus
+    ./gradlew :app:assembleRelease
+

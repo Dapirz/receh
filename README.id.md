@@ -1,0 +1,81 @@
+<div align="center">
+
+# Receh
+
+**Pencatat uang yang warnanya kayak isi dompetmu.**
+
+Dinamai dari uang kecil yang suka hilang tanpa terasa.
+
+[English](README.md) · [Unduh](../../releases/latest) · [Catatan teknis](docs/CATATAN-TEKNIS.md)
+
+<img src="docs/gambar/sampul.webp" alt="Layar utama Receh dalam tema terang, hitam AMOLED, dan hijau pilihan sendiri" width="760">
+
+</div>
+
+Tiap catatan memakai warna lembaran rupiah. Merah untuk seratus ribuan, biru lima puluh ribuan, hijau dua puluh ribuan. Gulir sebulan ke belakang, dan kamu langsung kelihatan uang besarnya lari ke mana, sebelum sempat baca angkanya.
+
+## Tanpa izin internet
+
+Receh tidak bisa mengirim datamu ke mana pun, karena memang tidak pernah meminta akses internet ke Android. Tidak perlu daftar, tidak ada iklan, tidak ada pelacak. Catatanmu ada di satu file di HP, dan kamu sendiri yang menentukan cadangannya ditaruh di mana.
+
+## Tampilannya
+
+| Mencatat | Kalender | Statistik |
+|:---:|:---:|:---:|
+| <img src="docs/gambar/catat.webp" alt="Form catatan dengan tombol lembaran uang" width="230"> | <img src="docs/gambar/kalender.webp" alt="Kalender berwarna sesuai pengeluaran harian" width="230"> | <img src="docs/gambar/statistik.webp" alt="Pengeluaran per kategori" width="230"> |
+| Ketik jumlahnya, atau tekan lembaran uangnya. | Warna tiap hari sesuai besarnya pengeluaran. | Kelihatan kategori mana yang paling boros. |
+
+| Saldo | Warna sendiri |
+|:---:|:---:|
+| <img src="docs/gambar/saldo.webp" alt="Saldo dompet dalam tema terang" width="230"> | <img src="docs/gambar/warna.webp" alt="Pengaturan warna sendiri dengan pilihan acak tiap hari" width="230"> |
+| Uang tunai dan simpanan terpisah. Selisih? Sesuaikan. | Pilih warnanya, atau biarkan berganti tiap hari. |
+
+## Bisa apa saja
+
+- **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
+- **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
+- **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
+- **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
+- **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.
+- **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
+- **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
+- **Cadangkan, pulihkan, dan ekspor CSV** untuk dibuka di Excel.
+- **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.
+- **Liquid glass** di menu bawah dan tombol tambah. Bisa dimatikan.
+- **Bahasa Indonesia dan Inggris**, mengikuti bahasa HP.
+
+Ukuran APK-nya sekitar 3 MB.
+
+## Pindah dari Money Manager?
+
+Receh bisa membaca cadangan Money Manager (`.sqlite`), dan urutan mencatatnya sama, jadi kebiasaanmu tidak perlu berubah. Buka **Lainnya > Pindah dari Money Manager**. File yang sama boleh diimpor lagi tanpa membuat catatan ganda.
+
+Yang diimpor hanya pemasukan, pengeluaran, dan penyesuaian saldo dalam rupiah. Yang dilewati dihitung dan ditampilkan.
+
+## Pasang
+
+1. Unduh APK dari [Releases](../../releases/latest).
+2. Buka di HP, lalu izinkan pemasangan saat Android bertanya.
+
+Butuh Android 12 ke atas. Receh hanya memakai rupiah.
+
+## Build sendiri
+
+Butuh JDK 17 ke atas dan Android SDK (platform 37).
+
+```
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+```
+
+Versi debug terpasang berdampingan dengan aplikasi asli, datanya terpisah. Aturan kodenya ada di [catatan teknis](docs/CATATAN-TEKNIS.md).
+
+## Lisensi
+
+Receh adalah perangkat lunak bebas berlisensi [GPL-3.0](LICENSE). Di dalamnya ada juga:
+
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) dari Kyant (Apache 2.0), versi yang disesuaikan oleh [Artefact](https://github.com/ArtefactApp/Artefact), di `backdrop/`
+- [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) dari Microsoft dan [Phosphor Icons](https://phosphoricons.com) (MIT)
+- Huruf Anybody dan Onest (SIL OFL 1.1)
+
+Lisensinya ada di `lisensi/` dan `backdrop/LICENSE`. Receh tidak berafiliasi dengan Money Manager atau pembuatnya. Catatan di tangkapan layar hanya contoh.

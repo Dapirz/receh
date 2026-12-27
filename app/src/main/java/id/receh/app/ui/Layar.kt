@@ -339,6 +339,9 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
             }
         }
     }
+    Judul("Liquid glass")
+    T(tr("Menu bawah dan tombol tambah tembus pandang seperti kaca. Matikan kalau HP terasa berat.", "The bottom menu and add button look like clear glass. Turn it off if your phone feels slow."), teks(warna = W.Redup), Modifier.padding(top = 2.dp))
+    Pilihan(listOf(tr("Nyala", "On") to vm.kaca, tr("Mati", "Off") to !vm.kaca), Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihKaca(it == 0) }
     Judul("Bahasa / Language")
     val kode = listOf(null, "id", "en")
     Pilihan(listOf(tr("Ikuti HP", "Phone"), "Indonesia", "English").mapIndexed { i, s -> s to (kode[i] == Bahasa.pilihan) }, Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.pilihBahasa(kode[it]) }
@@ -349,7 +352,7 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     Judul("Data")
     BagianData(vm, b)
     Judul(tr("Dibuat dengan", "Made with"))
-    T(tr("Ikon Fluent Emoji dari Microsoft (MIT) dan Phosphor Icons (MIT). Huruf Anybody dan Onest (OFL). Efek kaca dari AndroidLiquidGlass oleh Kyant (Apache 2.0).", "Fluent Emoji icons by Microsoft (MIT) and Phosphor Icons (MIT). Anybody and Onest typefaces (OFL). Glass effect from AndroidLiquidGlass by Kyant (Apache 2.0)."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
+    T(tr("Ikon Fluent Emoji dari Microsoft (MIT) dan Phosphor Icons (MIT). Huruf Anybody dan Onest (OFL). Efek kaca dari AndroidLiquidGlass oleh Kyant (Apache 2.0), lewat Artefact oleh Chethan616.", "Fluent Emoji icons by Microsoft (MIT) and Phosphor Icons (MIT). Anybody and Onest typefaces (OFL). Glass effect from AndroidLiquidGlass by Kyant (Apache 2.0), via Artefact by Chethan616."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
 }
 
 @Composable
