@@ -119,8 +119,8 @@ class HitunganTest {
         val b = buku(listOf(c(Jenis.Keluar, 15_000, "Sate; \"pedas\""), c(Jenis.Masuk, 1, "=1+1", kat = null).copy(sen = 17_133_33)))
         val baris = keCsv(b).lines()
         assertTrue(baris[0].startsWith("\uFEFFTanggal;"))
-        assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000", baris[1])
-        assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33"))
+        assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000;\"\"", baris[1])
+        assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33;\"\""))
     }
 
     private fun d(s: String) = LocalDate.parse(s)
@@ -246,7 +246,26 @@ class HitunganTest {
     @Test fun `csv memuat talangan di kedua tanggalnya`() {
         val baris = keCsv(bukuTalangan(listOf(c(Jenis.Keluar, 30_000, "Makan")), listOf(utang(1, "Andi", 20_000, kini.minusDays(2), kini.plusDays(1))))).trim().lines()
         assertEquals(4, baris.size)
-        assertEquals("2026-12-24;Talangan;\"\";\"Cash\";\"\";\"Andi\";\"Makan\";20000", baris[1])
-        assertEquals("2026-12-27;Talangan dibayar;\"\";\"\";\"Simpanan\";\"Andi\";\"Makan\";20000", baris[3])
+        assertEquals("2026-12-24;Talangan;\"\";\"Cash\";\"\";\"Andi\";\"Makan\";20000;\"\"", baris[1])
+        assertEquals("2026-12-27;Talangan dibayar;\"\";\"\";\"Simpanan\";\"Andi\";\"Makan\";20000;\"\"", baris[3])
+    }
+
+    @Test fun `tag dihitung disaring dan dicari`() {
+        val b = buku(listOf(c(Jenis.Keluar, 10, "Bensin", d("2026-11-30")).copy(tag = listOf("Jogja")), c(Jenis.Keluar, 20, "Gudeg").copy(tag = listOf("Jogja", "Kuliner")), c(Jenis.Keluar, 5, "Kopi")))
+        assertEquals(mapOf("Jogja" to 30_00L, "Kuliner" to 20_00L), b.tag.mapValues { it.value.jumlah(Jenis.Keluar) })
+        assertEquals(2, b.saring(Saring(tag = setOf("Jogja"))).catatan.size)
+        assertEquals("saldo tidak ikut tersaring", setOf("Jogja", "Kuliner"), b.saring(Saring(tag = setOf("Kuliner"))).tag.keys)
+        assertEquals(listOf("Gudeg"), Cari(tag = setOf("Jogja"), dari = d("2026-12-01")).hasil(b).map { it.nama })
+        assertEquals(2, Cari(q = "#jogja").hasil(b).size); assertFalse(Cari(tag = setOf("Jogja")).kosong)
+        assertTrue(keCsv(b).lines()[2].endsWith(";20;\"Jogja, Kuliner\""))
+    }
+
+    @Test fun `nama tag dirapikan dan tidak dobel`() {
+        assertEquals("Liburan Jogja", rapikanTag("  #Liburan   Jogja, ")); assertEquals("", rapikanTag(" # ")); assertEquals("a b", rapikanTag("a\nb"))
+        assertEquals(MAKS_TAG, rapikanTag("x".repeat(50)).length)
+        val b = buku(listOf(c(Jenis.Keluar, 10).copy(tag = listOf("Jogja"))))
+        assertEquals("Jogja", b.cariTag("#jogja ")); assertEquals("Solo", b.cariTag("Solo")); assertEquals(null, b.cariTag(" "))
+        val f = Isian(tgl = kini, sen = 100, dompet = 1, kategori = 1, tag = listOf("Jogja"))
+        assertEquals(listOf("Jogja"), f.catatan().tag); assertEquals("transfer tanpa tag", emptyList<String>(), f.copy(jenis = Jenis.Transfer, ke = 2).catatan().tag)
     }
 }

@@ -76,10 +76,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
-        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { val b = vm.buku; if (b != null) CompositionLocalProvider(LocalSuara provides rememberSuara(vm)) { Aplikasi(vm, b) } else if (vm.gagalBuka) GagalBuka(vm) } }
+        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { Terkunci(vm) { val b = vm.buku; if (b != null) CompositionLocalProvider(LocalSuara provides rememberSuara(vm)) { Aplikasi(vm, b) } else if (vm.gagalBuka) GagalBuka(vm) } } }
         // Vm harus sudah dibuat di sini: snapshotFlow tidak boleh menulis state, sedangkan Vm mengisi tema saat dibuat
         val v = vm
-        lifecycleScope.launch { snapshotFlow { W.tema to (v.lembar != null) }.collect { (t, lembar) -> warnaiJendela(t, lembar) } }
+        lifecycleScope.launch { snapshotFlow { v.pakaiKunci }.collect(::samarkan) }
+        lifecycleScope.launch { snapshotFlow { W.tema to (v.lembar != null && !v.terkunci) }.collect { (t, lembar) -> warnaiJendela(t, lembar) } }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
         akar.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -98,9 +99,20 @@ class MainActivity : ComponentActivity() {
         splashScreen.setSplashScreenTheme(if (t.cerah) R.style.Receh_Terang else R.style.Receh)
     }
 
+    /** Isi Receh tidak ikut terlihat di daftar aplikasi terbaru selama kuncinya dipakai. */
+    private fun samarkan(ya: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!ya)
+        else if (ya) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.kembali()
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) vm.cadangkanOtomatis()
+        if (!isChangingConfigurations) { vm.ditinggal(); vm.cadangkanOtomatis() }
     }
 
     override fun onNewIntent(intent: Intent) {

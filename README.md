@@ -59,8 +59,10 @@ If a friend pays part of it, the rest stays on the list. If it turns out to be y
 - **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
-- **Search and filter** by wallet, category, period or amount.
+- **Search and filter** by wallet, category, tag, period or amount.
+- **Tags** to total one trip or event, even across categories.
 - **Photos** of receipts, stored with the entry and included in backups.
+- **App lock** with a PIN, fingerprint or face, if you turn it on. It locks the screen only, not the backup file.
 - **Undo** after saving, editing or deleting an entry.
 - **Automatic backup** to one file in `Download/Receh`, if you turn it on. You can also back up by hand, restore, and export CSV for spreadsheets.
 - **Themes:** AMOLED black by default, plus teal, midnight blue, wine, light and your own.

@@ -59,8 +59,10 @@ Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau akhirnya kamu trakt
 - **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
-- **Cari dan filter** menurut dompet, kategori, waktu, atau jumlah.
+- **Cari dan filter** menurut dompet, kategori, tag, waktu, atau jumlah.
+- **Tag** untuk menjumlahkan satu liburan atau acara, walau kategorinya beda-beda.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
+- **Kunci aplikasi** dengan PIN, sidik jari, atau wajah, kalau kamu nyalakan. Yang dikunci hanya layarnya, bukan file cadangannya.
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
 - **Cadangan otomatis** ke satu file di `Download/Receh`, kalau kamu nyalakan. Bisa juga cadangkan sendiri, pulihkan, dan ekspor CSV untuk Excel.
 - **Tema:** bawaannya hitam AMOLED, ditambah petrol, biru malam, anggur, terang, dan warnamu sendiri.

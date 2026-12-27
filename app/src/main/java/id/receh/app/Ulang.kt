@@ -44,14 +44,15 @@ data class Ulang(val id: Long, val pola: Pola, val mulai: LocalDate, val terakhi
 }
 
 /** Filter layar Catatan. Kosong berarti semua. */
-data class Saring(val kategori: Set<Long> = emptySet(), val dompet: Set<Long> = emptySet()) {
-    val aktif get() = kategori.isNotEmpty() || dompet.isNotEmpty()
-    fun cocok(c: Catatan) = (kategori.isEmpty() || c.kategori in kategori) && (dompet.isEmpty() || c.dompet in dompet || c.ke in dompet)
+data class Saring(val kategori: Set<Long> = emptySet(), val dompet: Set<Long> = emptySet(), val tag: Set<String> = emptySet()) {
+    val aktif get() = kategori.isNotEmpty() || dompet.isNotEmpty() || tag.isNotEmpty()
+    fun cocok(c: Catatan) = (kategori.isEmpty() || c.kategori in kategori) && (dompet.isEmpty() || c.dompet in dompet || c.ke in dompet) && (tag.isEmpty() || c.tag.any { it in tag })
 }
 
 data class Cari(
     val q: String = "", val dari: LocalDate? = null, val sampai: LocalDate? = null,
     val dompet: Set<Long> = emptySet(), val kategori: Set<Long> = emptySet(), val min: Long? = null, val maks: Long? = null,
+    val tag: Set<String> = emptySet(),
 ) {
     val kosong get() = copy(q = q.trim()) == Cari()
     fun hasil(b: Buku): List<Catatan> {
@@ -59,9 +60,9 @@ data class Cari(
         val k = q.trim()
         return b.catatan.filter { c ->
             c.jenis != Jenis.Sesuai && (dari == null || c.tgl >= dari) && (sampai == null || c.tgl <= sampai) &&
-                Saring(kategori, dompet).cocok(c) &&
+                Saring(kategori, dompet, tag).cocok(c) &&
                 (min == null || c.sen >= min) && (maks == null || c.sen <= maks) &&
-                (k.isEmpty() || "${b.judul(c)} ${c.ket} ${b.tempat(c)}".contains(k, true))
+                (k.isEmpty() || "${b.judul(c)} ${c.ket} ${b.tempat(c)} ${c.tag.joinToString(" ") { "#$it" }}".contains(k, true))
         }
     }
 }

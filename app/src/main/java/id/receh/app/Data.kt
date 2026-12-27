@@ -60,6 +60,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         versi3(db)
         versi4(db)
         versi6(db)
+        versi7(db)
         buatAkun(db, tr("Akun 1", "Account 1"), WARNA_AKUN[0])
     }
 
@@ -110,6 +111,13 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         // lebih dulu, karena membuang akun juga membuang talangannya
         if (lama < 6) versi6(db)
         if (lama < 5) versi5(db)
+        if (lama < 7) versi7(db)
+    }
+
+    /** Tag satu catatan, dipisah baris baru. Hanya ada selama dipakai, jadi tidak perlu tabel sendiri. */
+    private fun versi7(db: SQLiteDatabase) = listOf("catatan", "ulang").forEach { t ->
+        val ada = db.rawQuery("SELECT 1 FROM pragma_table_info('$t') WHERE name = 'tag'", null).use { it.count > 0 }
+        if (!ada) db.execSQL("ALTER TABLE $t ADD COLUMN tag TEXT NOT NULL DEFAULT ''")
     }
 
     private fun versi6(db: SQLiteDatabase) = db.execSQL(
@@ -145,8 +153,8 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
             akun,
             baca("SELECT id, nama, arsip FROM dompet WHERE akun = ? AND arsip < 2 ORDER BY id", id) { Dompet(getLong(0), getString(1), getInt(2) == 1) },
             baca("SELECT id, jenis, nama, ikon, arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) { Kategori(getLong(0), Jenis.dari(getString(1)), getString(2), getString(3), getInt(4) == 1) },
-            baca("SELECT id, jenis, tgl, sen, kategori, dompet, ke, nama, ket, ulang, foto FROM catatan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", id) {
-                Catatan(getLong(0), Jenis.dari(getString(1)), LocalDate.parse(getString(2)), getLong(3), angka(4), getLong(5), angka(6), getString(7), getString(8), angka(9), angka(10))
+            baca("SELECT id, jenis, tgl, sen, kategori, dompet, ke, nama, ket, ulang, foto, tag FROM catatan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", id) {
+                Catatan(getLong(0), Jenis.dari(getString(1)), LocalDate.parse(getString(2)), getLong(3), angka(4), getLong(5), angka(6), getString(7), getString(8), angka(9), angka(10), bacaTag(getString(11)))
             },
             baca("SELECT id, mulai, selesai FROM libur WHERE akun = ? ORDER BY id", id) { Libur(getLong(0), LocalDate.parse(getString(1)), getString(2)?.let(LocalDate::parse)) },
             baca("SELECT id, teks FROM tempel WHERE akun = ? ORDER BY id", id) { Tempel(getLong(0), getString(1)) },
@@ -218,7 +226,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
 
     private fun isi(c: Catatan) = nilai(
         "jenis" to c.jenis.kode, "tgl" to c.tgl.toString(), "sen" to c.sen, "kategori" to c.kategori,
-        "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket, "ulang" to c.ulang, "foto" to c.foto,
+        "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket, "ulang" to c.ulang, "foto" to c.foto, "tag" to c.tag.joinToString("\n"),
     )
 
     fun tambah(akun: Long, c: Catatan): Long = writableDatabase.insertOrThrow(
@@ -260,17 +268,17 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         "ulang", null,
         nilai(
             "akun" to akun, "pola" to pola.kode, "mulai" to c.tgl.toString(), "terakhir" to terakhir.toString(), "jenis" to c.jenis.kode, "sen" to c.sen,
-            "kategori" to c.kategori, "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket,
+            "kategori" to c.kategori, "dompet" to c.dompet, "ke" to c.ke, "nama" to c.nama, "ket" to c.ket, "tag" to c.tag.joinToString("\n"),
         ),
     )
 
     /** Aturan yang masih jalan, di satu akun atau di semua akun. */
     fun aturan(akun: Long? = null): List<Ulang> =
-        baca("SELECT id, pola, mulai, terakhir, jenis, sen, kategori, dompet, ke, nama, ket FROM ulang WHERE aktif = 1 AND (? = '' OR akun = ?) ORDER BY id", "${akun ?: ""}", "${akun ?: 0}") {
+        baca("SELECT id, pola, mulai, terakhir, jenis, sen, kategori, dompet, ke, nama, ket, tag FROM ulang WHERE aktif = 1 AND (? = '' OR akun = ?) ORDER BY id", "${akun ?: ""}", "${akun ?: 0}") {
             val mulai = LocalDate.parse(getString(2))
             Ulang(
                 getLong(0), Pola.dari(getString(1)), mulai, LocalDate.parse(getString(3)),
-                Catatan(0, Jenis.dari(getString(4)), mulai, getLong(5), angka(6), getLong(7), angka(8), getString(9), getString(10), getLong(0)),
+                Catatan(0, Jenis.dari(getString(4)), mulai, getLong(5), angka(6), getLong(7), angka(8), getString(9), getString(10), getLong(0), tag = bacaTag(getString(11))),
             )
         }
 
@@ -317,6 +325,28 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         }
         return hasil
     }
+
+    /** Baris yang diubah [gantiTag], dengan tag sebelumnya. */
+    class TagLama(val tabel: String, val id: Long, val tag: String)
+
+    /**
+     * Ganti nama tag di semua catatan dan aturan berulang, atau lepaskan kalau [baru] null. Catatannya sendiri tetap.
+     * Yang sudah dihapus ikut diubah, supaya nama lamanya tidak muncul lagi kalau penghapusannya diurungkan.
+     */
+    fun gantiTag(akun: Long, lama: String, baru: String?): List<TagLama> {
+        val kena = ArrayList<TagLama>()
+        writableDatabase.transaksi {
+            for (t in listOf("catatan", "ulang")) baca("SELECT id, tag FROM $t WHERE akun = ? AND tag <> ''", "$akun") { TagLama(t, getLong(0), getString(1)) }.forEach { x ->
+                val isi = bacaTag(x.tag)
+                if (lama !in isi) return@forEach
+                kena += x
+                update(t, nilai("tag" to isi.mapNotNull { if (it == lama) baru else it }.distinct().joinToString("\n")), "id = ?", arrayOf("${x.id}"))
+            }
+        }
+        return kena
+    }
+
+    fun urungkanTag(isi: List<TagLama>) = writableDatabase.transaksi { isi.forEach { update(it.tabel, nilai("tag" to it.tag), "id = ?", arrayOf("${it.id}")) } }
 
     fun namaKategori(id: Long?): String? = baca("SELECT nama FROM kategori WHERE id = ?", "${id ?: 0}") { getString(0) }.firstOrNull()
 
@@ -513,8 +543,10 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     private fun <T> baca(sql: String, vararg arg: String, baris: Cursor.() -> T): List<T> =
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
-    companion object { const val VERSI = 6; const val MAKS_AKUN = 5 }
+    companion object { const val VERSI = 7; const val MAKS_AKUN = 5 }
 }
+
+private fun bacaTag(s: String): List<String> = if (s.isEmpty()) emptyList() else s.split('\n')
 
 private fun Cursor.angka(i: Int): Long? = if (isNull(i)) null else getLong(i)
 

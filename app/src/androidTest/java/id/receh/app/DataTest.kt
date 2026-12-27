@@ -125,6 +125,56 @@ class DataTest {
         d.kosongkanAkun(a); assertEquals(0, buku().talangan.size)
     }
 
+    @Test fun tagDisimpanDigabungDanDiurungkan() {
+        val a = d.buku(akun(0)); val i = a.akun.id; val lain = akun(1)
+        fun tag() = d.buku(akun(0)).catatan.sortedBy { it.id }.map { it.tag }
+        val satu = d.simpan(i, c(a, 100).copy(tag = listOf("Jogja", "Kuliner")), null, null)
+        d.simpan(i, c(a, 200).copy(tag = listOf("Jogja 2")), null, null)
+        val hapus = d.simpan(i, c(a, 300).copy(tag = listOf("Jogja")), null, null); d.hapus(i, hapus.id)
+        d.tambah(lain.id, c(d.buku(lain), 400).copy(tag = listOf("Jogja")))
+        assertEquals(listOf(listOf("Jogja", "Kuliner"), listOf("Jogja 2")), tag())
+        // ulang ikut membawa tagnya
+        d.buatAturan(i, c(a, 500).copy(tag = listOf("Jogja")), Pola.Harian, kini)
+        val u = d.gantiTag(i, "Jogja", "Kuliner")
+        assertEquals("tidak dobel, dan yang mirip tidak ikut", listOf(listOf("Kuliner"), listOf("Jogja 2")), tag())
+        assertEquals(listOf("Kuliner"), d.catatUlang(kini.plusDays(1)).single().tag); d.batalkan(d.buku(akun(0)).catatan.first().id)
+        assertEquals("akun lain tidak tersentuh", listOf("Jogja"), d.buku(lain).catatan.single().tag)
+        d.hapus(i, hapus.id, false); assertEquals(listOf("Kuliner"), tag()[2])
+        d.urungkanTag(u); assertEquals(listOf(listOf("Jogja", "Kuliner"), listOf("Jogja 2"), listOf("Jogja")), tag())
+        d.gantiTag(i, "Jogja", null); assertEquals(listOf(listOf("Kuliner"), listOf("Jogja 2"), emptyList()), tag())
+        d.ubah(i, satu); assertEquals(satu.tag, tag()[0])
+        assertEquals("saldo tetap", -600L, d.buku(akun(0)).saldo.values.sum())
+    }
+
+    @Test fun naikDariVersiSebelumTag() {
+        val a = d.buku(akun(0)); d.simpan(a.akun.id, c(a, 100), Pola.Harian, null); val asli = d.buku(akun(0)).catatan
+        d.writableDatabase.run { execSQL("ALTER TABLE catatan DROP COLUMN tag"); execSQL("ALTER TABLE ulang DROP COLUMN tag"); version = 6 }
+        d.close(); d = Data(ctx, "tes.db")
+        assertEquals(asli, d.buku(akun(0)).catatan); assertEquals(1, d.aturan().size)
+        d.ubah(a.akun.id, asli.single().copy(tag = listOf("Baru"))); assertEquals(listOf("Baru"), d.buku(akun(0)).catatan.single().tag)
+    }
+
+    @Test fun kunciPinDanJedanya() {
+        val s = ctx.getSharedPreferences("tes_kunci", 0); s.edit().clear().commit()
+        try {
+            assertEquals(false, Kunci.nyala(s)); assertEquals("belum dipasang", false, Kunci.coba(s, "0000"))
+            Kunci.pasang(s, "0123"); assertEquals(true, Kunci.nyala(s))
+            assertEquals("PIN tidak tersimpan apa adanya", false, s.all.values.any { "0123" in it.toString() })
+            val t = 1_000_000L
+            repeat(4) { assertEquals(false, Kunci.coba(s, "9999", t)) }
+            assertEquals("yang keempat belum dijeda", 0L, Kunci.sisa(s, t)); assertEquals(true, Kunci.coba(s, "0123", t))
+            repeat(5) { Kunci.coba(s, "9999", t) }
+            assertEquals("hitungan mulai lagi setelah benar", 30_000L, Kunci.sisa(s, t))
+            assertEquals("yang benar pun ditolak selama jeda", false, Kunci.coba(s, "0123", t + 29_999))
+            assertEquals("jam dimundurkan tidak memperpanjang", 30_000L, Kunci.sisa(s, 0))
+            assertEquals(false, Kunci.coba(s, "9999", t + 30_000)); assertEquals(60_000L, Kunci.sisa(s, t + 30_000))
+            assertEquals(true, Kunci.coba(s, "0123", t + 90_000)); assertEquals(0L, Kunci.sisa(s, t + 90_000))
+            Kunci.pasang(s, "4567"); assertEquals(false, Kunci.coba(s, "0123", t)); assertEquals(true, Kunci.coba(s, "4567", t))
+            Kunci.lepas(s); assertEquals(0, s.all.size)
+            assertEquals(listOf(0L, 30_000L, 60_000L, 240_000L, 300_000L, 300_000L), listOf(4, 5, 6, 8, 9, 500).map(Kunci::jeda))
+        } finally { ctx.deleteSharedPreferences("tes_kunci") }
+    }
+
     @Test fun hariYangHanyaTalanganSudahTercatat() {
         val b = d.buku(akun(0)); val a = b.akun.id
         val (_, id) = d.simpanTalangan(a, null, null, null, listOf(Talangan(0, "Andi", "Makan", 20_000_00, kini, b.dompet.first().id)), null)

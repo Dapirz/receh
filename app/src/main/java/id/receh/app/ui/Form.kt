@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -188,7 +189,17 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     }
                 }
                 Box(Modifier.onGloballyPositioned { bawahNama = it.boundsInParent().bottom }) {
-                    Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
+                    Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }, ekor = {
+                        // transfer bukan pengeluaran atau pemasukan, jadi tidak ada yang bisa dijumlahkan per tag
+                        if (f.jenis != Jenis.Transfer) Row(
+                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihTag }
+                                .semantics(true) { contentDescription = if (f.tag.isEmpty()) tr("Beri tag", "Add tag") else "Tag: ${f.tag.joinToString()}" }.padding(horizontal = 13.dp),
+                            Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+                        ) {
+                            if (f.tag.isNotEmpty()) T(f.tag[0] + if (f.tag.size > 1) " +${f.tag.size - 1}" else "", teks(sempit(14, 15.dp), 500, W.Masuk), Modifier.widthIn(max = 104.dp), 1)
+                            Ik(R.drawable.ic_tag, if (f.tag.isEmpty()) W.Redup else W.Masuk)
+                        }
+                    }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
                 }
                 Ketik(tr("Keterangan", "Details"), f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
                     ekor = {
@@ -402,15 +413,15 @@ private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), 
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RowScope.Tuts(
+internal fun RowScope.Tuts(
     s: String = "", label: String? = null, ikon: Int? = null, warna: Color? = null, lebar: Float = 1f, utama: Boolean = false,
-    lama: (() -> Unit)? = null, klik: () -> Unit,
+    lama: (() -> Unit)? = null, latar: Color = W.Naik, klik: () -> Unit,
 ) {
     val view = LocalView.current
     val bentuk = RoundedCornerShape(12.dp)
     Box(
         Modifier.weight(lebar).fillMaxHeight()
-            .then(if (warna != null) Modifier.uang(warna, bentuk, 70f) else Modifier.clip(bentuk).background(if (utama) W.Terang else W.Naik))
+            .then(if (warna != null) Modifier.uang(warna, bentuk, 70f) else Modifier.clip(bentuk).background(if (utama) W.Terang else latar))
             .combinedClickable(role = Role.Button, onLongClick = lama) {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 klik()

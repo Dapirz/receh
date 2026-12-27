@@ -34,6 +34,7 @@ data class Catatan(
     val ket: String,
     val ulang: Long? = null,
     val foto: Long? = null,
+    val tag: List<String> = emptyList(),
 )
 
 /**
@@ -71,6 +72,8 @@ class Buku(
     val dompetSembunyi = dompet - dompetAktif.toSet()
     val pertama: LocalDate? = awal ?: catatan.lastOrNull { it.jenis != Jenis.Sesuai }?.tgl
     val liburAktif = libur.firstOrNull { it.selesai == null }
+    /** Semua tag yang pernah dipakai beserta catatannya, dari yang terakhir dipakai. */
+    val tag: Map<String, List<Catatan>> by lazy { catatan.flatMap { c -> c.tag.map { it to c } }.groupBy({ it.first }, { it.second }) }
 
     fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan) else this
     fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }

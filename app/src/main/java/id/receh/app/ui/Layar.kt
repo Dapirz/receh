@@ -87,11 +87,43 @@ fun Statistik(vm: Vm, b: Buku) {
             fadeIn(tween(200, 40)) + slideInHorizontally(tween(320, easing = Halus)) { arah * it / 8 } togetherWith fadeOut(tween(90)) + slideOutHorizontally(tween(320, easing = Halus)) { -arah * it / 16 }
         },
         label = "rincian",
-    ) { id -> b.kategori(id)?.let { Rincian(vm, b, it) } ?: RingkasanStatistik(vm, b, daftar) }
+    ) { r ->
+        val k = (r as? Rinci.Kategori)?.let { b.kategori(it.id) }
+        val tag = (r as? Rinci.Tag)?.nama?.takeIf { it in b.tag }
+        if (k != null) Rincian(vm, b, k) else if (tag != null) RincianTag(vm, b, tag) else RingkasanStatistik(vm, b, daftar)
+    }
 }
 
 /** Dihitung sekali per rentang, bukan tiap bingkai animasi. [pita]: warna lembaran dan jumlahnya. */
-private data class Kelompok(val kategori: Kategori, val n: Int, val jumlah: Long, val pita: List<Pair<Int, Float>>)
+internal data class Kelompok(val kategori: Kategori, val n: Int, val jumlah: Long, val pita: List<Pair<Int, Float>>)
+
+internal fun kelompokkan(b: Buku, isi: List<Catatan>) = isi.groupBy { it.kategori }.mapNotNull { (k, c) ->
+    b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }) }
+}.sortedByDescending { it.jumlah }
+
+@Composable
+internal fun BarisKelompok(isi: Kelompok, maks: Long, m: Modifier = Modifier, klik: () -> Unit) {
+    val (k, n, jumlah, pita) = isi
+    val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
+    Row(
+        m.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = klik).padding(vertical = 4.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        GambarKategori(k.ikon, 36.dp)
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    T(k.nama, teks(15.sp, 600), Modifier.weight(1f, false), 1)
+                    T(tr("$n kali", "${n}x"), teks(13.sp, warna = W.Redup), baris = 1)
+                }
+                T(rp(jumlah), angka(), baris = 1)
+            }
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth(lebar).height(20.dp), Arrangement.spacedBy(2.dp)) {
+                pita.forEach { (w, a) -> Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f)) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
@@ -101,9 +133,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
     val isi = isiRentang(vm, b, vm.statistik)
     val semua = isi.sumOf { it.sen }
     val kelompok = remember(isi) {
-        isi.groupBy { it.kategori }.mapNotNull { (k, c) ->
-            b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }) }
-        }.sortedByDescending { it.jumlah }
+        kelompokkan(b, isi)
     }
     val maks = kelompok.firstOrNull()?.jumlah ?: 1
     LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
@@ -124,29 +154,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
             )
             T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
         }
-        items(kelompok, key = { it.kategori.id }) { (k, n, jumlah, pita) ->
-            val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
-            Row(
-                Modifier.animateItem().padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.rincian = k.id }.padding(vertical = 4.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                GambarKategori(k.ikon, 36.dp)
-                Column(Modifier.weight(1f)) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                            T(k.nama, teks(15.sp, 600), Modifier.weight(1f, false), 1)
-                            T(tr("$n kali", "${n}x"), teks(13.sp, warna = W.Redup), baris = 1)
-                        }
-                        T(rp(jumlah), angka(), baris = 1)
-                    }
-                    Row(Modifier.padding(top = 6.dp).fillMaxWidth(lebar).height(20.dp), Arrangement.spacedBy(2.dp)) {
-                        pita.forEach { (w, a) ->
-                            Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f))
-                        }
-                    }
-                }
-            }
-        }
+        items(kelompok, key = { it.kategori.id }) { k -> BarisKelompok(k, maks, Modifier.animateItem()) { vm.rincian = Rinci.Kategori(k.kategori.id) } }
         item("bawah") {
           Column(Modifier.animateItem()) {
             if (isi.isNotEmpty()) {
@@ -164,6 +172,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
                     T(tr("Kalau dijumlah jadi Rp\u00a0${rp(kecil.sumOf { it.sen })}, atau ${kecil.sumOf { it.sen } * 100 / semua}% dari total.", "Together they make Rp\u00a0${rp(kecil.sumOf { it.sen })}, or ${kecil.sumOf { it.sen } * 100 / semua}% of the total."), teks(warna = W.Redup), Modifier.padding(top = 3.dp))
                 }
             }
+            DaftarTag(vm, b)
             if (vm.jangka != Jangka.Bebas) Judul(if (vm.jangka == Jangka.Tahun) tr("Per bulan di ${vm.bulan.year}", "By month in ${vm.bulan.year}") else tr("Enam bulan terakhir", "Last six months"))
             Bulanan(vm, b, vm.statistik, null)
           }
@@ -304,7 +313,7 @@ fun DaftarAkun(vm: Vm, b: Buku, latar: Color) {
 
 /** Baris menu di Lainnya. */
 @Composable
-private fun Menu(ikon: Int, judul: String, isi: String, klik: () -> Unit) = Row(
+internal fun Menu(ikon: Int, judul: String, isi: String, klik: () -> Unit) = Row(
     Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(W.Naik).clickable(role = Role.Button, onClick = klik).padding(16.dp, 10.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) { Ik(ikon); Column { T(judul, teks(15.sp, 600)); T(isi, teks(13.sp, warna = W.Redup)) } }
@@ -354,6 +363,7 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     T(tr("Nyalakan saat pulang ke rumah atau libur semester. Pengingat berhenti dan hari libur tidak ikut dihitung ke rata-rata.", "Turn it on when you go home or on a break. Reminders stop and those days don't count towards your average."), teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 12.dp))
     if (b.liburAktif == null) Tombol(tr("Mulai libur hari ini", "Start holiday today"), Modifier.fillMaxWidth(), false) { vm.mulaiLibur() }
     else Tombol(tr("Akhiri libur", "End holiday"), Modifier.fillMaxWidth()) { vm.lembar = Lembar.AkhiriLibur }
+    BagianKunci(vm)
     Judul("Data")
     BagianData(vm, b)
     Judul(tr("Dibuat dengan", "Made with"))

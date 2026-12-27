@@ -118,22 +118,22 @@ fun bacaMoneyManager(f: File): IsiLama {
 
 /** Semua catatan satu akun untuk dibuka di Excel. Titik koma dan BOM supaya terbaca benar di pengaturan Indonesia. */
 fun keCsv(b: Buku): String = buildString {
-    append('\uFEFF').append(tr("Tanggal;Jenis;Kategori;Dompet;Ke;Catatan;Keterangan;Jumlah\r\n", "Date;Type;Category;Wallet;To;Note;Details;Amount\r\n"))
+    append('\uFEFF').append(tr("Tanggal;Jenis;Kategori;Dompet;Ke;Catatan;Keterangan;Jumlah;Tag\r\n", "Date;Type;Category;Wallet;To;Note;Details;Amount;Tag\r\n"))
     // teks yang diawali tanda rumus diberi petik supaya Excel tidak menjalankannya
     fun s(t: String) = (if (t.isNotEmpty() && t[0] in "=+-@\t\r") "'$t" else t).let { "\"" + it.replace("\"", "\"\"") + "\"" }
     fun jumlah(sen: Long) = BigDecimal.valueOf(sen, 2).let { if (sen % 100 == 0L) it.setScale(0) else it }.toPlainString().replace('.', ',')
     // talangan ditulis di tanggalnya, dan sekali lagi di tanggal dibayarnya, supaya saldonya bisa dihitung ulang
     val talangan = b.talangan.flatMap { t ->
         listOfNotNull(
-            t.tgl to listOf(t.tgl.toString(), tr("Talangan", "Lent"), s(""), s(b.namaDompet(t.dompet)), s(""), s(t.orang), s(t.ket), jumlah(t.sen)),
-            t.lunas?.let { l -> l to listOf(l.toString(), tr("Talangan dibayar", "Paid back"), s(""), s(""), s(b.namaDompet(t.lunasKe)), s(t.orang), s(t.ket), jumlah(t.sen)) },
+            t.tgl to listOf(t.tgl.toString(), tr("Talangan", "Lent"), s(""), s(b.namaDompet(t.dompet)), s(""), s(t.orang), s(t.ket), jumlah(t.sen), s("")),
+            t.lunas?.let { l -> l to listOf(l.toString(), tr("Talangan dibayar", "Paid back"), s(""), s(""), s(b.namaDompet(t.lunasKe)), s(t.orang), s(t.ket), jumlah(t.sen), s("")) },
         )
     }.sortedBy { it.first }.toMutableList()
     fun tulisTalangan(sampai: LocalDate?) { while (talangan.isNotEmpty() && (sampai == null || talangan[0].first < sampai)) append(talangan.removeAt(0).second.joinToString(";")).append("\r\n") }
     for (c in b.catatan.asReversed()) {
         tulisTalangan(c.tgl)
         val jenis = when (c.jenis) { Jenis.Keluar -> tr("Keluar", "Expense"); Jenis.Masuk -> tr("Masuk", "Income"); Jenis.Transfer -> "Transfer"; Jenis.Sesuai -> tr("Penyesuaian", "Adjustment") }
-        append(listOf(c.tgl.toString(), jenis, s(b.kategori(c.kategori)?.nama.orEmpty()), s(b.namaDompet(c.dompet)), s(b.namaDompet(c.ke)), s(c.nama), s(c.ket), jumlah(c.sen)).joinToString(";")).append("\r\n")
+        append(listOf(c.tgl.toString(), jenis, s(b.kategori(c.kategori)?.nama.orEmpty()), s(b.namaDompet(c.dompet)), s(b.namaDompet(c.ke)), s(c.nama), s(c.ket), jumlah(c.sen), s(c.tag.joinToString(", "))).joinToString(";")).append("\r\n")
     }
     tulisTalangan(null)
 }

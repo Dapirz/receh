@@ -68,6 +68,7 @@ data class Isian(
     val teman: List<BagianTeman> = emptyList(),
     /** Talangan yang akhirnya dijadikan pengeluaran sendiri. */
     val dariTalangan: Long? = null,
+    val tag: List<String> = emptyList(),
 ) : java.io.Serializable {
     val milik get() = total - teman.sumOf { it.sen }
     private val semuaTeman get() = teman.isNotEmpty() && milik == 0L
@@ -106,7 +107,7 @@ data class Isian(
 
     fun catatan() = Catatan(
         id, jenis, tgl, milik, kategori.takeIf { jenis != Jenis.Transfer }, dompet!!,
-        ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(), ulang, foto,
+        ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(), ulang, foto, if (jenis == Jenis.Transfer) emptyList() else tag,
     )
 
     companion object { const val MAKS = 999_999_999L }
@@ -135,6 +136,10 @@ sealed interface Lembar {
     data object AturWarna : Lembar
     data object IsiTeman : Lembar
     data object DaftarTalangan : Lembar
+    /** [lepas]: matikan kuncinya, bukan memasang yang baru. */
+    data class AturPin(val lepas: Boolean) : Lembar
+    data object PilihTag : Lembar
+    data class AturTag(val nama: String) : Lembar
     data class BayarTalangan(val orang: String) : Lembar
     data class SatuTalangan(val talangan: Talangan) : Lembar
     data object CatatCepat : Lembar
@@ -147,6 +152,12 @@ enum class Jangka(private val id: String, private val en: String) {
     Minggu("Minggu", "Week"), Bulan("Bulan", "Month"), Tahun("Tahun", "Year"), Bebas("Rentang", "Range");
 
     val judul get() = tr(id, en)
+}
+
+/** Yang sedang dibuka di Statistik. */
+sealed interface Rinci {
+    data class Kategori(val id: Long) : Rinci
+    data class Tag(val nama: String) : Rinci
 }
 
 class Pesan(val teks: String, val urungkan: (() -> Unit)?)
@@ -167,7 +178,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var statistik by mutableStateOf(Jenis.Keluar)
     var dari: LocalDate by mutableStateOf(LocalDate.now().minusDays(29))
     var sampai: LocalDate by mutableStateOf(LocalDate.now())
-    var rincian: Long? by mutableStateOf(null)
+    var rincian: Rinci? by mutableStateOf(null)
     var isian: Isian? by mutableStateOf(null)
     var lembar: Lembar? by mutableStateOf(null)
     var pesan: Pesan? by mutableStateOf(null); private set
@@ -193,6 +204,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var suaraDisetujui by mutableStateOf(setelan.getBoolean("suara", false)); private set
     /** Database tidak bisa dibuka sama sekali. */
     var gagalBuka by mutableStateOf(false); private set
+    /** Kunci PIN terpasang, dan apakah layarnya sedang terkunci. */
+    var pakaiKunci by mutableStateOf(Kunci.nyala(setelan)); private set
+    var terkunci by mutableStateOf(pakaiKunci); private set
+    var biometrik by mutableStateOf(setelan.getBoolean("kunci_biometrik", false)); private set
+    private var ditinggalSejak = 0L
     private var sibuk = false
     private var otomatis: List<Catatan> = emptyList()
 
@@ -245,6 +261,34 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     fun simpanWarna() {
         setelan.edit().putString("warna_sendiri", warnaSendiri.simpan()).apply()
         pilihTema(W.tema)
+    }
+
+    fun ditinggal() { ditinggalSejak = android.os.SystemClock.elapsedRealtime() }
+    fun kembali() { if (pakaiKunci && ditinggalSejak > 0 && android.os.SystemClock.elapsedRealtime() - ditinggalSejak >= Kunci.TENGGANG) terkunci = true }
+    fun bukaKunci() { terkunci = false }
+    fun pilihBiometrik(ya: Boolean) { biometrik = ya; setelan.edit().putBoolean("kunci_biometrik", ya).apply() }
+    val sisaJeda get() = Kunci.sisa(setelan)
+
+    fun cobaPin(pin: String, hasil: (Boolean) -> Unit) { viewModelScope.launch { hasil(withContext(Dispatchers.Default) { Kunci.coba(setelan, pin) }) } }
+
+    fun pasangPin(pin: String, denganBiometrik: Boolean) {
+        val lama = pakaiKunci
+        viewModelScope.launch {
+            withContext(Dispatchers.Default) { Kunci.pasang(setelan, pin) }
+            if (!lama) pilihBiometrik(denganBiometrik)
+            pakaiKunci = true
+            lembar = null
+            beri(if (lama) tr("PIN diganti", "PIN changed") else tr("Kunci menyala. Receh minta PIN setelah ditinggal 30 detik.", "Lock is on. Receh asks for your PIN after 30 seconds away."))
+        }
+    }
+
+    fun lepasKunci(lupa: Boolean) {
+        Kunci.lepas(setelan)
+        pilihBiometrik(false)
+        pakaiKunci = false
+        terkunci = false
+        if (!lupa) lembar = null
+        beri(if (lupa) tr("PIN lama dihapus. Pasang yang baru di Lainnya.", "Old PIN removed. Set a new one under More.") else tr("Kunci dimatikan", "Lock turned off"))
     }
 
     fun pilihBahasa(kode: String?) = Bahasa.pilih(getApplication(), kode)
@@ -340,7 +384,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun buka(c: Catatan) {
         lembar = null
-        isian = Isian(c.id, c.jenis, c.tgl, 0, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto)
+        isian = Isian(c.id, c.jenis, c.tgl, 0, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto, tag = c.tag)
     }
 
     fun simpan(lagi: Boolean) {
@@ -493,6 +537,24 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         if (c != null && !saring.cocok(c)) saring = Saring()
         tab = Tab.Catatan
         if (tampilan != Tampilan.Kalender) tampilan = Tampilan.Harian
+    }
+
+    /** Pasang atau lepaskan satu tag di form. */
+    fun balikTag(ketikan: String) {
+        val t = buku?.cariTag(ketikan) ?: return
+        isian = isian?.let { f -> f.copy(tag = f.tag.filterNot { it.equals(t, true) }.let { if (it.size < f.tag.size) it else it + t }) }
+    }
+
+    /** [baru] null: tagnya dilepas dari semua catatan. Nama yang sudah dipakai tag lain berarti keduanya digabung. */
+    fun gantiTag(lama: String, baru: String?) {
+        val a = buku?.akun?.id ?: return
+        var kena = emptyList<Data.TagLama>()
+        jalankan({
+            lembar = null
+            saring = saring.copy(tag = emptySet())
+            rincian = baru?.let { Rinci.Tag(it) }
+            beri(if (baru == null) tr("Tag #$lama dihapus, catatannya tetap ada", "Tag #$lama removed, its entries are kept") else tr("#$lama menjadi #$baru", "#$lama is now #$baru")) { urung { urungkanTag(kena) } }
+        }) { kena = gantiTag(a, lama, baru) }
     }
 
     fun pilihPola(p: Pola?) {

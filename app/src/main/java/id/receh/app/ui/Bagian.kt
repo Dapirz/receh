@@ -262,6 +262,7 @@ private fun judul(b: Buku, c: Catatan, tambahan: Color) = buildAnnotatedString {
 @Composable
 private fun Tanda(b: Buku, c: Catatan, warna: Color) {
     if (b.aturan(c) != null) Ik(R.drawable.ic_repeat, warna, 15.dp, tr("Berulang", "Repeat"))
+    if (c.tag.isNotEmpty()) Ik(R.drawable.ic_tag, warna, 15.dp, "Tag: ${c.tag.joinToString()}")
     if (c.foto != null) Ik(R.drawable.ic_image, warna, 16.dp, tr("Ada foto", "Has a photo"))
 }
 

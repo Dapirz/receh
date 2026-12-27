@@ -148,7 +148,7 @@ fun IsiDaftarUlang(vm: Vm, b: Buku) {
     }
 }
 
-/** Pilih dompet atau kategori, lalu lihat di bulan ini atau di semua bulan. Layar di belakangnya langsung ikut berubah. */
+/** Pilih dompet, tag, atau kategori, lalu lihat di bulan ini atau di semua bulan. Layar di belakangnya langsung ikut berubah. */
 @Composable
 fun IsiFilter(vm: Vm, b: Buku) {
     val s = vm.saring
@@ -158,6 +158,7 @@ fun IsiFilter(vm: Vm, b: Buku) {
     T(tr("Boleh pilih lebih dari satu.", "You can choose more than one."), teks(warna = W.Redup))
     Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
         Kelompok(tr("Dompet", "Wallet")) { b.dompet.forEach { d -> Cip(d.nama, d.id in s.dompet) { vm.saring = s.copy(dompet = s.dompet.balik(d.id)) } } }
+        if (b.tag.isNotEmpty()) Kelompok("Tag") { b.tag.keys.forEach { t -> Cip("#$t", t in s.tag) { vm.saring = s.copy(tag = s.tag.balik(t)) } } }
         listOf(Jenis.Keluar to tr("Kategori pengeluaran", "Expense categories"), Jenis.Masuk to tr("Kategori pemasukan", "Income categories")).forEach { (jenis, judul) ->
             Kelompok(judul) {
                 // yang disembunyikan tetap muncul kalau pernah dipakai
@@ -167,9 +168,9 @@ fun IsiFilter(vm: Vm, b: Buku) {
             }
         }
     }
-    if (!s.aktif) return T(tr("Pilih dompet atau kategori untuk mulai.", "Choose a wallet or category to start."), teks(warna = W.Redup), Modifier.padding(top = 14.dp))
+    if (!s.aktif) return T(tr("Pilih salah satu untuk mulai.", "Choose one to start."), teks(warna = W.Redup), Modifier.padding(top = 14.dp))
     T(ringkas(kena), teks(warna = W.Redup), Modifier.padding(top = 14.dp))
-    Tombol(tr("Lihat di semua bulan", "See across all months"), Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.saring = Saring(); vm.lembar = Lembar.Cari(Cari(dompet = s.dompet, kategori = s.kategori)) }
+    Tombol(tr("Lihat di semua bulan", "See across all months"), Modifier.padding(top = 10.dp).fillMaxWidth()) { vm.saring = Saring(); vm.lembar = Lembar.Cari(Cari(dompet = s.dompet, kategori = s.kategori, tag = s.tag)) }
     Row(Modifier.padding(top = 9.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
         Tombol(tr("Hapus filter", "Clear filter"), utama = false, latar = W.Dasar) { vm.saring = Saring() }
         Tombol(tr("${vm.bulan.bln()} saja ($sebulan)", "Only ${vm.bulan.bln()} ($sebulan)"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = null }
@@ -187,14 +188,14 @@ private fun ringkas(c: List<Catatan>) = listOfNotNull(
     catatan(c.size), c.jumlah(Jenis.Keluar).takeIf { it > 0 }?.let { tr("keluar ${rp(it)}", "spent ${rp(it)}") }, c.jumlah(Jenis.Masuk).takeIf { it > 0 }?.let { tr("masuk ${rp(it)}", "income ${rp(it)}") },
 ).joinToString(", ")
 
-private fun Set<Long>.balik(id: Long) = if (id in this) this - id else this + id
+private fun <A> Set<A>.balik(id: A) = if (id in this) this - id else this + id
 
 /** Penanda di atas daftar selama filter menyala. */
 @Composable
 fun TandaFilter(vm: Vm, b: Buku) {
     val s = vm.saring
     if (!s.aktif) return
-    val nama = s.kategori.mapNotNull { b.kategori(it)?.nama } + b.dompet.filter { it.id in s.dompet }.map { it.nama }
+    val nama = s.kategori.mapNotNull { b.kategori(it)?.nama } + b.dompet.filter { it.id in s.dompet }.map { it.nama } + s.tag.map { "#$it" }
     Row(
         Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(W.Naik).clickable(role = Role.Button) { vm.lembar = Lembar.Filter }.padding(start = 16.dp, end = 4.dp),
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
@@ -219,7 +220,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
         tr("Bulan ini", "This month") to (bln.atDay(1) to bln.atEndOfMonth()), tr("Bulan lalu", "Last month") to bln.minusMonths(1).let { it.atDay(1) to it.atEndOfMonth() },
         tr("Tahun ini", "This year") to (LocalDate.of(kini.year, 1, 1) to LocalDate.of(kini.year, 12, 31)),
     )
-    Kotak(c.q, tr("Catatan, keterangan, atau kategori", "Note, details or category"), awal.kosong) { c = c.copy(q = it.take(60)) }
+    Kotak(c.q, tr("Catatan, keterangan, kategori, atau tag", "Note, details, category or tag"), awal.kosong) { c = c.copy(q = it.take(60)) }
     Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp)) {
         val waktu = periode.firstOrNull { it.second == c.dari to c.sampai }?.first
             ?: if (c.dari == null && c.sampai == null) tr("Periode", "Period") else tr("${c.dari?.teks(kini) ?: "Awal"} sampai ${c.sampai?.teks(kini) ?: "hari ini"}", "${c.dari?.teks(kini) ?: "Start"} to ${c.sampai?.teks(kini) ?: "today"}")
@@ -227,7 +228,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
         listOf(
             waktu to (c.dari != null || c.sampai != null), b.dompet.filter { it.id in c.dompet }.joinToString(", ") { it.nama }.ifEmpty { tr("Dompet", "Wallet") } to c.dompet.isNotEmpty(),
             b.kategori.filter { it.id in c.kategori }.joinToString(", ") { it.nama }.ifEmpty { tr("Kategori", "Category") } to c.kategori.isNotEmpty(), harga to (c.min != null || c.maks != null),
-        ).forEachIndexed { i, (s, ya) -> Cip(s, ya, if (buka == i) Modifier.border(1.5.dp, W.Redup, RoundedCornerShape(14.dp)) else Modifier) { fokus.clearFocus(); buka = if (buka == i) -1 else i } }
+        ).plus(if (b.tag.isEmpty() && c.tag.isEmpty()) emptyList() else listOf(c.tag.joinToString { "#$it" }.ifEmpty { "Tag" } to c.tag.isNotEmpty())).forEachIndexed { i, (s, ya) -> Cip(s, ya, if (buka == i) Modifier.border(1.5.dp, W.Redup, RoundedCornerShape(14.dp)) else Modifier) { fokus.clearFocus(); buka = if (buka == i) -1 else i } }
     }
     if (buka >= 0) FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 170.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
         when (buka) {
@@ -239,6 +240,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
             }
             1 -> b.dompet.forEach { d -> Cip(d.nama, d.id in c.dompet) { c = c.copy(dompet = c.dompet.balik(d.id)) } }
             2 -> b.kategori.forEach { k -> Cip(k.nama, k.id in c.kategori, ikon = k.ikon) { c = c.copy(kategori = c.kategori.balik(k.id)) } }
+            4 -> b.tag.keys.forEach { t -> Cip("#$t", t in c.tag) { c = c.copy(tag = c.tag.balik(t)) } }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 fun teks(n: Long?) = n?.let { "${it / 100}" }.orEmpty()
                 Box(Modifier.weight(1f)) { KotakUang(teks(c.min), tr("Paling kecil", "Smallest"), {}, false) { c = c.copy(min = it.toLongOrNull()?.times(100)) } }
