@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="288" height="288" role="img" aria-label="Receh">
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="#000000"/>
+  <g transform="translate(56 55) scale(0.8) translate(-54 -54)">
+    <g transform="translate(54 78) rotate(-26) translate(-54 -78)">
+      <path fill="#7748B3" d="M32,38h44a4,4 0 0 1 4,4v22a4,4 0 0 1 -4,4h-44a4,4 0 0 1 -4,-4v-22a4,4 0 0 1 4,-4z"/>
+    </g>
+    <g transform="translate(54 78) rotate(-13) translate(-54 -78)">
+      <path fill="#2A66C4" d="M32,38h44a4,4 0 0 1 4,4v22a4,4 0 0 1 -4,4h-44a4,4 0 0 1 -4,-4v-22a4,4 0 0 1 4,-4z"/>
+    </g>
+    <g transform="translate(54 78) translate(-54 -78)">
+      <path fill="#C23342" d="M32,38h44a4,4 0 0 1 4,4v22a4,4 0 0 1 -4,4h-44a4,4 0 0 1 -4,-4v-22a4,4 0 0 1 4,-4z"/>
+      <path fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.9" d="M28,53.0L30,57.6L32,61.2L34,62.9L36,62.4L38,59.6L40,55.4L42,50.6L44,46.4L46,43.6L48,43.1L50,44.8L52,48.4L54,53.0L56,57.6L58,61.2L60,62.9L62,62.4L64,59.6L66,55.4L68,50.6L70,46.4L72,43.6L74,43.1L76,44.8L78,48.4L80,53.0"/>
+      <path fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.9" d="M28,56.4L30,59.3L32,60.7L34,60.4L36,58.4L38,55.1L40,51.4L42,48.0L44,45.8L46,45.2L48,46.4L50,49.1L52,52.7L54,56.4L56,59.3L58,60.7L60,60.4L62,58.4L64,55.1L66,51.4L68,48.0L70,45.8L72,45.2L74,46.4L76,49.1L78,52.7L80,56.4"/>
+      <path fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.9" d="M28,57.4L30,58.5L32,58.4L34,57.0L36,54.7L38,52.0L40,49.6L42,47.9L44,47.4L46,48.2L48,50.1L50,52.6L52,55.3L54,57.4L56,58.5L58,58.4L60,57.0L62,54.7L64,52.0L66,49.6L68,47.9L70,47.4L72,48.2L74,50.1L76,52.6L78,55.3L80,57.4"/>
+      <path fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.9" d="M28,56.3L30,56.3L32,55.5L34,54.1L36,52.5L38,51.0L40,50.0L42,49.6L44,50.0L46,51.1L48,52.7L50,54.3L52,55.6L54,56.3L56,56.3L58,55.5L60,54.1L62,52.5L64,51.0L66,50.0L68,49.6L70,50.0L72,51.1L74,52.7L76,54.3L78,55.6L80,56.3"/>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/gambar/logo.svg" alt="Receh logo: three banknotes in purple, blue and red" width="112">
+
 # Receh
 
 **A money tracker that looks like the money in your wallet.**
@@ -63,7 +65,7 @@ The lock covers Receh's screen only, so backup files can still be opened. Forgot
 
 | Balance | Missed days | Your own colour |
 |:---:|:---:|:---:|
-| <img src="docs/gambar/saldo.webp" alt="Wallet balances in the light theme" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Card on the home screen saying two days have no entries" width="230"> | <img src="docs/gambar/warna.webp" alt="Custom colour sheet with the random daily option" width="230"> |
+| <img src="docs/gambar/saldo.webp" alt="Wallet balances in the light theme" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Card on the home screen saying nothing was added for two days" width="230"> | <img src="docs/gambar/warna.webp" alt="Custom colour sheet with the random daily option" width="230"> |
 | Cash and savings kept apart. Wrong balance? Adjust it. | Forgot a day? Fill it in, or say nothing was spent. | Pick a colour, or let it change every day. |
 
 ## What it can do
