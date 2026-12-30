@@ -34,7 +34,7 @@ class DataTest {
         assertEquals(0, d.buku(akun(1)).catatan.size)
         assertEquals(1, saran(d.buku(akun(0)).catatan, Jenis.Keluar, "sar").size)
         assertEquals(0, saran(d.buku(akun(1)).catatan, Jenis.Keluar, "sar").size)
-        assertEquals(14, b.kategori.count { it.jenis == Jenis.Keluar })
+        assertEquals(11, b.kategori.count { it.jenis == Jenis.Keluar }); assertEquals("Makan", b.kategori.first().nama)
         assertEquals(listOf(1, 0), d.akun().map { it.second })
         assertThrows(IllegalStateException::class.java) { d.hapus(b.akun.id, d.buku(akun(0)).catatan.first().id) }
     }
@@ -303,7 +303,7 @@ class DataTest {
         val rusak = IsiLama(isi.catatan + isi.catatan.first().let { BarisLama("x", Jenis.Keluar, -5, it.tgl, 0, "", "", it.dompet, null) }, isi.dompet, isi.kategori, isi.tempel, 0, 0)
         assertThrows(SQLiteConstraintException::class.java) { d.impor(akun(0), rusak) }
         val b = d.buku(akun(0))
-        assertEquals(0, b.catatan.size); assertEquals(1, b.dompet.size); assertEquals(18, b.kategori.size)
+        assertEquals(0, b.catatan.size); assertEquals(1, b.dompet.size); assertEquals(15, b.kategori.size)
         assertThrows(GagalBaca::class.java) { salinDatabase(ctx, "PK bukan sqlite sama sekali".byteInputStream()) }
         assertThrows(GagalBaca::class.java) { salinDatabase(ctx, "".byteInputStream()) }
     }
@@ -539,7 +539,7 @@ class DataTest {
         (2..5).forEach { d.tambahAkun("Akun $it") }
         assertThrows(IllegalStateException::class.java) { d.tambahAkun("Akun 6") }
         assertEquals(5, d.akun().map { it.first.warna }.toSet().size)
-        assertEquals(18, d.buku(akun(4)).kategori.size); assertEquals("Cash", d.buku(akun(4)).dompet.single().nama)
+        assertEquals(15, d.buku(akun(4)).kategori.size); assertEquals("Cash", d.buku(akun(4)).dompet.single().nama)
 
         // hapus akun yang penuh isi, akun lain tetap utuh
         val a = d.buku(akun(0)); d.tambah(a.akun.id, c(a, 100)); val b = d.buku(akun(1)); val i = b.akun.id
@@ -555,7 +555,15 @@ class DataTest {
     @Test fun naikVersiHanyaMembuangAkunYangBelumDisentuh() {
         fun naik(ubah: (Long) -> Unit): Int {
             d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
-            ubah(d.tambahAkun("Akun 2"))
+            val i = d.tambahAkun("Akun 2")
+            // isi akun baru di versi 4, ditulis lepas dari kodenya supaya ketahuan kalau daftar lamanya berubah
+            d.writableDatabase.delete("kategori", "akun = ?", arrayOf("$i"))
+            listOf(
+                "out:Food:makan", "out:Social Life:sosial", "out:Pets:hewan", "out:Transport:transport", "out:Tak terduga:terduga", "out:Belanja bulanan:belanja",
+                "out:Bayar bulanan:bayar", "out:Jajan:jajan", "out:Health:sehat", "out:Education:belajar", "out:Gift:hadiah", "out:Other:lain", "out:Biaya admin:admin",
+                "out:Beli barang:barang", "in:Kiriman:kiriman", "in:Gaji:gaji", "in:Bonus:bonus", "in:Lainnya:lain",
+            ).forEachIndexed { u, k -> k.split(":").let { (j, n, ik) -> d.writableDatabase.execSQL("INSERT INTO kategori(akun, jenis, nama, ikon, urut) VALUES(?, ?, ?, ?, ?)", arrayOf<Any>(i, j, n, ik, u)) } }
+            ubah(i)
             d.writableDatabase.version = 4; d.close(); d = Data(ctx, "tes.db")
             return d.akun().size
         }
@@ -574,7 +582,7 @@ class DataTest {
             Bahasa.pilih(ctx, "en")
             d.close(); ctx.deleteDatabase("tes.db"); d = Data(ctx, "tes.db")
             val i = akun(0).id
-            assertEquals("Account 1", akun(0).nama); assertEquals("Unexpected", d.buku(akun(0)).kategori[4].nama)
+            assertEquals("Account 1", akun(0).nama); assertEquals("Bills", d.buku(akun(0)).kategori[4].nama)
             assertEquals(d.buku(akun(0)).kategori.size, d.buku(akun(0)).kategori.map { it.jenis to it.nama }.toSet().size)
             d.simpan(i, c(d.buku(akun(0)), 200), Pola.Harian, byteArrayOf(1))
             d.mulaiLibur(i, kini.minusDays(3)); assertEquals(true, d.sedangLibur(i))
@@ -594,6 +602,22 @@ class DataTest {
         Bahasa.pilih(ctx, semula)
     }
 
+    @Test fun imporMencocokkanKategoriBawaan() {
+        val a = akun(0)
+        fun baris(uid: String, k: String?, j: Jenis = Jenis.Keluar) = BarisLama(uid, j, 100, kini, 0, uid, "", "d", k)
+        val isi = IsiLama(
+            listOf(baris("1", "f"), baris("2", "p"), baris("3", null), baris("4", "s", Jenis.Masuk), baris("5", "b"), baris("6", "m"), baris("7", null, Jenis.Masuk)),
+            mapOf("d" to "Cash"), mapOf("f" to "🍜 Food", "p" to "Pets", "s" to "Salary", "b" to "Shopping", "m" to "Beli barang"), emptyList(), 0, 0,
+        )
+        d.impor(a, isi)
+        val b = d.buku(a)
+        fun nama(uid: String) = b.kategori(b.catatan.single { it.nama == uid }.kategori)!!.nama
+        assertEquals(listOf("Makan", "Pets", "Lainnya", "Gaji", "Belanja", "Beli barang", "Lainnya"), (1..7).map { nama("$it") })
+        assertEquals("hanya yang tidak ada padanannya dibuat", 17, b.kategori.size)
+        assertEquals("hewan", b.kategori.single { it.nama == "Pets" }.ikon)
+        assertEquals(0, d.impor(a, isi).baru); assertEquals(17, d.buku(a).kategori.size)
+    }
+
     @Test fun kosongkanSatuAkun() {
         val a = akun(0); val lain = akun(1)
         d.namaiAkun(a.id, "Kosan"); d.tambah(lain.id, c(d.buku(lain), 700))
@@ -605,7 +629,7 @@ class DataTest {
         d.kosongkanAkun(a.id); d.bersihkanFoto()
         val b = d.buku(akun(0))
         assertEquals("nama dan nomornya tetap", a.copy(nama = "Kosan"), b.akun)
-        assertEquals(listOf("Cash"), b.dompet.map { it.nama }); assertEquals(18, b.kategori.size)
+        assertEquals(listOf("Cash"), b.dompet.map { it.nama }); assertEquals(15, b.kategori.size)
         assertEquals(0, b.catatan.size + b.ulang.size + b.libur.size + b.tempel.size); assertEquals(0L, b.saldo.values.sum())
         assertEquals(0, d.catatUlang(kini.plusDays(5)).size)
         d.readableDatabase.rawQuery("SELECT id FROM foto", null).use { assertEquals(0, it.count) }

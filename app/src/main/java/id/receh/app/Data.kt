@@ -7,7 +7,17 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
+/** Jenis, nama Indonesia dan Inggrisnya, lalu ikon. Hanya untuk akun baru atau yang dikosongkan. */
 private val KATEGORI_AWAL = listOf(
+    Triple("out", "Makan" to "Food", "makan"), Triple("out", "Jajan" to "Snacks", "jajan"), Triple("out", "Transport" to "Transport", "transport"),
+    Triple("out", "Belanja bulanan" to "Groceries", "belanja"), Triple("out", "Tagihan" to "Bills", "bayar"), Triple("out", "Belanja" to "Shopping", "barang"),
+    Triple("out", "Hiburan" to "Fun", "nonton"), Triple("out", "Kesehatan" to "Health", "sehat"), Triple("out", "Pendidikan" to "Education", "belajar"),
+    Triple("out", "Hadiah" to "Gifts", "hadiah"), Triple("out", "Lainnya" to "Other", "lain"),
+    Triple("in", "Kiriman" to "Allowance", "kiriman"), Triple("in", "Gaji" to "Salary", "gaji"), Triple("in", "Bonus" to "Bonus", "bonus"), Triple("in", "Lainnya" to "Other", "lain"),
+)
+
+/** Bawaan sampai 0.10.4. Masih dipakai [Data.versi5] untuk mengenali akun yang belum disentuh, jadi jangan diubah. */
+private val KATEGORI_LAMA = listOf(
     Triple("out", "Food", "makan"), Triple("out", "Social Life", "sosial"), Triple("out", "Pets", "hewan"),
     Triple("out", "Transport", "transport"), Triple("out", "Tak terduga", "terduga"),
     Triple("out", "Belanja bulanan", "belanja"), Triple("out", "Bayar bulanan", "bayar"),
@@ -15,12 +25,6 @@ private val KATEGORI_AWAL = listOf(
     Triple("out", "Gift", "hadiah"), Triple("out", "Other", "lain"), Triple("out", "Biaya admin", "admin"),
     Triple("out", "Beli barang", "barang"),
     Triple("in", "Kiriman", "kiriman"), Triple("in", "Gaji", "gaji"), Triple("in", "Bonus", "bonus"), Triple("in", "Lainnya", "lain"),
-)
-
-/** Nama Inggrisnya, urutan sama dengan [KATEGORI_AWAL]. Dipakai saat akun dibuat dalam bahasa Inggris. */
-private val KATEGORI_INGGRIS = listOf(
-    "Food", "Social Life", "Pets", "Transport", "Unexpected", "Groceries", "Monthly bills", "Snacks", "Health", "Education", "Gift", "Other", "Admin fees", "Shopping",
-    "Allowance", "Salary", "Bonus", "Other",
 )
 
 private val WARNA_AKUN = listOf(0xFF7748B3, 0xFFA35F22, 0xFF2A66C4, 0xFF1F7D4B, 0xFFC23342).map { it.toInt() }
@@ -73,7 +77,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
 
     private fun isiAwal(db: SQLiteDatabase, a: Long) {
         db.insertOrThrow("dompet", null, nilai("akun" to a, "nama" to "Cash"))
-        KATEGORI_AWAL.forEachIndexed { u, (j, n, i) -> db.insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to j, "nama" to tr(n, KATEGORI_INGGRIS[u]), "ikon" to i, "urut" to u)) }
+        KATEGORI_AWAL.forEachIndexed { u, (j, n, i) -> db.insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to j, "nama" to tr(n.first, n.second), "ikon" to i, "urut" to u)) }
     }
 
     /** Dulu selalu ada dua akun. Akun 2 dibuang hanya kalau benar-benar belum pernah disentuh. */
@@ -82,7 +86,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         daftar("SELECT id FROM akun WHERE nama = 'Akun 2' AND id > (SELECT min(id) FROM akun)").forEach { id ->
             val kosong = listOf("catatan", "ulang", "libur", "tempel").all { daftar("SELECT id FROM $it WHERE akun = ? LIMIT 1", id).isEmpty() }
             val bawaan = daftar("SELECT nama || arsip FROM dompet WHERE akun = ?", id) == listOf("Cash0") &&
-                daftar("SELECT jenis || nama || ikon || arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) == KATEGORI_AWAL.map { (j, n, i) -> "$j$n${i}0" }
+                daftar("SELECT jenis || nama || ikon || arsip FROM kategori WHERE akun = ? ORDER BY urut, id", id) == KATEGORI_LAMA.map { (j, n, i) -> "$j$n${i}0" }
             if (kosong && bawaan) buangAkun(db, id)
         }
     }
@@ -516,14 +520,22 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
             val punya = baca("SELECT sumber_uid FROM catatan WHERE akun = ? AND sumber_uid IS NOT NULL", "$a") { getString(0) }.toHashSet()
             val dompet = baca("SELECT id, nama FROM dompet WHERE akun = ?", "$a") { getString(1).lowercase() to getLong(0) }.toMap(HashMap())
             val kategori = baca("SELECT id, jenis, nama FROM kategori WHERE akun = ?", "$a") { (getString(1) to kunciKategori(getString(2))) to getLong(0) }.toMap(HashMap())
+            fun nama(c: BarisLama) = isi.kategori[c.kategori]?.let(::rapikanNama)?.ifEmpty { null }
+            // dari seluruh isi file, termasuk yang sudah pernah masuk, supaya impor ulang hasilnya sama
+            val cocok = listOf(Jenis.Keluar, Jenis.Masuk).associateWith { j ->
+                cocokkanKategori(kategori.keys.filter { it.first == j.kode }.map { it.second }, isi.catatan.filter { it.jenis == j }.mapNotNull { c -> nama(c)?.let(::kunciKategori) })
+            }
             var urut = baca("SELECT coalesce(max(urut), 0) FROM kategori WHERE akun = ?", "$a") { getInt(0) }.first()
             for (c in isi.catatan) {
                 if (!punya.add(c.uid)) { ada++; continue }
                 val nd = isi.dompet.getValue(c.dompet).ifEmpty { tr("Dompet", "Wallet") }
                 val d = dompet.getOrPut(nd.lowercase()) { insertOrThrow("dompet", null, nilai("akun" to a, "nama" to nd)) }
                 val k = if (c.jenis == Jenis.Sesuai) null else {
-                    val nk = isi.kategori[c.kategori]?.let(::rapikanNama)?.ifEmpty { null } ?: if (c.jenis == Jenis.Keluar || Jenis.Masuk.kode to "lainnya" !in kategori && Bahasa.en) "Other" else "Lainnya"
-                    kategori.getOrPut(c.jenis.kode to kunciKategori(nk)) { insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to c.jenis.kode, "nama" to nk, "ikon" to tebakIkon(nk), "urut" to ++urut)) }
+                    val asli = nama(c)
+                    val nk = asli ?: tr("Lainnya", "Other")
+                    val kunci = if (asli != null) kunciKategori(asli).let { cocok.getValue(c.jenis)[it] ?: it }
+                        else listOf("lainnya", "other").firstOrNull { c.jenis.kode to it in kategori } ?: kunciKategori(nk)
+                    kategori.getOrPut(c.jenis.kode to kunci) { insertOrThrow("kategori", null, nilai("akun" to a, "jenis" to c.jenis.kode, "nama" to nk, "ikon" to tebakIkon(nk), "urut" to ++urut)) }
                 }
                 insertOrThrow(
                     "catatan", null,

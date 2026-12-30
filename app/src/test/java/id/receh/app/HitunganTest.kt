@@ -156,7 +156,13 @@ class HitunganTest {
     @Test fun `nama kategori tanpa emoji`() {
         assertEquals("bayar bulanan", rapikanNama("🔥bayar bulanan")); assertEquals("Social Life", rapikanNama("👬🏻 Social Life"))
         assertEquals("Makan & minum", rapikanNama("Makan & minum")); assertEquals("🎁", rapikanNama("🎁"))
-        assertEquals(kunciKategori("Tak terduga"), kunciKategori("🖼 hal tak terduga"))
+        assertEquals("hal tak terduga", kunciKategori("🖼 hal tak terduga"))
+        fun cocok(punya: String, masuk: String) = cocokkanKategori(punya.split(","), masuk.split(","))
+        assertEquals(mapOf("food" to "makan", "gift" to "hadiah"), cocok("makan,jajan,hadiah", "food,gift,pets,jajan"))
+        assertEquals("akun lama dan nama baru", mapOf("makan" to "food"), cocok("food,other", "makan,other"))
+        assertEquals("dua-duanya ada di file, jadi tetap terpisah", emptyMap<String, String>(), cocok("makan", "food,makan"))
+        assertEquals("satu kategori hanya untuk satu nama", mapOf("shopping" to "belanja"), cocok("belanja", "shopping,beli barang"))
+        assertEquals("impor ulang hasilnya sama", mapOf("shopping" to "belanja"), cocok("belanja,beli barang", "shopping,beli barang"))
     }
 
     @Test fun `jam pengingat berikutnya`() {

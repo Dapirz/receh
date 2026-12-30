@@ -45,9 +45,30 @@ fun rapikanNama(s: String): String {
     return b.trim().replace(Regex("\\s+"), " ").ifEmpty { s.trim() }
 }
 
-/** Nama kategori lama yang maksudnya sama dengan bawaan Receh. */
-private val SEPADAN = mapOf("hal tak terduga" to "tak terduga")
-fun kunciKategori(s: String) = rapikanNama(s).lowercase().let { SEPADAN[it] ?: it }
+fun kunciKategori(s: String) = rapikanNama(s).lowercase()
+
+/** Nama yang maksudnya sama: bawaan Receh dulu dan sekarang, dalam dua bahasa, dan bawaan Money Manager. */
+private val SEPADAN = listOf(
+    listOf("makan", "makanan", "food"), listOf("jajan", "snacks"), listOf("transport", "transportasi", "transportation"), listOf("belanja bulanan", "groceries"),
+    listOf("tagihan", "bills", "bayar bulanan", "monthly bills"), listOf("belanja", "shopping", "beli barang"), listOf("hiburan", "fun", "entertainment"),
+    listOf("kesehatan", "health"), listOf("pendidikan", "education"), listOf("hadiah", "gift", "gifts"), listOf("lainnya", "other"),
+    listOf("kiriman", "allowance"), listOf("gaji", "salary"), listOf("tak terduga", "hal tak terduga", "unexpected"),
+)
+
+/**
+ * Kategori mana yang dipakai untuk tiap nama [masuk], supaya "Food" tidak berdampingan dengan "Makan" yang kosong.
+ * Dua nama yang berbeda di file tidak pernah digabung: yang namanya persis didahulukan, dan satu kategori hanya diisi satu nama.
+ * Yang tidak ada di hasilnya dibuatkan kategori sendiri.
+ */
+fun cocokkanKategori(punya: Collection<String>, masuk: Collection<String>): Map<String, String> {
+    val terisi = masuk.filterTo(HashSet()) { it in punya }
+    return buildMap {
+        for (n in masuk.distinct()) {
+            if (n in punya) continue
+            SEPADAN.firstOrNull { n in it }?.firstOrNull { it in punya && it !in terisi }?.let { put(n, it); terisi += it }
+        }
+    }
+}
 
 fun tebakIkon(nama: String): String {
     val n = nama.lowercase()
@@ -55,6 +76,8 @@ fun tebakIkon(nama: String): String {
         "refil" to "kiriman", "kirim" to "kiriman", "gaji" to "gaji", "bonus" to "bonus", "utang" to "kartu", "cash" to "koin",
         "makan" to "makan", "kopi" to "kopi", "jajan" to "jajan", "bensin" to "bensin", "listrik" to "listrik", "pulsa" to "hp",
         "kuota" to "hp", "kos" to "rumah", "baju" to "baju", "laundry" to "cucian", "obat" to "sehat", "game" to "game", "nonton" to "nonton",
+        "terduga" to "terduga", "admin" to "admin", "belanja" to "belanja", "bayar" to "bayar", "barang" to "barang", "sosial" to "sosial", "social" to "sosial",
+        "hewan" to "hewan", "pets" to "hewan", "household" to "rumah", "apparel" to "baju", "beauty" to "cukur", "culture" to "nonton", "development" to "belajar",
     ).firstOrNull { it.first in n }?.second ?: "lain"
 }
 
