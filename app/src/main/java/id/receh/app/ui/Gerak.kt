@@ -10,6 +10,8 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -18,6 +20,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.unit.Dp
@@ -26,6 +30,27 @@ import kotlinx.coroutines.launch
 
 /** Cepat di awal, mengerem halus di akhir. Dipakai semua perpindahan supaya terasa satu aplikasi. */
 val Halus = CubicBezierEasing(.05f, .7f, .1f, 1f)
+
+/**
+ * Menyingkirkan tombol tambah saat daftar digulir turun, supaya jumlah di bawahnya terbaca.
+ * Muncul lagi begitu digulir naik [naik] piksel, atau saat daftarnya sudah mentok.
+ */
+class Sembunyi(private val turun: Float, private val naik: Float) : NestedScrollConnection {
+    var ya by mutableStateOf(false)
+        private set
+    private var jarak = 0f
+
+    fun tampil() { ya = false; jarak = 0f }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        val y = consumed.y
+        if (y == 0f) { if (available.y != 0f) tampil(); return Offset.Zero }
+        if (y * jarak < 0) jarak = 0f
+        jarak += y
+        if (jarak <= -turun) ya = true else if (jarak >= naik) ya = false
+        return Offset.Zero
+    }
+}
 
 /** Umpan balik saat ditekan: mengecil sedikit dan terang sebentar. Hanya digambar ulang, tidak menata ulang layar. */
 object Tekan : IndicationNodeFactory {

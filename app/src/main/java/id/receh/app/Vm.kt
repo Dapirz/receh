@@ -76,6 +76,9 @@ data class Isian(
     val total get() = dasar + sen
     val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else milik >= 0 && (kategori != null || semuaTeman)
 
+    /** Bagian yang membuat isian belum bisa disimpan, null kalau sudah siap. [Langkah.Tidak] berarti bagian teman melebihi jumlahnya. */
+    val kurang: Langkah? get() = if (siap) null else lanjut().langkah.let { if (it != Langkah.Nama) it else if (jenis == Jenis.Transfer) Langkah.Ke else Langkah.Tidak }
+
     /** Pindah ke bagian pertama yang masih kosong, urutannya sama dengan aplikasi lama. */
     fun lanjut() = copy(
         langkah = when {

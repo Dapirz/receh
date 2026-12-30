@@ -3,6 +3,10 @@ package id.receh.app
 import id.receh.app.ui.WarnaSendiri
 import id.receh.app.ui.Latar
 import id.receh.app.ui.Tema
+import id.receh.app.ui.Sembunyi
+import id.receh.app.ui.hariDi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
 import java.time.YearMonth
@@ -88,6 +92,38 @@ class HitunganTest {
         val t = f.copy(jenis = Jenis.Transfer, kategori = null)
         assertEquals(Langkah.Ke, t.lanjut().langkah)
         assertFalse(t.copy(ke = 1).siap); assertTrue(t.copy(ke = 2).siap)
+    }
+
+    @Test fun `yang kurang ditunjukkan sampai isian siap`() {
+        val f = Isian(tgl = kini)
+        assertEquals(Langkah.Jumlah, f.kurang)
+        assertEquals(Langkah.Kategori, f.copy(sen = 5_00).kurang)
+        assertEquals(Langkah.Dompet, f.copy(sen = 5_00, kategori = 1).kurang)
+        assertEquals(null, f.copy(sen = 5_00, kategori = 1, dompet = 1).kurang)
+        val t = f.copy(sen = 5_00, jenis = Jenis.Transfer, dompet = 1)
+        assertEquals(Langkah.Ke, t.kurang)
+        assertEquals("dompet yang sama", Langkah.Ke, t.copy(ke = 1).kurang)
+        assertEquals(null, t.copy(ke = 2).kurang)
+        assertEquals("bagian teman melebihi jumlah", Langkah.Tidak, f.copy(sen = 5_00, kategori = 1, dompet = 1, teman = listOf(BagianTeman("Andi", 9_00))).kurang)
+    }
+
+    @Test fun `hari di grafik mengikuti jari dan tidak melewati hari ini`() {
+        assertEquals(1, hariDi(-20f, 310, 31, 31)); assertEquals(1, hariDi(9.9f, 310, 31, 31)); assertEquals(2, hariDi(10f, 310, 31, 31))
+        assertEquals(31, hariDi(400f, 310, 31, 31)); assertEquals(26, hariDi(305f, 310, 31, 26))
+        assertEquals(1, hariDi(0f, 0, 31, 31))
+    }
+
+    @Test fun `tombol tambah menyingkir saat turun dan kembali saat naik atau mentok`() {
+        val s = Sembunyi(24f, 8f)
+        fun gulir(pakai: Float, sisa: Float = 0f) = s.onPostScroll(Offset(0f, pakai), Offset(0f, sisa), NestedScrollSource.UserInput)
+        gulir(-20f); assertFalse(s.ya)
+        gulir(-5f); assertTrue(s.ya)
+        gulir(5f); assertTrue(s.ya)
+        gulir(4f); assertFalse(s.ya)
+        gulir(-30f); assertTrue(s.ya)
+        s.onPostScroll(Offset(-40f, 0f), Offset(-9f, 0f), NestedScrollSource.UserInput); assertTrue("geseran mendatar diabaikan", s.ya)
+        gulir(0f, -12f); assertFalse("sudah mentok", s.ya)
+        gulir(-30f); s.tampil(); assertFalse(s.ya)
     }
 
     @Test fun `saran hanya mengisi yang kosong`() {

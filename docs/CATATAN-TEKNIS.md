@@ -41,6 +41,9 @@
 - Mengubah pola lewat sebuah catatan ikut membawa isian yang diubah di catatan itu. Tanpa mengubah pola, aturannya tidak tersentuh.
 - Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
 - Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Lamanya ikut skala animasi di pengaturan HP.
+- Tombol tambah menyingkir saat daftar digulir turun (`Sembunyi` di `ui/Gerak.kt`). Dengan TalkBack tombolnya tetap di tempat.
+- Simpan di form selalu bisa ditekan. `Isian.kurang` menentukan bagian mana yang dibuka kalau belum lengkap.
+- Geseran mendatar yang dimulai di grafik harian memilih hari. Di luar grafik, geseran mengganti bulan.
 - `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
 - Koreksi nama di daftar catat cepat disimpan di setelan, kunci `ingatan_<id akun>`, bukan di database. Jadi tidak ikut cadangan, dan dihapus kalau akunnya dikosongkan.

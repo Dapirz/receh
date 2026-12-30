@@ -73,6 +73,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -113,6 +115,20 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     fun lanjut(i: Isian) = ubah(if (i.id == 0L) i.lanjut() else i.copy(langkah = Langkah.Tidak))
     fun ke(l: Langkah) { fokus.clearFocus(); ubah(f.copy(langkah = l)) }
     BackHandler { vm.tutupForm() }
+    // yang ditandai karena Simpan ditekan selagi masih kosong
+    var diminta by remember(f.form) { mutableStateOf<Langkah?>(null) }
+    fun simpan(lagi: Boolean) {
+        fokus.clearFocus()
+        if (vm.memuatFoto) return vm.kabari(tr("Tunggu sebentar, fotonya masih disiapkan", "One moment, the photo is still being prepared"))
+        val kurang = f.kurang ?: return vm.simpan(lagi)
+        // ketukan ganda di Lanjut mengenai form berikutnya, jangan sampai menimpa tombol Urungkan
+        if (System.nanoTime() - f.form in 0..600_000_000) return
+        diminta = kurang
+        when (kurang) {
+            Langkah.Tidak -> vm.lembar = Lembar.IsiTeman
+            else -> { if (kurang == Langkah.Jumlah) vm.kabari(tr("Isi jumlahnya dulu", "Enter the amount first")); ke(kurang) }
+        }
+    }
 
     // didaftarkan di sini, bukan di lembarnya, supaya hasilnya tetap diterima setelah lembar ditutup
     val alamat = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.foto", fotoKamera(ctx)) }
@@ -171,16 +187,16 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     pilihTanggal(ctx, f.tgl, if (f.pola != null && f.id == 0L) vm.hariIni.plusYears(1) else vm.hariIni) { t -> vm.isian?.let { ubah(it.copy(tgl = t)) } }
                 }
                 if (f.jenis == Jenis.Transfer) {
-                    Isi(tr("Dari", "From"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet) { ke(Langkah.Dompet) }
-                    Isi(tr("Ke", "To"), b.namaDompet(f.ke), f.langkah == Langkah.Ke) { ke(Langkah.Ke) }
+                    Isi(tr("Dari", "From"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, diminta = diminta == Langkah.Dompet) { ke(Langkah.Dompet) }
+                    Isi(tr("Ke", "To"), b.namaDompet(f.ke), f.langkah == Langkah.Ke, diminta = diminta == Langkah.Ke) { ke(Langkah.Ke) }
                 } else {
                     val k = b.kategori(f.kategori)
-                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon, ekor = {
+                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon, diminta == Langkah.Kategori, ekor = {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }, Alignment.Center) {
                             Ik(R.drawable.ic_plus, W.Redup, label = tr("Tambah kategori", "Add category"))
                         }
                     }) { ke(Langkah.Kategori) }
-                    Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, ekor = {
+                    Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, diminta = diminta == Langkah.Dompet, ekor = {
                         if (f.jenis == Jenis.Keluar && f.cepat == null && f.pola == null && f.dariTalangan == null) Box(
                             Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
                                 fokus.clearFocus()
@@ -229,8 +245,9 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     Tombol("", utama = false, ikon = R.drawable.ic_trash) { vm.hapus(f.id) }
                     Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                 }
-                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(false) }
-                if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false, aktif = f.siap && !vm.memuatFoto) { fokus.clearFocus(); vm.simpan(true) }
+                // warnanya menandakan sudah lengkap, tapi selalu bisa ditekan untuk tahu apa yang kurang
+                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), utama = f.siap) { simpan(false) }
+                if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false) { simpan(true) }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
         }
@@ -319,13 +336,14 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
 }
 
 @Composable
-private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, ekor: @Composable () -> Unit = {}, klik: () -> Unit) = Row(
+private fun Isi(label: String, isi: String, aktif: Boolean, ikon: String? = null, diminta: Boolean = false, ekor: @Composable () -> Unit = {}, klik: () -> Unit) = Row(
     Modifier.fillMaxWidth().height(48.dp).garisBawah(animateColorAsState(if (aktif) W.Terang else W.Garis, label = "garis").value, 1.5.dp).clickable(role = Role.Button, onClick = klik),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     T(label, teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
     if (ikon != null) { GambarKategori(ikon, 24.dp); Box(Modifier.width(8.dp)) }
-    T(isi, teks(16.sp), Modifier.weight(1f), 1)
+    if (diminta && isi.isEmpty()) T(tr("Pilih dulu", "Choose one"), teks(sempit(15, 16.dp), 500, W.Minus), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, 1)
+    else T(isi, teks(16.sp), Modifier.weight(1f), 1)
     ekor()
 }
 

@@ -1,6 +1,15 @@
 package id.receh.app.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -147,7 +156,7 @@ private fun PilihTampilan(vm: Vm) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).then(if (r == null) Modifier else Modifier.garisTab(r)), Arrangement.SpaceBetween) {
         Tampilan.entries.forEach { t ->
             val ya = t == vm.tampilan
-            Box(Modifier.onPlaced { letak[t] = it.boundsInParent() }.height(46.dp).clickable(role = Role.Tab) { vm.tampilan = t }.semantics { selected = ya }, Alignment.Center) {
+            Box(Modifier.onPlaced { letak[t] = it.boundsInParent() }.height(48.dp).clickable(role = Role.Tab) { vm.tampilan = t }.semantics { selected = ya }, Alignment.Center) {
                 T(t.judul, teks(sempit(15, 16.dp), if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
             }
         }
@@ -253,13 +262,35 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>, bulan: Yea
     }
 }
 
+/** Hari di posisi [x] pada grafik selebar [lebar], tidak melewati [akhir]. */
+internal fun hariDi(x: Float, lebar: Int, n: Int, akhir: Int) = (x / lebar.coerceAtLeast(1) * n).toInt().plus(1).coerceIn(1, akhir)
+
 /** Batang pengeluaran per hari. Warnanya lembaran untuk pengeluaran terbesar hari itu. */
 @Composable
 private fun Batang(vm: Vm, isi: List<Catatan>, bulan: YearMonth) {
     val n = bulan.lengthOfMonth()
     val hari = remember(isi) { isi.filter { it.jenis == Jenis.Keluar }.groupBy { it.tgl.dayOfMonth } }
     val maks = hari.values.maxOfOrNull { a -> a.sumOf { it.sen } }?.coerceAtLeast(1) ?: 1
-    Row(Modifier.padding(top = 18.dp).fillMaxWidth().height(64.dp)) {
+    // hari yang sedang ditunjuk jari, null kalau grafiknya tidak digeser
+    var tunjuk by remember(bulan) { mutableStateOf<Int?>(null) }
+    val akhir = if (bulan == YearMonth.from(vm.hariIni)) vm.hariIni.dayOfMonth else n
+    val view = LocalView.current
+    Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(64.dp)) {
+      Row(Modifier.fillMaxSize().pointerInput(bulan, akhir) {
+        awaitEachGesture {
+            val awal = awaitFirstDown(requireUnconsumed = false)
+            fun ke(x: Float) {
+                val d = hariDi(x, size.width, n, akhir)
+                if (d != tunjuk) { tunjuk = d; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+            }
+            // geseran mendatar di grafik memilih hari, di luar grafik tetap mengganti bulan
+            val seret = awaitHorizontalTouchSlopOrCancellation(awal.id) { p, _ -> p.consume() } ?: return@awaitEachGesture
+            try {
+                ke(seret.position.x)
+                if (horizontalDrag(seret.id) { ke(it.position.x); it.consume() }) tunjuk?.let { vm.lembar = Lembar.Hari(bulan.atDay(it)) }
+            } finally { tunjuk = null }
+        }
+      }) {
         for (d in 1..n) {
             val tgl = bulan.atDay(d)
             val a = hari[d].orEmpty()
@@ -272,9 +303,24 @@ private fun Batang(vm: Vm, isi: List<Catatan>, bulan: YearMonth) {
                 Alignment.BottomCenter,
             ) {
                 // tingginya dibaca saat menggambar saja, jadi tidak menata ulang 31 batang tiap bingkai
-                Box(Modifier.width(7.dp).fillMaxHeight().drawBehind { tinggi.value.dp.toPx().let { h -> drawRoundRect(warna, Offset(0f, size.height - h), Size(size.width, h), CornerRadius(4.dp.toPx())) } })
+                Box(Modifier.width(7.dp).fillMaxHeight().drawBehind { tinggi.value.dp.toPx().let { h -> drawRoundRect(warna, Offset(0f, size.height - h), Size(size.width, h), CornerRadius(4.dp.toPx()), alpha = if (tunjuk == null || tunjuk == d) 1f else .35f) } })
             }
         }
+      }
+      tunjuk?.let { d ->
+        // melayang di atas batangnya, supaya tidak tertutup jari dan tidak menggeser isi layar
+        Row(
+            Modifier.layout { m, k ->
+                val p = m.measure(k.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
+                val x = ((d - .5f) * k.maxWidth / n - p.width / 2f).roundToInt().coerceIn(0, (k.maxWidth - p.width).coerceAtLeast(0))
+                layout(0, 0) { p.place(x, -p.height - 6.dp.roundToPx()) }
+            }.background(W.Atas, RoundedCornerShape(12.dp)).padding(12.dp, 7.dp),
+            Arrangement.spacedBy(9.dp), Alignment.CenterVertically,
+        ) {
+            T(bulan.atDay(d).teks(vm.hariIni), teks(14.sp, 500), baris = 1)
+            T(rp(hari[d].orEmpty().sumOf { it.sen }), angka(14.sp, 600), baris = 1)
+        }
+      }
     }
     Row(Modifier.padding(top = 5.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
         listOf(1, 10, 20, n).forEach { T("$it", angka(13.sp, 500, W.Redup)) }

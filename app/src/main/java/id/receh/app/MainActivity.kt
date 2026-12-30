@@ -6,6 +6,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.snapshotFlow
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
@@ -137,9 +142,15 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     val lapis = rememberLayerBackdrop()
     val kaca = if (vm.kaca != Kaca.Mati) lapis else null
     BackHandler(vm.tab != Tab.Catatan) { vm.tab = Tab.Catatan }
+    val rapat = LocalDensity.current
+    val sembunyi = remember(rapat) { with(rapat) { Sembunyi(24.dp.toPx(), 8.dp.toPx()) } }
+    LaunchedEffect(sembunyi, vm.tab, vm.tampilan, vm.bulan, vm.saring, vm.isian == null, b) { sembunyi.tampil() }
+    // dengan TalkBack tombolnya tetap di tempat, supaya tidak hilang saat dicari
+    val ctx = LocalContext.current
+    val talkback = remember { ctx.getSystemService(AccessibilityManager::class.java) }
     // yang tertutup form atau lembar tidak ikut dibaca TalkBack
     val tertutup = if (vm.isian != null || vm.lembar != null) Modifier.clearAndSetSemantics { } else Modifier
-    Box(tertutup.fillMaxSize().then(if (kaca != null) Modifier.layerBackdrop(kaca) else Modifier).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).then(if (vm.tab == Tab.Statistik) Modifier.geser(vm) else Modifier)) {
+    Box(tertutup.fillMaxSize().nestedScroll(sembunyi).then(if (kaca != null) Modifier.layerBackdrop(kaca) else Modifier).background(W.Dasar).statusBarsPadding().padding(top = 6.dp).then(if (vm.tab == Tab.Statistik) Modifier.geser(vm) else Modifier)) {
         AnimatedContent(
             vm.tab,
             transitionSpec = {
@@ -159,7 +170,7 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
     // supaya isi daftar tidak terbaca di celah bawah menu
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp).background(Brush.verticalGradient(0f to Color.Transparent, .55f to W.Dasar)))
     Column(tertutup.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 10.dp), horizontalAlignment = Alignment.End) {
-        AnimatedVisibility(vm.tab == Tab.Catatan, enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
+        AnimatedVisibility(vm.tab == Tab.Catatan && (!sembunyi.ya || talkback.isTouchExplorationEnabled), enter = scaleIn(spring(.7f, 420f), .6f) + fadeIn(tween(120)), exit = scaleOut(tween(140), .6f) + fadeOut(tween(120))) {
             TombolTambah(vm, kaca.takeIf { vm.kaca == Kaca.Bening })
         }
         Pemberitahuan(vm, true)
