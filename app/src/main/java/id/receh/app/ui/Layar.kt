@@ -97,6 +97,16 @@ internal fun kelompokkan(b: Buku, isi: List<Catatan>) = isi.groupBy { it.kategor
     b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }) }
 }.sortedByDescending { it.jumlah }
 
+/** Lembaran mana untuk jumlah sebesar apa. */
+@Composable
+internal fun ArtiWarna() = FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(13.dp), Arrangement.spacedBy(6.dp)) {
+    LEMBAR.forEachIndexed { i, (v, _) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(15.dp, 9.dp).background(W.Lembar[i], RoundedCornerShape(2.dp))); T(tr("${v / 1000} rb", "${v / 1000}k"), teks(13.sp, warna = W.Redup))
+        }
+    }
+}
+
 @Composable
 internal fun BarisKelompok(isi: Kelompok, maks: Long, m: Modifier = Modifier, klik: () -> Unit) {
     val (k, n, jumlah, pita) = isi
@@ -155,13 +165,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
           Column(Modifier.animateItem()) {
             if (isi.isNotEmpty()) {
                 T(tr("Warna batang menunjukkan besar tiap catatan", "Bar colours show the size of each entry"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 20.dp))
-                FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(13.dp), Arrangement.spacedBy(6.dp)) {
-                    LEMBAR.forEachIndexed { i, (v, _) ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(15.dp, 9.dp).background(W.Lembar[i], RoundedCornerShape(2.dp))); T(tr("${v / 1000} rb", "${v / 1000}k"), teks(13.sp, warna = W.Redup))
-                        }
-                    }
-                }
+                ArtiWarna()
                 val kecil = isi.filter { it.sen < 20_000_00 }
                 if (kecil.isNotEmpty() && !masuk) Column(Modifier.padding(top = 20.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp, 16.dp)) {
                     T(tr("${kecil.size} dari ${isi.size} pengeluaran di bawah Rp\u00a020.000", "${kecil.size} of ${isi.size} expenses are under Rp\u00a020.000"), teks(15.sp, 600))
@@ -265,7 +269,7 @@ fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding =
     }
     item("bawah") {
       Column(Modifier.animateItem()) {
-        if (b.talangan.isNotEmpty()) KartuTalangan(vm, b, selalu = true)
+        if (b.talangan.isNotEmpty()) KartuTalangan(vm, b)
         TombolPutus(tr("Tambah dompet", "Add wallet")) { vm.lembar = Lembar.IsiDompet(null) }
         if (b.dompetSembunyi.isNotEmpty()) {
             Judul(tr("Disembunyikan", "Hidden"))
@@ -296,12 +300,13 @@ fun DaftarAkun(vm: Vm, b: Buku, latar: Color) {
   vm.akun.forEach { (a, n) ->
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(latar)
-            .clickable(role = Role.RadioButton) { if (a.id == b.akun.id) vm.lembar = null else vm.pilihAkun(a.id) }.semantics { selected = a.id == b.akun.id }.padding(horizontal = 14.dp),
+            .clickable(role = Role.RadioButton) { if (a.id == b.akun.id) vm.lembar = null else vm.pilihAkun(a.id) }.semantics { selected = a.id == b.akun.id }.padding(start = 14.dp, end = 4.dp),
         Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
     ) {
         Huruf(a, 40)
         Column(Modifier.weight(1f)) { T(a.nama, teks(15.sp, 600), baris = 1); T(catatan(n), teks(13.sp, warna = W.Redup)) }
         if (a.id == b.akun.id) Ik(R.drawable.ic_check, label = tr("Dipakai", "In use"))
+        TombolIkon(R.drawable.ic_pencil, tr("Atur ${a.nama}", "Edit ${a.nama}")) { vm.lembar = Lembar.AturAkun(a) }
     }
   }
   if (vm.akun.size < Data.MAKS_AKUN) TombolPutus(tr("Tambah akun", "Add account")) { vm.tambahAkun() }
@@ -318,13 +323,15 @@ internal fun Menu(ikon: Int, judul: String, isi: String, klik: () -> Unit) = Row
 fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, BAWAH)) {
     Box(Modifier.height(48.dp), Alignment.CenterStart) { T(tr("Lainnya", "More"), teks(18.sp, 600)) }
     Judul(tr("Akun", "Accounts"), Modifier.offset(y = (-12).dp))
-    T(tr("Catatan, saldo, dan saran tiap akun terpisah, paling banyak ${Data.MAKS_AKUN}. Ganti nama, kosongkan, atau hapus lewat ikon akun di layar Catatan.", "Each account has its own entries, balance and suggestions, up to ${Data.MAKS_AKUN}. Rename, clear or delete it from the account icon on the Entries screen."), teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
+    T(tr("Catatan, saldo, dan saran tiap akun terpisah, paling banyak ${Data.MAKS_AKUN}. Tekan pensil untuk ganti nama, mengosongkan, atau menghapus.", "Each account has its own entries, balance and suggestions, up to ${Data.MAKS_AKUN}. Tap the pencil to rename, clear or delete one."), teks(warna = W.Redup), Modifier.offset(y = (-10).dp))
     DaftarAkun(vm, b, W.Naik)
     Judul(tr("Pencatatan", "Recording"))
     Menu(R.drawable.ic_receipt, tr("Atur kategori", "Manage categories"), tr("Ganti nama, ikon, dan urutan", "Change names, icons and order")) { vm.lembar = Lembar.AturKategori(Jenis.Keluar) }
     Menu(R.drawable.ic_tag, tr("Atur tag", "Manage tags"), b.semuaTag().size.let { if (it == 0) tr("Belum ada", "None yet") else tr("$it tag", if (it == 1) "1 tag" else "$it tags") }) { vm.lembar = Lembar.DaftarTag }
     Menu(R.drawable.ic_repeat, tr("Catatan berulang", "Recurring entries"), if (b.ulang.isEmpty()) tr("Belum ada", "None yet") else tr("${b.ulang.size} berjalan", "${b.ulang.size} active")) { vm.lembar = Lembar.DaftarUlang }
     BagianPengingat(vm)
+    Judul("Data")
+    BagianData(vm, b)
     Judul(tr("Warna tema", "Theme colour"))
     (Tema.bawaan + vm.warnaSendiri.hari(vm.hariIni).tema()).chunked(3).forEach { baris ->
         Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
@@ -361,8 +368,6 @@ fun Lain(vm: Vm, b: Buku) = Column(Modifier.fillMaxSize().verticalScroll(remembe
     if (b.liburAktif == null) Tombol(tr("Mulai libur hari ini", "Start holiday today"), Modifier.fillMaxWidth(), false) { vm.mulaiLibur() }
     else Tombol(tr("Akhiri libur", "End holiday"), Modifier.fillMaxWidth()) { vm.lembar = Lembar.AkhiriLibur }
     BagianKunci(vm)
-    Judul("Data")
-    BagianData(vm, b)
     Judul(tr("Dibuat dengan", "Made with"))
     T(tr("Ikon Fluent Emoji dari Microsoft (MIT) dan Phosphor Icons (MIT). Huruf Anybody dan Onest (OFL). Efek kaca dari AndroidLiquidGlass oleh Kyant (Apache 2.0), lewat Artefact oleh Chethan616.", "Fluent Emoji icons by Microsoft (MIT) and Phosphor Icons (MIT). Anybody and Onest typefaces (OFL). Glass effect from AndroidLiquidGlass by Kyant (Apache 2.0), via Artefact by Chethan616."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
 }
@@ -413,7 +418,7 @@ private fun BagianData(vm: Vm, b: Buku) {
     )
     Pilihan(listOf(tr("Mati", "Off") to !o.nyala, tr("Nyala", "On") to o.nyala), Modifier.padding(top = 10.dp).fillMaxWidth()) { if ((it == 1) != o.nyala) vm.aturCadanganOtomatis(it == 1) }
     if (o.nyala && o.masalah != null) Tombol(tr("Cadangkan sekarang", "Back up now"), Modifier.padding(top = 8.dp).fillMaxWidth(), false) { vm.cadangkanOtomatis(paksa = true) }
-    Menu(R.drawable.ic_download_simple, tr("Simpan cadangan", "Save backup"), vm.cadanganTerakhir?.let { tr("Terakhir: ${it.teks(vm.hariIni)}", "Last: ${it.teks(vm.hariIni)}") } ?: tr("Belum pernah", "Never")) { simpan.launch("receh-${vm.hariIni}.db") }
+    Menu(R.drawable.ic_download_simple, tr("Simpan cadangan", "Save backup"), vm.cadanganTerakhir?.let { tr("Terakhir: ${it.teks(vm.hariIni)}", "Last: ${it.teks(vm.hariIni)}") } ?: if (o.nyala) tr("Belum pernah disimpan sendiri", "Never saved by hand") else tr("Belum pernah", "Never")) { simpan.launch("receh-${vm.hariIni}.db") }
     Menu(R.drawable.ic_upload_simple, tr("Pulihkan cadangan", "Restore backup"), tr("Mengganti semua isi Receh", "Replaces everything in Receh")) { buka.launch(arrayOf("*/*")) }
     Menu(R.drawable.ic_arrow_right, tr("Pindah dari Money Manager", "Move from Money Manager"), tr("Masuk ke ${b.akun.nama}", "Into ${b.akun.nama}")) { vm.lembar = Lembar.MulaiImpor }
     Menu(R.drawable.ic_file_csv, tr("Simpan untuk Excel", "Save for Excel"), tr("Catatan ${b.akun.nama} dalam file CSV", "${b.akun.nama} entries as a CSV file")) { csv.launch("receh-${b.akun.nama.replace(Regex("[^\\p{L}\\p{N}]+"), "-")}-${vm.hariIni}.csv") }

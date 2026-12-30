@@ -99,16 +99,17 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
                 Tombol(tr("Catat di tanggal ini", "Add on this date"), Modifier.weight(1f)) { vm.baru(l.tgl) }
             }
         }
-        Lembar.GantiAkun -> {
-            var nama by remember(b.akun.id) { mutableStateOf(b.akun.nama) }
-            Kepala(vm, tr("Ganti akun", "Switch account"))
-            DaftarAkun(vm, b, W.Dasar)
-            T(tr("Nama akun ini", "This account's name"), teks(warna = W.Redup), Modifier.padding(top = 18.dp))
-            Kotak(nama, tr("Nama akun", "Account name"), false, selesai = { vm.namaiAkun(nama) }) { nama = it.take(20) }
-            Tombol(tr("Simpan nama", "Save name"), tombol, aktif = nama.isNotBlank()) { vm.namaiAkun(nama) }
+        is Lembar.HariKosong -> { Kepala(vm, l.isi.judul(vm.hariIni)); IsiHariKosong(vm, b, l.isi) }
+        Lembar.GantiAkun -> { Kepala(vm, tr("Ganti akun", "Switch account")); DaftarAkun(vm, b, W.Dasar) }
+        is Lembar.AturAkun -> {
+            val a = l.akun
+            var nama by remember(a.id) { mutableStateOf(a.nama) }
+            Kepala(vm, tr("Atur ${a.nama}", "Edit ${a.nama}"))
+            Kotak(nama, tr("Nama akun", "Account name"), false, selesai = { vm.namaiAkun(a, nama) }) { nama = it.take(20) }
+            Tombol(tr("Simpan nama", "Save name"), tombol, aktif = nama.isNotBlank()) { vm.namaiAkun(a, nama) }
             Row(Modifier.padding(top = 9.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
-                Tombol(tr("Kosongkan", "Clear data"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(b.akun, true) }
-                if (vm.akun.size > 1) Tombol(tr("Hapus akun", "Delete account"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(b.akun, false) }
+                Tombol(tr("Kosongkan", "Clear data"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(a, true) }
+                if (vm.akun.size > 1) Tombol(tr("Hapus akun", "Delete account"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.HapusAkun(a, false) }
             }
             T(tr("Kosongkan menghapus semua isinya, akunnya tetap ada.", "Clearing removes everything in it but keeps the account."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
         }
@@ -117,7 +118,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             val n = catatan(vm.akun.firstOrNull { it.first.id == l.akun.id }?.second ?: 0)
             Kepala(vm, if (l.kosongkan) tr("Kosongkan $nama?", "Clear $nama?") else tr("Hapus $nama?", "Delete $nama?"))
             T(
-                if (l.kosongkan) tr("$n di akun ini, berikut saldo, talangan, foto, catatan berulang, dan catatan tempelnya, akan hilang dan tidak bisa dikembalikan.", "$n in this account, along with balances, money owed to you, photos, recurring entries and pinned notes, will be gone for good.")
+                if (l.kosongkan) tr("$n di akun ini, berikut saldo, talangan, foto, catatan berulang, dan memonya, akan hilang dan tidak bisa dikembalikan.", "$n in this account, along with balances, money owed to you, photos, recurring entries and pinned notes, will be gone for good.")
                 else tr("$n, berikut dompet, talangan, kategori, dan fotonya, akan hilang dan tidak bisa dikembalikan.", "$n, along with the wallets, money owed to you, categories and photos, will be gone for good."),
                 teks(tebal = 500, warna = W.Minus),
             )
@@ -129,7 +130,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 if (l.kosongkan) Tombol(tr("Kosongkan", "Clear data"), utama = false, latar = W.Dasar) { vm.kosongkanAkun(l.akun) }
                 else Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusAkun(l.akun) }
-                Tombol(tr("Batal", "Cancel"), Modifier.weight(1f)) { vm.lembar = Lembar.GantiAkun }
+                Tombol(tr("Batal", "Cancel"), Modifier.weight(1f)) { vm.lembar = Lembar.AturAkun(l.akun) }
             }
         }
         is Lembar.Cari -> {
@@ -154,7 +155,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         }
         is Lembar.IsiTempel -> {
             var isi by remember { mutableStateOf(l.lama?.teks.orEmpty()) }
-            Kepala(vm, tr("Catatan tempel", "Pinned note"))
+            Kepala(vm, tr("Memo", "Pinned note"))
             Kotak(isi, tr("Misalnya bayar kos tanggal 5", "For example: pay rent on the 5th"), sebaris = false) { isi = it.take(1000) }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 if (l.lama != null) Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusTempel(l.lama) }

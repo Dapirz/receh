@@ -65,7 +65,7 @@ Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? 
 
 | Saldo | Hari terlewat | Warna sendiri |
 |:---:|:---:|:---:|
-| <img src="docs/gambar/saldo.webp" alt="Saldo dompet dalam tema terang" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Kartu di layar utama yang memberi tahu dua hari belum dicatat" width="230"> | <img src="docs/gambar/warna.webp" alt="Pengaturan warna sendiri dengan pilihan acak tiap hari" width="230"> |
+| <img src="docs/gambar/saldo.webp" alt="Saldo dompet dalam tema terang" width="230"> | <img src="docs/gambar/terlewat.webp" alt="Dua hari yang belum dicatat, dengan tombol untuk mencatat, menandai memang kosong, atau libur" width="230"> | <img src="docs/gambar/warna.webp" alt="Pengaturan warna sendiri dengan pilihan acak tiap hari" width="230"> |
 | Uang tunai dan simpanan terpisah. Selisih? Sesuaikan. | Ada hari yang lupa? Isi, atau tandai memang kosong. | Pilih warnanya, atau biarkan berganti tiap hari. |
 
 ## Bisa apa saja

@@ -252,10 +252,13 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
         when {
             c.kosong -> tr("Ketik atau pilih filter untuk mencari di semua bulan.", "Type or pick a filter to search all months.")
             temuan == null -> ""
-            hasil.isEmpty() -> tr("Tidak ditemukan", "Nothing found")
+            hasil.isEmpty() -> if (c.q.isBlank()) tr("Tidak ada yang cocok dengan filter ini.", "Nothing matches these filters.")
+                else if (c.copy(q = "").kosong) tr("Tidak ditemukan. Coba kata yang lebih pendek.", "Nothing found. Try a shorter word.")
+                else tr("Tidak ditemukan. Coba kata lain, atau hapus filternya.", "Nothing found. Try another word, or clear the filters.")
             else -> ringkas(hasil)
         },
         teks(warna = W.Redup), Modifier.padding(top = 12.dp, bottom = 4.dp),
     )
+    if (temuan?.isEmpty() == true && !c.copy(q = "").kosong) Tombol(tr("Hapus filter", "Clear filters"), Modifier.padding(top = 6.dp), false, latar = W.Dasar) { c = Cari(q = c.q); buka = -1 }
     LazyColumn(Modifier.weight(1f, false).height(320.dp)) { items(hasil, key = { it.id }) { x -> Baris(b, x, x.tgl.teks(kini)) { vm.buka(x) } } }
 }

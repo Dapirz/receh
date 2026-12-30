@@ -16,11 +16,10 @@ import id.receh.app.R
 
 private val tombol = Modifier.padding(top = 14.dp).fillMaxWidth()
 
-/** Siapa yang belum bayar. [selalu]: tetap tampil setelah semuanya lunas, supaya riwayatnya bisa dibuka. */
+/** Siapa yang belum bayar. Tetap tampil setelah semuanya lunas, supaya riwayatnya bisa dibuka. */
 @Composable
-fun KartuTalangan(vm: Vm, b: Buku, selalu: Boolean = false) {
+fun KartuTalangan(vm: Vm, b: Buku) {
     val u = b.belumBayar
-    if (u.isEmpty() && !selalu) return
     Row(
         Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(W.Naik)
             .clickable(onClickLabel = tr("Lihat talangan", "See who owes you"), role = Role.Button) { vm.lembar = Lembar.DaftarTalangan }.heightIn(min = 60.dp).padding(16.dp, 10.dp),

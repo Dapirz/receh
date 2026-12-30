@@ -172,14 +172,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     tr("Tanggal", "Date"), f.tgl.teks(vm.hariIni), false,
                     ekor = {
                         // yang berulang tidak bisa dibagi dengan teman, dan sebaliknya
-                        if (f.cepat == null && f.teman.isEmpty() && f.dariTalangan == null) Row(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Atur pengulangan", "Set repeat"), role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
-                                .semantics(true) { contentDescription = f.pola?.teks ?: tr("Tidak berulang", "Doesn't repeat") }.padding(horizontal = 13.dp),
-                            Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
-                        ) {
-                            if (f.pola != null) T(f.pola.pendek, teks(sempit(14, 15.dp), 500, W.Masuk), baris = 1)
-                            Ik(R.drawable.ic_repeat, if (f.pola != null) W.Masuk else W.Redup)
-                        }
+                        if (f.cepat == null && f.teman.isEmpty() && f.dariTalangan == null)
+                            Ekor(R.drawable.ic_repeat, f.pola?.pendek ?: tr("Ulangi", "Repeat"), f.pola?.teks ?: tr("Tidak berulang", "Doesn't repeat"), f.pola != null, tr("Atur pengulangan", "Set repeat")) { fokus.clearFocus(); vm.lembar = Lembar.PilihPola }
                     },
                 ) {
                     fokus.clearFocus()
@@ -192,17 +186,13 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 } else {
                     val k = b.kategori(f.kategori)
                     Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon, diminta == Langkah.Kategori, ekor = {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }, Alignment.Center) {
-                            Ik(R.drawable.ic_plus, W.Redup, label = tr("Tambah kategori", "Add category"))
-                        }
+                        Ekor(R.drawable.ic_plus, tr("Baru", "New").takeIf { k == null }, tr("Tambah kategori", "Add category")) { fokus.clearFocus(); vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }
                     }) { ke(Langkah.Kategori) }
                     Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, diminta = diminta == Langkah.Dompet, ekor = {
-                        if (f.jenis == Jenis.Keluar && f.cepat == null && f.pola == null && f.dariTalangan == null) Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
-                                fokus.clearFocus()
-                                if (f.total > 0) vm.lembar = Lembar.IsiTeman else vm.kabari(tr("Isi dulu jumlah yang kamu bayar", "Enter the amount you paid first"))
-                            }, Alignment.Center,
-                        ) { Ik(R.drawable.ic_users, if (f.teman.isEmpty()) W.Redup else W.Masuk, label = tr("Bayarin teman", "Paid for a friend")) }
+                        if (f.jenis == Jenis.Keluar && f.cepat == null && f.pola == null && f.dariTalangan == null) Ekor(R.drawable.ic_users, tr("Teman", "Friends").takeIf { f.teman.isNotEmpty() || b.namaDompet(f.dompet).length <= 12 }, tr("Bayarin teman", "Paid for a friend"), f.teman.isNotEmpty()) {
+                            fokus.clearFocus()
+                            if (f.total > 0) vm.lembar = Lembar.IsiTeman else vm.kabari(tr("Isi dulu jumlah yang kamu bayar", "Enter the amount you paid first"))
+                        }
                     }) { ke(Langkah.Dompet) }
                     if (f.teman.isNotEmpty()) Row(
                         Modifier.fillMaxWidth().height(48.dp).garisBawah(W.Garis, 1.5.dp).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiTeman },
@@ -219,22 +209,18 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Box(Modifier.onGloballyPositioned { x -> akar[0]?.takeIf { it.isAttached }?.let { bawahNama = it.localBoundingBoxOf(x, false).bottom } }) {
                     Ketik(tr("Catatan", "Note"), f.nama, 40, f.langkah == Langkah.Nama, ImeAction.Next, { ubah(f.copy(langkah = Langkah.Nama)) }, { ke(Langkah.Ket) }, ekor = {
                         // transfer bukan pengeluaran atau pemasukan, jadi tidak ada yang bisa dijumlahkan per tag
-                        if (f.jenis != Jenis.Transfer) Row(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.PilihTag }
-                                .semantics(true) { contentDescription = if (f.tag.isEmpty()) tr("Beri tag", "Add tag") else "Tag: ${f.tag.joinToString()}" }.padding(horizontal = 13.dp),
-                            Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
-                        ) {
-                            if (f.tag.isNotEmpty()) T(f.tag[0] + if (f.tag.size > 1) " +${f.tag.size - 1}" else "", teks(sempit(14, 15.dp), 500, W.Masuk), Modifier.widthIn(max = 104.dp), 1)
-                            Ik(R.drawable.ic_tag, if (f.tag.isEmpty()) W.Redup else W.Masuk)
-                        }
+                        if (f.jenis != Jenis.Transfer) Ekor(
+                            R.drawable.ic_tag, f.tag.firstOrNull()?.plus(if (f.tag.size > 1) " +${f.tag.size - 1}" else "") ?: "Tag".takeIf { f.nama.isEmpty() && f.langkah != Langkah.Nama },
+                            if (f.tag.isEmpty()) tr("Beri tag", "Add tag") else "Tag: ${f.tag.joinToString()}", f.tag.isNotEmpty(),
+                        ) { fokus.clearFocus(); vm.lembar = Lembar.PilihTag }
                     }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
                 }
                 Ketik(tr("Keterangan", "Details"), f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
                     ekor = {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (f.adaFoto) tr("Lihat foto", "View photo") else tr("Tambah foto", "Add photo"), role = Role.Button) { foto() }, Alignment.Center) {
-                            val g = if (f.adaFoto) gambarFoto(vm, f.foto, f.fotoBaru) else null
-                            if (g != null) Image(g, tr("Foto catatan", "Entry photo"), Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            else Ik(R.drawable.ic_camera, W.Redup, label = tr("Tambah foto", "Add photo"))
+                        val g = if (f.adaFoto) gambarFoto(vm, f.foto, f.fotoBaru) else null
+                        if (g == null) Ekor(R.drawable.ic_camera, tr("Foto", "Photo").takeIf { f.ket.isEmpty() && f.langkah != Langkah.Ket }, if (f.adaFoto) tr("Lihat foto", "View photo") else tr("Tambah foto", "Add photo")) { foto() }
+                        else Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Lihat foto", "View photo"), role = Role.Button) { foto() }, Alignment.Center) {
+                            Image(g, tr("Foto catatan", "Entry photo"), Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                         }
                     },
                 ) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
@@ -333,6 +319,19 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(20.sp, 44.sp),
         )
     }
+}
+
+/** Tombol di ujung baris. [nama] di samping ikonnya, null kalau tempatnya dipakai isiannya. [sebutan] yang dibacakan TalkBack. */
+@Composable
+private fun Ekor(ikon: Int, nama: String?, sebutan: String, aktif: Boolean = false, aksi: String? = null, klik: () -> Unit) = Row(
+    Modifier.fillMaxHeight().widthIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = aksi, role = Role.Button, onClick = klik)
+        .semantics(true) { contentDescription = sebutan }.padding(horizontal = 13.dp),
+    Arrangement.spacedBy(7.dp, Alignment.End), Alignment.CenterVertically,
+) {
+    val warna = if (aktif) W.Masuk else W.Redup
+    // di layar sesempit ini isiannya lebih perlu tempat, kecuali yang memang sudah dipilih
+    if (nama != null && (aktif || jendela().width >= 340.dp)) T(nama, teks(sempit(14, 15.dp), if (aktif) 500 else 400, warna), Modifier.widthIn(max = 104.dp), 1)
+    Ik(ikon, warna)
 }
 
 @Composable

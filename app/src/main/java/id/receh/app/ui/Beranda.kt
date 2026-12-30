@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.*
 import id.receh.app.R
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** Ruang di bawah daftar supaya baris terakhir tidak tertutup menu. */
@@ -198,11 +199,9 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
                 Tombol(tr("Lihat", "View"), utama = false, latar = W.Dasar) { vm.tab = Tab.Lainnya }
             }
             // dari buku aslinya, supaya filter tidak membuat harinya kelihatan kosong
-            if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) {
-                val dicek = vm.dicek(asli.akun.id)
-                remember(asli, vm.hariIni, dicek) { asli.hariKosong(vm.hariIni, dicek) }?.let { k -> KartuKosong(vm, k, remember(asli, k) { asli.catatan.any { it.tgl in k.hari } }) }
-            }
-            if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) KartuTalangan(vm, asli)
+            if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) KartuPengingat(vm, asli)
+            // memo tidak terikat bulan, jadi totalnya tidak ada hubungannya
+            if (vm.tampilan == Tampilan.Tempel) return@item
             Besar(keluar, Modifier.padding(top = 18.dp))
             FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(19.dp)) {
                 listOf(Triple(tr("Masuk", "Income"), masuk, W.Masuk), Triple(tr("Selisih", "Net"), masuk - keluar, if (masuk < keluar) W.Minus else W.Tinta)).forEach { (s, n, w) ->
@@ -220,18 +219,49 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
     }
 }
 
-/** [berulang]: ada catatan berulang di hari itu, jadi dijelaskan kenapa tetap ditanyakan. */
+/** Hari kosong dan talangan dalam satu kartu pendek, supaya totalnya tidak terdorong jauh ke bawah. */
 @Composable
-private fun KartuKosong(vm: Vm, k: HariKosong, berulang: Boolean) = Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(16.dp)).padding(14.dp)) {
-    val n = k.hari.size
+private fun KartuPengingat(vm: Vm, b: Buku) {
+    val dicek = vm.dicek(b.akun.id)
+    val kosong = remember(b, vm.hariIni, dicek) { b.hariKosong(vm.hariIni, dicek) }
+    val utang = b.belumBayar
+    if (kosong == null && utang.isEmpty()) return
+    Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(W.Naik)) {
+        if (kosong != null) BarisPengingat(R.drawable.ic_calendar, kosong.judul(vm.hariIni), null) { vm.lembar = Lembar.HariKosong(kosong) }
+        if (kosong != null && utang.isNotEmpty()) Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(1.dp).background(W.Garis))
+        if (utang.isNotEmpty()) {
+            val n = utang.map { it[0].orang }
+            val siapa = if (n.size <= 2) n.joinToString(tr(" dan ", " and ")) else tr("${n.size} teman", "${n.size} friends")
+            BarisPengingat(R.drawable.ic_users, tr("$siapa belum bayar", if (n.size == 1) "$siapa owes you" else "$siapa owe you"), utang.sumOf { o -> o.sumOf { it.sen } }) { vm.lembar = Lembar.DaftarTalangan }
+        }
+    }
+}
+
+@Composable
+private fun BarisPengingat(ikon: Int, s: String, sen: Long?, klik: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = klik).padding(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Ik(ikon)
+    T(s, teks(15.sp, 500), Modifier.weight(1f), 2)
+    if (sen != null) T(rp(sen), angka(15.sp, 600), baris = 1)
+    Ik(R.drawable.ic_caret_right, W.Redup, 16.dp)
+}
+
+/** Judul untuk kartu dan lembarnya. */
+fun HariKosong.judul(hariIni: LocalDate) =
+    if (hari.size == 1) tr("${hari[0].teks(hariIni)} belum kamu catat", "You added nothing for ${hari[0].teksTengah(hariIni)}") else tr("${hari.size} hari belum kamu catat", "${hari.size} days you haven't added to")
+
+@Composable
+fun IsiHariKosong(vm: Vm, b: Buku, k: HariKosong) {
     val awal = k.hari.first().teks(vm.hariIni)
-    T(if (n == 1) tr("$awal belum kamu catat", "You added nothing for ${k.hari.first().teksTengah(vm.hariIni)}") else tr("$n hari belum kamu catat", "$n days you haven't added to"), teks(tebal = 600))
-    if (n > 1) T(if (n == 2) awal + tr(" dan ", " and ") + k.hari[1].teksTengah(vm.hariIni) else tr("Mulai $awal", "From $awal"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
-    if (berulang) T(tr("Catatan berulang tidak dihitung.", "Recurring entries aren't counted."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
-    FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-        Tombol(tr("Catat", "Add")) { vm.baru(k.hari.first()) }
-        Tombol(tr("Memang kosong", "Nothing spent"), utama = false, latar = W.Dasar) { vm.memangKosong(k) }
-        if (k.sejak != null) Tombol(tr("Libur", "Holiday"), utama = false, latar = W.Dasar) { vm.ternyataLibur(k) }
+    if (k.hari.size > 1) T(if (k.hari.size == 2) awal + tr(" dan ", " and ") + k.hari[1].teksTengah(vm.hariIni) else tr("Mulai $awal", "From $awal"), teks())
+    // dijelaskan kenapa tetap ditanyakan padahal ada isinya
+    if (remember(b, k) { b.catatan.any { it.tgl in k.hari } }) T(tr("Catatan berulang tidak dihitung.", "Recurring entries aren't counted."), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
+    Tombol(tr("Catat", "Add"), Modifier.padding(top = 16.dp).fillMaxWidth()) { vm.baru(k.hari.first()) }
+    Row(Modifier.padding(top = 9.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+        Tombol(tr("Memang kosong", "Nothing spent"), Modifier.weight(1f), false, latar = W.Dasar, huruf = sempit(16, 17.dp)) { vm.memangKosong(k) }
+        if (k.sejak != null) Tombol(tr("Libur", "Holiday"), utama = false, latar = W.Dasar, huruf = sempit(16, 17.dp)) { vm.ternyataLibur(k) }
     }
 }
 
@@ -364,7 +394,8 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
                 }
             }
         }
-        T(tr("Pengeluaran per hari dalam ribuan. Arsiran berarti libur.", "Daily spending in thousands. Hatching means holiday."), teks(warna = W.Redup), Modifier.padding(top = 10.dp))
+        T(tr("Pengeluaran per hari dalam ribuan. Arsiran berarti libur, dan warnanya mulai dari:", "Daily spending in thousands. Hatching means holiday, and colours start from:"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
+        ArtiWarna()
     }
 }
 
@@ -438,7 +469,7 @@ private fun LazyListScope.tempel(vm: Vm, b: Buku) {
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) { Ik(R.drawable.ic_push_pin, W.DiUang, 20.dp); T(t.teks, teks(15.sp, 500, W.DiUang)) }
     }
-    item("tambah") { Box(Modifier.animateItem()) { TombolPutus(tr("Tambah catatan tempel", "Add pinned note")) { vm.lembar = Lembar.IsiTempel(null) } } }
+    item("tambah") { Box(Modifier.animateItem()) { TombolPutus(tr("Tambah memo", "Add pinned note")) { vm.lembar = Lembar.IsiTempel(null) } } }
 }
 
 @Composable

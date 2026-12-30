@@ -61,8 +61,13 @@ enum class Kaca(private val id: String, private val en: String) {
 
 /** Tombol tambah: ketuk untuk mengisi sendiri, tahan untuk bicara. [kaca] null berarti warnanya polos. */
 @Composable
-fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(Modifier.padding(bottom = 12.dp)) {
-  val suara = bukaSuara(vm)
+fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+ val buka = bukaSuara(vm)
+ val suara = { vm.tutupPetunjuk(); buka() }
+ if (vm.petunjukSuara) Box(Modifier.weight(1f, false).heightIn(min = 48.dp).background(W.Atas, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = suara).padding(14.dp, 8.dp), Alignment.Center) {
+    T(tr("Tahan + untuk mencatat lewat suara", "Hold + to add by voice"), teks(14.sp, 500))
+ }
+ Box {
   Box(
     Modifier.size(62.dp).then(
         if (kaca == null) Modifier.shadow(12.dp, CircleShape).background(W.Terang, CircleShape)
@@ -75,13 +80,14 @@ fun TombolTambah(vm: Vm, kaca: LayerBackdrop?) = Box(Modifier.padding(bottom = 1
     ).clip(CircleShape).combinedClickable(
         onClickLabel = tr("Tambah catatan", "Add entry"), role = Role.Button,
         onLongClickLabel = tr("Catat lewat suara", "Add by voice"), onLongClick = suara,
-    ) { vm.baru() },
+    ) { vm.tutupPetunjuk(); vm.baru() },
     Alignment.Center,
   ) { Ik(R.drawable.ic_plus, W.DiTerang, 27.dp, tr("Tambah catatan", "Add entry")) }
   // penanda kecil bahwa tombolnya juga bisa ditahan
   Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(23.dp).background(W.Atas, CircleShape).border(1.dp, W.Garis, CircleShape), Alignment.Center) {
       Ik(R.drawable.ic_microphone, W.Tinta, 13.dp)
   }
+ }
 }
 
 /**

@@ -33,7 +33,7 @@ enum class Tab(private val id: String, private val en: String) {
 enum class Tampilan(private val en: String) {
     Harian("Daily"), Kalender("Calendar"), Bulanan("Monthly"), Total("Total"), Tempel("Notes");
 
-    val judul get() = tr(name, en)
+    val judul get() = tr(if (this == Tempel) "Memo" else name, en)
 }
 
 enum class Langkah { Jumlah, Kategori, Dompet, Ke, Nama, Ket, Tidak }
@@ -119,7 +119,9 @@ data class Isian(
 
 sealed interface Lembar {
     data class Hari(val tgl: LocalDate) : Lembar
+    data class HariKosong(val isi: id.receh.app.HariKosong) : Lembar
     data object GantiAkun : Lembar
+    data class AturAkun(val akun: Akun) : Lembar
     /** [kosongkan]: isinya saja, akunnya tetap ada. */
     data class HapusAkun(val akun: Akun, val kosongkan: Boolean) : Lembar
     data class Cari(val awal: id.receh.app.Cari = id.receh.app.Cari()) : Lembar
@@ -208,6 +210,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     private var ucapanTerakhir by mutableStateOf(0L to "")
     val terdengar get() = ucapanTerakhir.second.takeIf { ucapanTerakhir.first == buku?.akun?.id }.orEmpty()
     var suaraDisetujui by mutableStateOf(setelan.getBoolean("suara", false)); private set
+    private var petunjukSelesai by mutableStateOf(setelan.getBoolean("petunjuk_suara", false))
+    /** Hanya untuk yang baru mulai mencatat, dan hilang setelah tombol tambahnya dipakai sekali lagi. */
+    val petunjukSuara get() = !petunjukSelesai && !suaraDisetujui && akun.sumOf { it.second } in 1..20
     /** Database tidak bisa dibuka sama sekali. */
     var gagalBuka by mutableStateOf(false); private set
     /** Kunci PIN terpasang, dan apakah layarnya sedang terkunci. */
@@ -519,6 +524,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     /** Terpisah dari bahasa tampilan: HP berbahasa Inggris pun biasanya diajak bicara bahasa Indonesia. */
     var suaraInggris by mutableStateOf(setelan.getBoolean("suara_inggris", false)); private set
     fun pilihSuara(inggris: Boolean) { suaraInggris = inggris; setelan.edit().putBoolean("suara_inggris", inggris).apply() }
+    fun tutupPetunjuk() { if (petunjukSuara) { petunjukSelesai = true; setelan.edit().putBoolean("petunjuk_suara", true).apply() } }
     fun setujuSuara() { if (!suaraDisetujui) { suaraDisetujui = true; setelan.edit().putBoolean("suara", true).apply() } }
 
     fun dengar(teks: String) {
@@ -648,7 +654,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     fun tambahAkun() {
         val nama = generateSequence(1) { it + 1 }.map { tr("Akun $it", "Account $it") }.first { n -> akun.none { it.first.nama.equals(n, true) } }
         if (akun.size >= Data.MAKS_AKUN) return
-        jalankan({ saring = Saring(); rincian = null; lembar = Lembar.GantiAkun; beri(tr("$nama dibuat dan dipakai", "$nama created and selected")) }) {
+        jalankan({ saring = Saring(); rincian = null; lembar = Lembar.AturAkun(buku!!.akun); beri(tr("$nama dibuat dan dipakai", "$nama created and selected")) }) {
             val id = tambahAkun(nama)
             setelan.edit().putLong("akun", id).apply()
         }
@@ -658,7 +664,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun kosongkanAkun(a: Akun) = jalankan({ daftarCepat = daftarCepat - a.id; saring = Saring(); rincian = null; lembar = null; beri(tr("${a.nama} sudah kosong", "${a.nama} is now empty")) }) { kosongkanAkun(a.id); setelan.edit().remove(kunciIngatan(a.id)).apply(); bersihkanFoto() }
 
-    fun namaiAkun(nama: String) = nama.trim().let { n -> if (n.isNotEmpty()) jalankan({ lembar = null }) { namaiAkun(buku!!.akun.id, n) } }
+    fun namaiAkun(a: Akun, nama: String) = nama.trim().let { n -> if (n.isNotEmpty()) jalankan({ lembar = null }) { namaiAkun(a.id, n) } }
 
     fun simpanDompet(lama: Dompet?, nama: String) {
         val n = nama.trim()
@@ -704,6 +710,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val a = buku?.akun?.id ?: return
         val lama = setelan.getString(kunciDicek(a), null)
         fun simpan(t: String?) { setelan.edit().putString(kunciDicek(a), t).apply(); versiDicek++ }
+        lembar = null
         simpan(k.hari.last().toString())
         beri(tr("Oke, tidak ditanya lagi", "OK, won't ask again")) { simpan(lama) }
     }
@@ -713,7 +720,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val a = buku?.akun?.id ?: return
         val mulai = k.sejak ?: return
         var id = 0L
-        jalankan({ beri(tr("Libur sejak ${mulai.teksTengah(hariIni)}", "Holiday since ${mulai.teksTengah(hariIni)}")) { urung { hapusLibur(id) } } }) { id = mulaiLibur(a, mulai, if (k.sudahMencatat) hariIni.minusDays(1) else null) }
+        jalankan({ lembar = null; beri(tr("Libur sejak ${mulai.teksTengah(hariIni)}", "Holiday since ${mulai.teksTengah(hariIni)}")) { urung { hapusLibur(id) } } }) { id = mulaiLibur(a, mulai, if (k.sudahMencatat) hariIni.minusDays(1) else null) }
     }
 
     fun mulaiLibur() = buku!!.akun.id.let { a -> jalankan { mulaiLibur(a, hariIni) } }
