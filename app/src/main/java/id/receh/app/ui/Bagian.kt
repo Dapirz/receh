@@ -141,13 +141,13 @@ private val gelombang = Path().apply {
     }
 }
 
-fun DrawScope.garisUang(tinggi: Float = 90f) {
+fun DrawScope.garisUang(tinggi: Float = 90f, warna: Color = Color.White.copy(.13f)) {
     val s = density * tinggi / 90f
     clipRect {
         withTransform({ translate(0f, size.height / 2 - 45 * s); scale(s, s, Offset.Zero) }) {
             var x = 0f
             while (x * s < size.width) {
-                withTransform({ translate(x, 0f) }) { drawPath(gelombang, Color.White.copy(.13f), style = Stroke(.8f)) }
+                withTransform({ translate(x, 0f) }) { drawPath(gelombang, warna, style = Stroke(.8f)) }
                 x += 260f
             }
         }
@@ -158,7 +158,7 @@ fun DrawScope.garisUang(tinggi: Float = 90f) {
 fun Modifier.uang(warna: Color, bentuk: Shape, tinggi: Float = 90f, garis: Boolean = true) = clip(bentuk).drawBehind {
     drawRect(Brush.linearGradient(listOf(lerp(warna, Color.White, .13f), warna, lerp(warna, Color.Black, .16f)), Offset.Zero, Offset(size.width, size.height * .4f)))
     if (garis) {
-        garisUang(tinggi)
+        garisUang(tinggi, if (warna == W.Pemasukan) W.DiPemasukan.copy(.16f) else Color.White.copy(.13f))
         drawRect(Color.White.copy(.25f), size = Size(size.width, density))
     }
 }
@@ -255,7 +255,7 @@ private fun GambarCatatan(b: Buku, c: Catatan, ukuran: Dp) {
 }
 
 fun warnaCatatan(c: Catatan) = when (c.jenis) {
-    Jenis.Masuk -> Color(0xFF1D6F5C)
+    Jenis.Masuk -> W.Pemasukan
     Jenis.Transfer -> Color(0xFF345A68)
     else -> W.untuk(c.sen)
 }
@@ -301,6 +301,7 @@ fun Baris(b: Buku, c: Catatan, tambahan: String? = null, klik: () -> Unit) = Row
 fun Tumpukan(b: Buku, isi: List<Catatan>, klik: (Catatan) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy((-28).dp)) {
     isi.forEachIndexed { i, c ->
         val bentuk = RoundedCornerShape(14.dp)
+        val tinta = if (c.jenis == Jenis.Masuk) W.DiPemasukan else Color.White
         Row(
             Modifier.fillMaxWidth().height(if (i == isi.lastIndex) 52.dp else 78.dp).uang(warnaCatatan(c), bentuk)
                 .border(1.dp, Color.Black.copy(.18f), bentuk)
@@ -309,9 +310,9 @@ fun Tumpukan(b: Buku, isi: List<Catatan>, klik: (Catatan) -> Unit) = Column(Modi
         ) {
             Row(Modifier.height(50.dp).weight(1f), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
                 GambarCatatan(b, c, 30.dp)
-                T(judul(b, c, Color.White.copy(.88f)), teks(16.sp, 600, Color.White), Modifier.weight(1f), 1)
-                Tanda(b, c, Color.White)
-                T(jumlah(c), angka(18.sp, 600, Color.White), baris = 1)
+                T(judul(b, c, tinta.copy(.88f)), teks(16.sp, 600, tinta), Modifier.weight(1f), 1)
+                Tanda(b, c, tinta)
+                T(jumlah(c), angka(18.sp, 600, tinta), baris = 1)
             }
         }
     }

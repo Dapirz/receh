@@ -249,11 +249,18 @@ class HitunganTest {
         assertEquals(id.receh.app.ui.Kaca.Buram, id.receh.app.ui.Kaca.baca("Buram", false)); assertEquals(id.receh.app.ui.Kaca.Bening, id.receh.app.ui.Kaca.baca("ngaco", true))
     }
 
+    private fun kontras(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+        val x = a.luminance(); val y = b.luminance()
+        return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+    }
+
+    @Test fun `kartu pemasukan tidak mirip lembaran mana pun`() {
+        val masuk = id.receh.app.ui.W.Pemasukan
+        id.receh.app.ui.W.Lembar.forEach { assertTrue("$it", kontras(masuk, it) >= 3f) }
+        assertTrue("tulisannya", kontras(masuk, id.receh.app.ui.W.DiPemasukan) >= 7f)
+    }
+
     @Test fun `warna sendiri selalu terbaca`() {
-        fun kontras(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
-            val x = a.luminance(); val y = b.luminance()
-            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
-        }
         for (rona in 0..360 step 5) for (pekat in listOf(0f, .3f, .7f, 1f)) for (latar in Latar.entries) {
             val w = WarnaSendiri(rona.toFloat(), pekat, latar); val t = w.tema()
             listOf(t.dasar, t.gelap, t.naik, t.atas, t.sel, t.arsir).forEach { l ->

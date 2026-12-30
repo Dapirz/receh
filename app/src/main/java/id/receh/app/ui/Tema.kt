@@ -112,6 +112,9 @@ object W {
     val Minus get() = tema.minus
     /** Tulisan di atas lembaran uang, yang warnanya sama di semua tema. */
     val DiUang = Color(0xFFF1F7F4)
+    /** Kartu pemasukan. Satu-satunya yang terang, supaya tidak tertukar dengan hijaunya lembaran 20 ribu. */
+    val Pemasukan = Color(0xFF8FE3B4)
+    val DiPemasukan = Color(0xFF0A2419)
     val Lembar = LEMBAR.map { Color(it.second) }
     val DompetWarna = listOf(Color(0xFF1D6F5C), Color(0xFF2A66C4), Color(0xFF7748B3), Color(0xFFA35F22))
     fun untuk(sen: Long) = Lembar[lembarUntuk(sen)]
