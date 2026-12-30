@@ -50,6 +50,19 @@ class HitunganTest {
         assertEquals(10_000_00L, r.rata) // 170.000 dibagi 17 hari
     }
 
+    @Test fun `bulan berjalan dibandingkan sampai tanggal yang sama`() {
+        fun h(b: Int, t: Int) = LocalDate.of(2026, b, t)
+        val b = buku(listOf(c(Jenis.Keluar, 100_000, tgl = h(11, 5)), c(Jenis.Keluar, 900_000, tgl = h(11, 28)), c(Jenis.Masuk, 1_000_000, tgl = h(11, 3)), c(Jenis.Keluar, 139_000, tgl = h(12, 4))))
+        val des = YearMonth.of(2026, 12)
+        banding(b, des, h(12, 5)).let { assertEquals(39, it.persen); assertEquals(5, it.sampai) }
+        assertEquals("sebelum ada pembanding", null, banding(b, des, h(12, 4)).persen)
+        // bulannya sudah lengkap, atau tanggalnya melewati akhir bulan lalu
+        banding(b, des, h(12, 31)).let { assertEquals(-86, it.persen); assertEquals(null, it.sampai) }
+        assertEquals(null, banding(b, des, h(12, 30)).sampai)
+        assertEquals("bulan lama selalu penuh", null, banding(b, YearMonth.of(2026, 11), h(12, 5)).let { it.sampai ?: it.persen })
+        assertEquals(0, banding(buku(listOf(c(Jenis.Keluar, 50_000, tgl = h(11, 1)), c(Jenis.Keluar, 50_000, tgl = h(12, 1)))), des, h(12, 1)).persen)
+    }
+
     @Test fun `rata-rata mulai dari catatan pertama dan libur berjalan ikut`() {
         val b = buku(listOf(c(Jenis.Keluar, 50_000, tgl = LocalDate.of(2026, 12, 20))), listOf(Libur(1, LocalDate.of(2026, 12, 25), null)))
         val r = ringkas(b, YearMonth.of(2026, 12), kini)

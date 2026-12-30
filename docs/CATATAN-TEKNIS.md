@@ -44,6 +44,8 @@
 - Tombol tambah menyingkir saat daftar digulir turun (`Sembunyi` di `ui/Gerak.kt`). Dengan TalkBack tombolnya tetap di tempat.
 - Simpan di form selalu bisa ditekan. `Isian.kurang` menentukan bagian mana yang dibuka kalau belum lengkap.
 - Geseran mendatar yang dimulai di grafik harian memilih hari. Di luar grafik, geseran mengganti bulan.
+- Ganti tampilan di layar Catatan harus mengembalikan gulirannya sebelum daftar ditata (`requestScrollToItem`). Dengan `scrollToItem`, baris yang sedang menghilang tertinggal dan menumpuk.
+- Perbandingan dengan bulan lalu (`banding`) hanya sampai tanggal yang sama selama bulannya masih berjalan.
 - `baseline-prof.txt` membuat kode dikompilasi lebih awal. Setelah `adb install`, profilnya baru terpakai saat Android mengoptimalkan aplikasi, atau lewat `adb shell cmd package compile -m speed-profile -f id.receh.app` setelah aplikasi sekali dibuka.
 - Dompet yang digabung tidak dihapus barisnya (`arsip = 2`), supaya bisa diurungkan. Dompet tersembunyi (`arsip = 1`) muncul lagi sendiri kalau saldonya tidak nol. Untuk pilihan di layar pakai `dompetAktif`, bukan `dompet`.
 - Koreksi nama di daftar catat cepat disimpan di setelan, kunci `ingatan_<id akun>`, bukan di database. Jadi tidak ikut cadangan, dan dihapus kalau akunnya dikosongkan.

@@ -177,7 +177,8 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
     val masuk = remember(isi) { isi.jumlah(Jenis.Masuk) }
     val daftar = rememberLazyListState()
     var lalu by rememberSaveable { mutableStateOf(vm.tampilan) }
-    LaunchedEffect(vm.tampilan) { if (lalu != vm.tampilan) { lalu = vm.tampilan; daftar.scrollToItem(0) } }
+    // sebelum daftarnya ditata. Kalau sesudahnya, isi tampilan lama tertinggal dan menumpuk di tampilan baru
+    SideEffect { if (lalu != vm.tampilan) { lalu = vm.tampilan; daftar.requestScrollToItem(0) } }
     LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item("atas") {
             TandaFilter(vm, asli)
@@ -199,7 +200,7 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
             // dari buku aslinya, supaya filter tidak membuat harinya kelihatan kosong
             if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) {
                 val dicek = vm.dicek(asli.akun.id)
-                remember(asli, vm.hariIni, dicek) { asli.hariKosong(vm.hariIni, dicek) }?.let { KartuKosong(vm, it) }
+                remember(asli, vm.hariIni, dicek) { asli.hariKosong(vm.hariIni, dicek) }?.let { k -> KartuKosong(vm, k, remember(asli, k) { asli.catatan.any { it.tgl in k.hari } }) }
             }
             if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) KartuTalangan(vm, asli)
             Besar(keluar, Modifier.padding(top = 18.dp))
@@ -213,18 +214,20 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
             Tampilan.Harian -> harian(vm, b, isi, bulan)
             Tampilan.Kalender -> item("kalender") { Box(Modifier.animateItem()) { Kalender(vm, b, isi, bulan) } }
             Tampilan.Bulanan -> bulanan(vm, b)
-            Tampilan.Total -> item("total") { Box(Modifier.animateItem()) { Total(vm, b, isi, keluar, bulan) } }
+            Tampilan.Total -> item("total") { Box(Modifier.animateItem()) { Total(vm, b, isi, bulan) } }
             Tampilan.Tempel -> tempel(vm, b)
         }
     }
 }
 
+/** [berulang]: ada catatan berulang di hari itu, jadi dijelaskan kenapa tetap ditanyakan. */
 @Composable
-private fun KartuKosong(vm: Vm, k: HariKosong) = Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(16.dp)).padding(14.dp)) {
+private fun KartuKosong(vm: Vm, k: HariKosong, berulang: Boolean) = Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(16.dp)).padding(14.dp)) {
     val n = k.hari.size
     val awal = k.hari.first().teks(vm.hariIni)
-    T(if (n == 1) tr("$awal belum ada catatan", "No entries for ${k.hari.first().teksTengah(vm.hariIni)}") else tr("$n hari belum ada catatan", "$n days have no entries"), teks(tebal = 600))
+    T(if (n == 1) tr("$awal belum kamu catat", "You added nothing for ${k.hari.first().teksTengah(vm.hariIni)}") else tr("$n hari belum kamu catat", "$n days you haven't added to"), teks(tebal = 600))
     if (n > 1) T(if (n == 2) awal + tr(" dan ", " and ") + k.hari[1].teksTengah(vm.hariIni) else tr("Mulai $awal", "From $awal"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
+    if (berulang) T(tr("Catatan berulang tidak dihitung.", "Recurring entries aren't counted."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
     FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         Tombol(tr("Catat", "Add")) { vm.baru(k.hari.first()) }
         Tombol(tr("Memang kosong", "Nothing spent"), utama = false, latar = W.Dasar) { vm.memangKosong(k) }
@@ -368,23 +371,34 @@ private fun Kalender(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) {
 private fun LazyListScope.bulanan(vm: Vm, b: Buku) {
     val awal = b.pertama?.let(YearMonth::from) ?: return item("kosong") { Kosong(tr("Belum ada catatan", "No entries yet"), Modifier.animateItem().padding(top = 20.dp)) }
     val kini = YearMonth.from(vm.hariIni)
+    item("judulBulanan") {
+        Row(Modifier.animateItem().padding(top = 18.dp).fillMaxWidth().garisBawah().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            T(tr("Bulan", "Month"), teks(13.sp, warna = W.Redup), Modifier.weight(.7f), 1)
+            T(tr("Masuk", "Income"), teks(13.sp, warna = W.Redup).copy(textAlign = TextAlign.End), Modifier.weight(1f), 1)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                T(tr("Keluar", "Expense"), teks(13.sp, 600), baris = 1)
+                T(tr("Selisih", "Net"), teks(13.sp, warna = W.Redup), baris = 1)
+            }
+        }
+    }
     items(generateSequence(kini) { it.minusMonths(1) }.takeWhile { it >= awal }.toList(), key = { "b$it" }, contentType = { "bulan" }) { m ->
         val c = b.bulan(m).filter { it.jenis != Jenis.Sesuai }
         val o = c.jumlah(Jenis.Keluar)
         val i = c.jumlah(Jenis.Masuk)
         Row(
-            Modifier.animateItem().fillMaxWidth().heightIn(min = 60.dp).garisBawah().clickable(role = Role.Button) { vm.bulan = m; vm.tampilan = Tampilan.Harian },
-            Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
+            Modifier.animateItem().fillMaxWidth().heightIn(min = 60.dp).garisBawah().clickable(role = Role.Button) { vm.bulan = m; vm.tampilan = Tampilan.Harian }
+                .semantics { if (c.isNotEmpty()) contentDescription = "${m.teks(vm.hariIni)}, " + tr("masuk ${rp(i)}, keluar ${rp(o)}, selisih ${rp(i - o)}", "income ${rp(i)}, expense ${rp(o)}, net ${rp(i - o)}") },
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(.7f)) {
                 T(m.bln() + if (m.year == kini.year) "" else " ${m.year}", teks(15.sp, 600))
                 if (c.isEmpty()) T(if (b.sedangLibur(m.atDay(15), vm.hariIni)) tr("Libur, tidak dicatat", "Holiday, not recorded") else tr("Tidak ada catatan", "No entries"), teks(13.sp, warna = W.Redup))
             }
             if (c.isNotEmpty()) {
-                T(plus(i), angka(15.sp, 500, W.Masuk), baris = 1)
-                Column(horizontalAlignment = Alignment.End) {
-                    T(rp(o), angka(16.sp, 600), baris = 1)
-                    T(rp(i - o), angka(13.sp, 500, if (i < o) W.Minus else W.Redup), baris = 1)
+                T(rp(i), angka(sempit(15, 17.dp), 500, W.Masuk).copy(textAlign = TextAlign.End), Modifier.weight(1f), 1)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    T(rp(o), angka(sempit(16, 18.dp), 600), baris = 1)
+                    T(rp(i - o), angka(sempit(13, 15.dp), 500, if (i < o) W.Minus else W.Redup), baris = 1)
                 }
             }
         }
@@ -392,17 +406,27 @@ private fun LazyListScope.bulanan(vm: Vm, b: Buku) {
 }
 
 @Composable
-private fun Total(vm: Vm, b: Buku, isi: List<Catatan>, keluar: Long, bulan: YearMonth) = Column(Modifier.padding(top = 10.dp)) {
+private fun Total(vm: Vm, b: Buku, isi: List<Catatan>, bulan: YearMonth) = Column(Modifier.padding(top = 10.dp)) {
     val r = remember(b, bulan, vm.hariIni) { ringkas(b, bulan, vm.hariIni) }
-    val lalu = b.bulan(bulan.minusMonths(1)).jumlah(Jenis.Keluar)
+    val d = remember(b, bulan, vm.hariIni) { banding(b, bulan, vm.hariIni) }
+    val lalu = bulan.minusMonths(1).bln()
     listOf(
         tr("Rata-rata per hari", "Average per day") to rp(r.rata / 100 * 100),
         tr("Hari libur, tidak dihitung", "Holidays, not counted") to tr("${r.hariLibur} hari", "${r.hariLibur} ${if (r.hariLibur == 1) "day" else "days"}"),
-        tr("Dibanding bulan lalu", "Compared to last month") to if (lalu > 0) "${keluar * 100 / lalu}%" else tr("Tidak ada data", "No data"),
+        when (d.sampai) {
+            null -> tr("Dibanding bulan lalu", "Compared to last month")
+            1 -> tr("Dibanding 1 $lalu", "Compared to 1 $lalu")
+            else -> tr("Dibanding 1-${d.sampai} $lalu", "Compared to 1-${d.sampai} $lalu")
+        } to when {
+            d.persen == null -> tr("Tidak ada data", "No data")
+            d.persen > 0 -> tr("${d.persen}% lebih banyak", "${d.persen}% more")
+            d.persen < 0 -> tr("${-d.persen}% lebih sedikit", "${-d.persen}% less")
+            else -> tr("Hampir sama", "About the same")
+        },
         tr("Dipindah antar dompet", "Moved between wallets") to rp(isi.jumlah(Jenis.Transfer)),
         tr("Jumlah catatan", "Number of entries") to "${isi.size}",
     ).forEach { (k, v) ->
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).garisBawah(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(k); T(v, angka()) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).garisBawah(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(k, m = Modifier.weight(1f)); T(v, angka()) }
     }
 }
 

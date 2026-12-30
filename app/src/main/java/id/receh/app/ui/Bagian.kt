@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.receh.app.tr
@@ -116,7 +117,7 @@ fun TombolIkon(@DrawableRes id: Int, label: String, m: Modifier = Modifier, akti
     ) { Ik(id, label = label) }
 
 @Composable
-fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, keterangan: String = tr("Hapus", "Delete"), klik: () -> Unit) {
+fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Boolean = true, @DrawableRes ikon: Int? = null, latar: Color = W.Naik, keterangan: String = tr("Hapus", "Delete"), huruf: TextUnit = 16.sp, klik: () -> Unit) {
     val warna = if (utama) W.DiTerang else W.Tinta
     Row(
         m.heightIn(min = 52.dp).alpha(if (aktif) 1f else .4f).clip(RoundedCornerShape(26.dp)).background(if (utama) W.Terang else latar)
@@ -125,7 +126,7 @@ fun Tombol(s: String, m: Modifier = Modifier, utama: Boolean = true, aktif: Bool
     ) {
         if (ikon != null) Ik(ikon, warna, 20.dp, if (s.isEmpty()) keterangan else null)
         if (ikon != null && s.isNotEmpty()) Spacer(Modifier.width(7.dp))
-        if (s.isNotEmpty()) T(s, teks(16.sp, 600, warna), baris = 1)
+        if (s.isNotEmpty()) T(s, teks(huruf, 600, warna), baris = 1)
     }
 }
 

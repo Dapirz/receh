@@ -121,7 +121,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
         fokus.clearFocus()
         if (vm.memuatFoto) return vm.kabari(tr("Tunggu sebentar, fotonya masih disiapkan", "One moment, the photo is still being prepared"))
         val kurang = f.kurang ?: return vm.simpan(lagi)
-        // ketukan ganda di Lanjut mengenai form berikutnya, jangan sampai menimpa tombol Urungkan
+        // ketukan ganda di Simpan & baru mengenai form berikutnya, jangan sampai menimpa tombol Urungkan
         if (System.nanoTime() - f.form in 0..600_000_000) return
         diminta = kurang
         when (kurang) {
@@ -246,8 +246,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     Tombol(tr("Salin", "Copy"), utama = false, ikon = R.drawable.ic_copy) { fokus.clearFocus(); vm.salin() }
                 }
                 // warnanya menandakan sudah lengkap, tapi selalu bisa ditekan untuk tahu apa yang kurang
-                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), utama = f.siap) { simpan(false) }
-                if (f.id == 0L && f.cepat == null) Tombol(tr("Lanjut", "Next"), utama = false) { simpan(true) }
+                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), utama = f.siap, huruf = sempit(16, 17.dp)) { simpan(false) }
+                if (f.id == 0L && f.cepat == null) Tombol(tr("Simpan & baru", "Save & new"), utama = false, huruf = sempit(16, 17.dp)) { simpan(true) }
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
         }

@@ -2,6 +2,7 @@ package id.receh.app
 
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.roundToInt
 
 /** Jenis catatan. [kode] yang disimpan di database, jangan diubah. */
 enum class Jenis(val kode: String) {
@@ -156,6 +157,21 @@ fun ringkas(buku: Buku, bulan: YearMonth, hariIni: LocalDate): RingkasanBulan {
         d = d.plusDays(1)
     }
     return RingkasanBulan(if (hari == 0) 0 else keluar.sumOf { it.sen } / hari, libur)
+}
+
+/**
+ * Pengeluaran dibanding bulan sebelumnya. [persen]: 39 berarti 39% lebih banyak, null kalau tidak ada pembandingnya.
+ * [sampai]: tanggal terakhir yang dibandingkan di bulan sebelumnya, null kalau sebulan penuh.
+ */
+class Banding(val persen: Int?, val sampai: Int?)
+
+/** Bulan yang masih berjalan hanya dibandingkan sampai tanggal yang sama, supaya awal bulan tidak kelihatan hemat. */
+fun banding(buku: Buku, bulan: YearMonth, hariIni: LocalDate): Banding {
+    val lalu = bulan.minusMonths(1)
+    val sampai = hariIni.dayOfMonth.takeIf { YearMonth.from(hariIni) == bulan && hariIni < bulan.atEndOfMonth() && it < lalu.lengthOfMonth() }
+    val dulu = buku.bulan(lalu).filter { sampai == null || it.tgl.dayOfMonth <= sampai }.jumlah(Jenis.Keluar)
+    val kini = buku.bulan(bulan).jumlah(Jenis.Keluar)
+    return Banding(if (dulu <= 0) null else ((kini - dulu) * 100.0 / dulu).roundToInt(), sampai)
 }
 
 /** Lembaran rupiah: nilai dalam rupiah dan warnanya. */
