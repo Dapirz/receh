@@ -328,6 +328,12 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         update("catatan", nilai("dihapus" to 1), "ulang = ? AND id <> ?", arrayOf("$id", "$kecuali"))
     }
 
+    /** Yang ada di [akun] saja. Akun yang tidak ada berarti akun pertama, sama seperti saat Receh dibuka. */
+    fun milikAkun(akun: Long, isi: List<Catatan>): List<Catatan> {
+        val ada = baca("SELECT id FROM catatan WHERE akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$akun") { getLong(0) }.toSet()
+        return isi.filter { it.id in ada }
+    }
+
     fun batalkan(id: Long) { writableDatabase.update("catatan", nilai("dihapus" to 1), "id = ?", arrayOf("$id")) }
 
     /**

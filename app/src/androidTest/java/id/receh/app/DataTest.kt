@@ -359,6 +359,18 @@ class DataTest {
         n.cancelAll(); CatatOtomatis.beriTahu(ctx, dua, d); assertEquals(2, tampil(2))
         CatatOtomatis.tutup(ctx, dua[0].id); assertEquals("hanya miliknya yang ditutup", 1, tampil(1))
         n.cancelAll()
+        // akun lain tetap tercatat, tapi notifikasinya hanya untuk akun yang sedang dipakai
+        val b = d.buku(akun(1)); val lain = c(b, 70_000_00, "Kos").let { it.copy(id = d.tambah(b.akun.id, it)) }
+        val pilihan = setelan(ctx); val semula = pilihan.getLong("akun", 0)
+        fun judul() = n.activeNotifications.filter { it.id >= 1000 }.map { it.notification.extras.getString("android.title")!!.substringBefore(" ") }.sorted()
+        try {
+            // 0: belum pernah memilih, jadi akun pertama yang terbuka
+            for ((id, harus) in listOf(a.akun.id to listOf("Air", "Tagihan"), b.akun.id to listOf("Kos"), 0L to listOf("Air", "Tagihan"))) {
+                pilihan.edit().putLong("akun", id).commit()
+                n.cancelAll(); tampil(0); CatatOtomatis.beriTahu(ctx, dua + lain, d); tampil(harus.size); Thread.sleep(300)
+                assertEquals(harus, judul())
+            }
+        } finally { pilihan.edit().putLong("akun", semula).commit(); n.cancelAll() }
     }
 
     @Test fun pemulihanGagalTidakMenyentuhDataLama() {

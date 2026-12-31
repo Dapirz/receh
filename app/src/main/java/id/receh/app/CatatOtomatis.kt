@@ -29,8 +29,11 @@ object CatatOtomatis {
     /** Setelah catatannya diubah atau dihapus di aplikasi, tombol Batalkan di notifikasinya tidak berlaku lagi. */
     fun tutup(ctx: Context, id: Long) = ctx.getSystemService(NotificationManager::class.java).cancel(nomor(id))
 
-    fun beriTahu(ctx: Context, isi: List<Catatan>, d: Data) {
-        if (isi.isEmpty() || !Pengingat.bolehNotifikasi(ctx)) return
+    /** Hanya untuk akun yang sedang dipakai. Yang di akun lain tetap tercatat, tanpa notifikasi. */
+    fun beriTahu(ctx: Context, semua: List<Catatan>, d: Data) {
+        if (semua.isEmpty() || !Pengingat.bolehNotifikasi(ctx)) return
+        val isi = d.milikAkun(setelan(ctx).getLong("akun", 0), semua)
+        if (isi.isEmpty()) return
         val n = ctx.getSystemService(NotificationManager::class.java)
         n.createNotificationChannel(NotificationChannel("berulang", tr("Catatan berulang", "Recurring entries"), NotificationManager.IMPORTANCE_DEFAULT))
         val buka = PendingIntent.getActivity(ctx, 4, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)

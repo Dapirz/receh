@@ -10,6 +10,28 @@ import java.io.File
 /** Tempat kamera menaruh hasil jepretan sebelum dikecilkan. */
 fun fotoKamera(ctx: Context) = File(ctx.cacheDir, "foto/kamera.jpg").apply { parentFile!!.mkdirs() }
 
+/** Salinan foto yang belum disimpan, supaya tidak hilang kalau Android menutup Receh. Tidak ikut cadangan, dan tidak terhapus oleh "Hapus cache". */
+object FotoIsian {
+    private fun folder(ctx: Context) = File(ctx.noBackupFilesDir, "foto-isian")
+
+    /** Nama filenya, atau null kalau tidak bisa ditulis. Fotonya tetap terpakai, hanya tidak punya salinan. */
+    fun simpan(ctx: Context, b: ByteArray): String? = try {
+        val f = File(folder(ctx).apply { mkdirs() }, "${System.currentTimeMillis()}-${System.nanoTime()}.jpg")
+        f.writeBytes(b)
+        f.name
+    } catch (e: java.io.IOException) {
+        android.util.Log.e("Receh", "Salinan foto gagal ditulis", e)
+        null
+    }
+
+    fun baca(ctx: Context, nama: String): ByteArray? = try { File(folder(ctx), nama).readBytes() } catch (e: java.io.IOException) { null }
+
+    /** Buang yang tidak lagi [dipakai]. Yang dibuat setelah [sebelum] dibiarkan, karena bisa jadi baru saja dipilih. */
+    fun bersihkan(ctx: Context, dipakai: Set<String>, sebelum: Long) {
+        folder(ctx).listFiles { f -> f.name !in dipakai && f.lastModified() < sebelum }?.forEach { it.delete() }
+    }
+}
+
 /** Kecilkan ke sisi terpanjang 1600 piksel: struk masih terbaca, ukurannya ratusan KB. Arah foto dibetulkan ImageDecoder. */
 fun kecilkanFoto(ctx: Context, u: Uri): ByteArray {
     val b = try {

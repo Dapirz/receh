@@ -57,6 +57,8 @@ data class Isian(
     val foto: Long? = null,
     /** Foto yang belum disimpan, sudah dikecilkan. */
     val fotoBaru: ByteArray? = null,
+    /** Nama salinan [fotoBaru] di [FotoIsian]. */
+    val berkasFoto: String? = null,
     /** Penanda form, supaya foto yang selesai belakangan tidak masuk ke form lain. */
     val form: Long = System.nanoTime(),
     /** Urutannya di daftar catat cepat, kalau form ini untuk memperbaiki salah satunya. */
@@ -242,10 +244,10 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         simpanan.get<Bundle>("layar")?.let { s ->
             runCatching {
                 @Suppress("DEPRECATION")
-                isian = s.getSerializable("isian") as Isian?
+                isian = (s.getSerializable("isian") as Isian?)?.denganFoto()
                 tab = Tab.entries[s.getInt("tab")]
                 @Suppress("DEPRECATION", "UNCHECKED_CAST")
-                (s.getSerializable("cepat") as HashMap<Long, List<Isian>>?)?.let { daftarCepat = it }
+                (s.getSerializable("cepat") as HashMap<Long, List<Isian>>?)?.let { d -> daftarCepat = d.mapValues { (_, x) -> x.map { it.denganFoto() } } }
             }
         }
         simpanan.setSavedStateProvider("layar") { Bundle().apply { putSerializable("isian", isian?.copy(fotoBaru = null)); putInt("tab", tab.ordinal); putSerializable("cepat", HashMap(daftarCepat.mapValues { (_, d) -> ArrayList(d.map { it.copy(fotoBaru = null) }) })) } }
@@ -253,9 +255,19 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         viewModelScope.launch { CatatOtomatis.berubah.drop(1).collect { jalankan(tunggu = true) { } } }
     }
 
-    fun muat() = jalankan {
+    /** Fotonya tidak ikut disimpan Android karena terlalu besar, jadi dibaca lagi dari salinannya. */
+    private fun Isian.denganFoto() = if (berkasFoto == null) this else copy(fotoBaru = FotoIsian.baca(getApplication(), berkasFoto))
+
+    fun muat() {
+        val dipakai = (daftarCepat.values.flatten() + listOfNotNull(isian)).mapNotNull { it.berkasFoto }.toSet()
+        val kini = System.currentTimeMillis()
+        jalankan { bersihkan(dipakai, kini) }
+    }
+
+    private fun Data.bersihkan(dipakai: Set<String>, kini: Long) {
         try {
             bersihkanFoto()
+            FotoIsian.bersihkan(getApplication(), dipakai, kini)
             // sisa pemeriksaan cadangan yang dibatalkan
             getApplication<Application>().cacheDir.listFiles { f -> f.name.startsWith("masuk") }?.forEach { it.delete() }
         } catch (e: Exception) {
@@ -350,11 +362,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 gagalBuka = false
                 otomatis = oto
                 // lebih dulu, supaya Urungkan milik tindakan pengguna tidak tertimpa
-                // yang tercatat di akun lain disebut, tapi tidak ikut diurungkan dari sini
+                // yang tercatat di akun lain tidak diberitahukan dan tidak ikut diurungkan dari sini
                 val sini = oto.filter { o -> b.catatan.any { it.id == o.id } }
-                val lain = oto.size - sini.size
-                if (sini.isNotEmpty()) beri((if (sini.size == 1) CatatOtomatis.teks(sini[0], data) else tr("${sini.size} catatan berulang tercatat", "${sini.size} recurring entries added")) + if (lain > 0) tr(", $lain lagi di akun lain", ", $lain more in other accounts") else "") { urung { sini.forEach { batalkan(it.id) } } }
-                else if (lain > 0) beri(tr("$lain catatan berulang tercatat di akun lain", if (lain == 1) "1 recurring entry added in another account" else "$lain recurring entries added in other accounts"))
+                if (sini.isNotEmpty()) beri(if (sini.size == 1) CatatOtomatis.teks(sini[0], data) else tr("${sini.size} catatan berulang tercatat", "${sini.size} recurring entries added")) { urung { sini.forEach { batalkan(it.id) } } }
                 sesudah()
             } catch (e: GagalBaca) {
                 beri(e.message!!)
@@ -635,8 +645,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         memuatFoto = true
         viewModelScope.launch {
             try {
-                val b = withContext(Dispatchers.IO) { kecilkanFoto(getApplication(), u) }
-                isian = isian?.let { if (it.form == form) it.copy(fotoBaru = b) else it }
+                val (b, berkas) = withContext(Dispatchers.IO) { kecilkanFoto(getApplication(), u).let { it to FotoIsian.simpan(getApplication(), it) } }
+                isian = isian?.let { if (it.form == form) it.copy(fotoBaru = b, berkasFoto = berkas) else it }
             } catch (e: GagalBaca) {
                 beri(e.message!!)
             } catch (e: Exception) {
@@ -649,7 +659,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
-    fun hapusFoto() { lembar = null; isian = isian?.copy(foto = null, fotoBaru = null) }
+    fun hapusFoto() { lembar = null; isian = isian?.copy(foto = null, fotoBaru = null, berkasFoto = null) }
     fun kabari(teks: String) = beri(teks)
     suspend fun foto(id: Long): ByteArray? = withContext(io) { data.foto(id) }
 
@@ -667,7 +677,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }) { hapus(b.akun.id, id) }
     }
 
-    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null, form = System.nanoTime(), teman = emptyList(), dariTalangan = null) }
+    fun salin() { isian = isian?.copy(id = 0, tgl = hariIni, langkah = Langkah.Jumlah, pola = null, ulang = null, foto = null, fotoBaru = null, berkasFoto = null, form = System.nanoTime(), teman = emptyList(), dariTalangan = null) }
 
     fun pilihAkun(id: Long) {
         jalankan({ saring = Saring(); lembar = null; rincian = null; pesan = null }) { setelan.edit().putLong("akun", id).apply() }
