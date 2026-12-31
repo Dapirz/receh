@@ -84,16 +84,51 @@ class HitunganTest {
         assertEquals(1, lembarUntuk(50_000_00)); assertEquals(2, lembarUntuk(49_999_00)); assertEquals(6, lembarUntuk(100_00))
     }
 
-    @Test fun `papan angka dan tombol tambah`() {
+    @Test fun `papan angka`() {
         var f = Isian(tgl = kini).angka("1").angka("5").angka("000")
         assertEquals(15_000_00L, f.total)
         assertEquals(1_500_00L, f.hapusAngka().total)
-        f = f.copy(dasar = f.total, sen = 0).angka("3").angka("000")
-        assertEquals(18_000_00L, f.total)
-        assertEquals(15_000_00L, f.hapusAngka().hapusAngka().hapusAngka().hapusAngka().total)
-        val besar = f.angka("000"); assertEquals(3_015_000_00L, besar.total)
+        f = f.angka("000")
+        val besar = f; assertEquals(15_000_000_00L, besar.total)
         assertEquals("melebihi batas ditolak", besar, besar.angka("000"))
         assertEquals(0L, Isian(tgl = kini).angka("000").total)
+    }
+
+    private fun ketik(s: String, awal: Kalkulator = Kalkulator()) = s.fold(awal) { k, c ->
+        when (c) { in Kalkulator.TANDA -> k.tanda(c); ',' -> k.koma(); '=' -> k.samaDengan(); '<' -> k.hapus(); else -> k.angka("$c") }
+    }
+
+    @Test fun `kalkulator menghitung`() {
+        fun h(s: String) = ketik(s).sen?.div(100)
+        assertEquals("kali didahulukan", 41_000L, h("5000+12000×3")); assertEquals(8_000L, h("20000−4000×3")); assertEquals(7L, h("1+12÷4×2"))
+        assertEquals(55_000L, h("50000×1,1")); assertEquals("dibulatkan", 33_333L, h("100000÷3")); assertEquals(16_667L, h("50000÷3"))
+        assertEquals("bagi lalu kali kembali utuh", 100_000L, h("100000÷3×3")); assertEquals(-3_000L, h("5000−8000")); assertEquals(-1L, h("5−8+2"))
+        assertEquals("tanda di ujung belum dihitung", 5_000L, h("5000×")); assertEquals("tanda terakhir yang dipakai", 15L, h("5+−×3"))
+        assertEquals(null, h("5000÷0")); assertEquals("belum selesai diketik", 10_000L, h("5000÷0,5")); assertEquals("terlalu besar", null, h("999999999×2")); assertEquals(null, h("999999999×999999999×999999999"))
+        assertEquals(0L, h("")); assertEquals(0L, h("+")); assertEquals(5L, h("005")); assertEquals("0", ketik("000").rumus); assertEquals("5+0", ketik("5+000").rumus)
+        assertEquals("paling banyak 9 angka", "123456789", ketik("1234567890").rumus); assertEquals("1.2", ketik("1,,2").rumus); assertEquals("5+3", ketik("5,+3").rumus)
+        assertEquals("5+1", ketik("5+12<").rumus); assertEquals("5", ketik("5+<").rumus); assertEquals("", ketik("<").rumus)
+        assertEquals("5.000 + 12.000 × 1,1", ketik("5000+12000×1,1").tampil); assertEquals("0,", ketik(",").tampil); assertEquals("7 −", ketik("7−").tampil)
+    }
+
+    @Test fun `sama dengan dan angka berikutnya`() {
+        assertEquals("tanda meneruskan hasilnya", 60L * 100, ketik("10+20=×2").sen); assertEquals("angka memulai yang baru", 7L * 100, ketik("10+20=7").sen)
+        assertEquals("0.5", ketik("10=,5").rumus); assertEquals("30 jadi 3", "3", ketik("10+20=<").rumus)
+        assertEquals("yang tidak bisa dihitung dibiarkan", "5÷0", ketik("5÷0=").rumus); assertEquals("5−8", ketik("5−8=").rumus); assertEquals("", ketik("5−5=").rumus)
+    }
+
+    @Test fun `hasil kalkulator masuk ke isian`() {
+        val f = Isian(tgl = kini, sen = 12_000_00).bukaKalkulator()
+        assertEquals(12_000_00L, f.kalkulator!!.sen)
+        val jadi = f.copy(kalkulator = ketik("×3", f.kalkulator!!)).pakaiHitungan()!!
+        assertEquals(36_000_00L, jadi.total); assertEquals(null, jadi.kalkulator); assertEquals(Langkah.Kategori, jadi.langkah)
+        assertEquals("yang diedit tidak lompat", Langkah.Tidak, f.copy(id = 9).pakaiHitungan()!!.langkah)
+        assertEquals("nol", null, f.copy(kalkulator = Kalkulator()).pakaiHitungan()); assertEquals("minus", null, f.copy(kalkulator = ketik("5−8")).pakaiHitungan())
+        assertEquals("bagi nol", null, f.copy(kalkulator = ketik("5÷0")).pakaiHitungan())
+        val pecahan = Isian(tgl = kini, sen = 17_133_33).bukaKalkulator()
+        assertEquals("tidak disentuh, tidak dibulatkan", 17_133_33L, pecahan.pakaiHitungan()!!.total)
+        assertEquals(34_267_00L, pecahan.copy(kalkulator = ketik("×2", pecahan.kalkulator!!)).pakaiHitungan()!!.total)
+        assertEquals("17.133,33", pecahan.kalkulator!!.tampil)
     }
 
     @Test fun `urutan isi sama dengan aplikasi lama`() {

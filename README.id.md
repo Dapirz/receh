@@ -76,6 +76,7 @@ Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? 
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Cari dan filter** menurut dompet, kategori, tag, waktu, atau jumlah.
+- **Kalkulator** di form catatan, untuk tambah, kurang, kali, dan bagi.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.
 - **Urungkan** setelah menyimpan, mengubah, atau menghapus catatan.
 - **Cadangan otomatis** ke satu file di `Download/Receh`, kalau kamu nyalakan. Bisa juga cadangkan sendiri, pulihkan, dan ekspor CSV untuk Excel.

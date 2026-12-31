@@ -177,6 +177,7 @@ private fun Aplikasi(vm: Vm, b: Buku) = Box(Modifier.fillMaxSize().background(W.
         Menu(vm, kaca)
     }
     LapisForm(vm, b)
+    LapisKalkulator(vm)
     LembarBawah(vm, b)
     // di atas form dan lembar, supaya "sudah ada" dan Urungkan tetap terlihat
     if (vm.isian != null || vm.lembar != null) Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp, if (vm.lembar != null) 8.dp else 62.dp)) { Pemberitahuan(vm, false) }
@@ -210,10 +211,28 @@ private fun LapisForm(vm: Vm, b: Buku) {
         enter = slideInVertically(tween(340, easing = Halus)) { it / 5 } + fadeIn(tween(80)),
         exit = slideOutVertically(tween(220)) { it / 6 } + fadeOut(tween(180)),
     ) {
-        Box(if (vm.lembar != null || f == null) Modifier.clearAndSetSemantics { } else Modifier) {
+        Box(if (vm.lembar != null || f == null || f.kalkulator != null) Modifier.clearAndSetSemantics { } else Modifier) {
             (f ?: terakhir)?.let { Form(vm, b, it) }
             // sentuhan saat menutup tidak boleh membuka form lagi
             if (f == null) Penahan()
+        }
+    }
+}
+
+/** Kalkulator menutupi form, gerakannya sama. */
+@Composable
+private fun LapisKalkulator(vm: Vm) {
+    val k = vm.isian?.kalkulator
+    var terakhir by remember { mutableStateOf(k) }
+    if (k != null) terakhir = k
+    AnimatedVisibility(
+        k != null, Modifier.fillMaxSize(),
+        enter = slideInVertically(tween(340, easing = Halus)) { it / 5 } + fadeIn(tween(80)),
+        exit = slideOutVertically(tween(220)) { it / 6 } + fadeOut(tween(180)),
+    ) {
+        Box(if (k == null) Modifier.clearAndSetSemantics { } else Modifier) {
+            (k ?: terakhir)?.let { LayarKalkulator(vm, it) }
+            if (k == null) Penahan()
         }
     }
 }

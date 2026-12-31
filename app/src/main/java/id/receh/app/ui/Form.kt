@@ -312,8 +312,8 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
         )
         androidx.compose.foundation.text.BasicText(
             buildAnnotatedString {
-                withStyle(SpanStyle(W.Redup, fontSize = 20.sp)) { append(if (f.dasar > 0) "${rp(f.dasar)} + " else "Rp ") }
-                append(rp(if (f.dasar > 0) f.sen else f.total))
+                withStyle(SpanStyle(W.Redup, fontSize = 20.sp)) { append("Rp ") }
+                append(rp(f.total))
             },
             Modifier.fillMaxWidth().padding(bottom = 8.dp), gaya, maxLines = 1,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(20.sp, 44.sp),
@@ -420,7 +420,7 @@ private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik:
 private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
     // selalu dari isian terbaru, supaya ketikan cepat tidak ada yang hilang
     fun ubah(aksi: Isian.() -> Isian) { vm.isian = vm.isian?.aksi() }
-    val hapus: @Composable RowScope.() -> Unit = { Tuts(label = tr("Hapus angka", "Delete digit"), ikon = R.drawable.ic_backspace, lama = { ubah { copy(sen = 0, dasar = 0) } }) { ubah { hapusAngka() } } }
+    val hapus: @Composable RowScope.() -> Unit = { Tuts(label = tr("Hapus angka", "Delete digit"), ikon = R.drawable.ic_backspace, lama = { ubah { copy(sen = 0) } }) { ubah { hapusAngka() } } }
     val ganti: @Composable RowScope.() -> Unit = {
         Tuts(label = if (vm.pakaiLembaran) tr("Pakai angka", "Use numbers") else tr("Pakai lembaran uang", "Use banknotes"), ikon = if (vm.pakaiLembaran) R.drawable.ic_numpad else R.drawable.ic_money) { vm.pakaiLembaran = !vm.pakaiLembaran }
     }
@@ -442,7 +442,7 @@ private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), 
                 isi.forEach { n -> Tuts(n) { ubah { angka(n) } } }
                 when (r) {
                     0 -> hapus()
-                    1 -> Tuts(label = tr("Tambah jumlah lain", "Add another amount"), ikon = R.drawable.ic_plus) { ubah { if (sen > 0) copy(dasar = total, sen = 0) else this } }
+                    1 -> Tuts(label = tr("Buka kalkulator", "Open calculator"), ikon = R.drawable.ic_calculator) { ubah { bukaKalkulator() } }
                     2 -> ganti()
                     else -> Tuts(tr("Selesai", "Done"), utama = true, klik = selesai)
                 }
@@ -455,7 +455,7 @@ private fun Angka(vm: Vm, selesai: () -> Unit) = Column(Modifier.fillMaxSize(), 
 @Composable
 internal fun RowScope.Tuts(
     s: String = "", label: String? = null, ikon: Int? = null, warna: Color? = null, lebar: Float = 1f, utama: Boolean = false,
-    lama: (() -> Unit)? = null, latar: Color = W.Naik, klik: () -> Unit,
+    lama: (() -> Unit)? = null, latar: Color = W.Naik, tinta: Color = W.Tinta, klik: () -> Unit,
 ) {
     val view = LocalView.current
     val bentuk = RoundedCornerShape(12.dp)
@@ -468,7 +468,7 @@ internal fun RowScope.Tuts(
             },
         Alignment.Center,
     ) {
-        if (ikon != null) Ik(ikon, label = label)
-        else T(s, if (utama) teks(16.sp, 600, W.DiTerang) else if (warna != null) angka(17.sp, 600, W.DiUang) else angka(21.sp, 600), baris = 1)
+        if (ikon != null) Ik(ikon, tinta, label = label)
+        else T(s, if (utama) teks(sempit(16, 17.dp), 600, W.DiTerang) else if (warna != null) angka(17.sp, 600, W.DiUang) else angka(21.sp, 600, tinta), if (label != null) Modifier.semantics { contentDescription = label } else Modifier, 1)
     }
 }

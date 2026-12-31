@@ -76,6 +76,7 @@ The lock covers Receh's screen only, so backup files can still be opened. Forgot
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Search and filter** by wallet, category, tag, period or amount.
+- **Calculator** in the entry form, to add, subtract, multiply and divide.
 - **Photos** of receipts, stored with the entry and included in backups.
 - **Undo** after saving, editing or deleting an entry.
 - **Automatic backup** to one file in `Download/Receh`, if you turn it on. You can also back up by hand, restore, and export CSV for spreadsheets.

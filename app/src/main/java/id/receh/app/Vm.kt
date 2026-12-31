@@ -45,8 +45,6 @@ data class Isian(
     val id: Long = 0,
     val jenis: Jenis = Jenis.Keluar,
     val tgl: LocalDate,
-    /** Jumlah sebelum tombol +, lalu angka yang sedang diketik. */
-    val dasar: Long = 0,
     val sen: Long = 0,
     val kategori: Long? = null,
     val dompet: Long? = null,
@@ -70,11 +68,13 @@ data class Isian(
     /** Talangan yang akhirnya dijadikan pengeluaran sendiri. */
     val dariTalangan: Long? = null,
     val tag: List<String> = emptyList(),
+    /** Terisi selama layar kalkulatornya terbuka. */
+    val kalkulator: Kalkulator? = null,
 ) : java.io.Serializable {
     val milik get() = total - teman.sumOf { it.sen }
     private val semuaTeman get() = teman.isNotEmpty() && milik == 0L
     val adaFoto get() = foto != null || fotoBaru != null
-    val total get() = dasar + sen
+    val total get() = sen
     val siap get() = total > 0 && dompet != null && if (jenis == Jenis.Transfer) ke != null && ke != dompet else milik >= 0 && (kategori != null || semuaTeman)
 
     /** Bagian yang membuat isian belum bisa disimpan, null kalau sudah siap. [Langkah.Tidak] berarti bagian teman melebihi jumlahnya. */
@@ -94,10 +94,20 @@ data class Isian(
     fun angka(teks: String): Isian {
         val baru = (sen / 100).toString() + teks
         val n = baru.toLongOrNull() ?: return this
-        return if (dasar / 100 + n > MAKS) this else copy(sen = n * 100)
+        return if (n > MAKS) this else copy(sen = n * 100)
     }
 
-    fun hapusAngka() = if (sen == 0L && dasar > 0) copy(sen = dasar, dasar = 0) else copy(sen = sen / 1000 * 100)
+    fun hapusAngka() = copy(sen = sen / 1000 * 100)
+
+    fun bukaKalkulator() = copy(kalkulator = Kalkulator.mulai(sen))
+    /** Hasil kalkulator jadi jumlahnya, lalu pindah ke bagian berikutnya. Null kalau hasilnya tidak bisa dipakai. */
+    fun pakaiHitungan(): Isian? {
+        val k = kalkulator ?: return null
+        // yang tidak disentuh tidak ikut dibulatkan
+        val jadi = if (sen > 0 && k == Kalkulator.mulai(sen)) sen else k.sen?.takeIf { it > 0 } ?: return null
+        return copy(sen = jadi, kalkulator = null).let { if (id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
+    }
+
     fun lembar(rupiah: Long) = if (total / 100 + rupiah > MAKS) this else copy(sen = sen + rupiah * 100)
 
     /** Isi dari saran: namanya selalu, sisanya hanya yang masih kosong. */
@@ -408,7 +418,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun buka(c: Catatan) {
         lembar = null
-        isian = Isian(c.id, c.jenis, c.tgl, 0, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto, tag = c.tag)
+        isian = Isian(c.id, c.jenis, c.tgl, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto, tag = c.tag)
     }
 
     fun simpan(lagi: Boolean) {

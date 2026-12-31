@@ -9,6 +9,7 @@
 | `Ucapan.kt` | Mengubah ucapan atau ketikan jadi beberapa isian (nominal, tanggal, dompet, keterangan) |
 | `ui/Suara.kt` | Buka suara (tahan tombol +), jendela suara Google, dan daftar "Catat cepat" |
 | `Impor.kt` | Baca cadangan Money Manager (.sqlite), rapikan nama kategori, ekspor CSV |
+| `Kalkulator.kt` | Hitungan kalkulator di form: urutan kali dan bagi, pembulatan ke rupiah. Tanpa Android |
 | `Cadangan.kt` | Periksa dan pulihkan cadangan Receh |
 | `CadanganOtomatis.kt` | Satu file di Download/Receh lewat MediaStore, ditulis saat aplikasi ditinggalkan. File lama dihapus setelah yang baru selesai; ditahan kalau catatannya susut lebih dari setengah. Setelah Receh dipasang ulang, file lama bukan milik Receh lagi, jadi tidak ikut dihapus |
 | `Pengingat.kt` | Alarm harian dan notifikasi |
@@ -23,6 +24,7 @@
 | `ui/Kunci.kt` | Layar kunci, lembar atur PIN, dan sidik jari atau wajah |
 | `ui/Tag.kt`, `ui/Talangan.kt` | Lembar dan rincian tag, dan talangan teman |
 | `ui/Kaca.kt` | Menu bawah dan tombol tambah, dengan atau tanpa efek kaca |
+| `ui/Hitung.kt` | Layar kalkulator di atas form. Terbuka selama `Isian.kalkulator` terisi |
 | `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0), disalin dari Artefact. Lihat `backdrop/NOTICE` |
 
 ## Aturan yang gampang terlupa
