@@ -1,5 +1,7 @@
 package id.receh.app.ui
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +33,14 @@ import kotlinx.coroutines.launch
 
 /** Cepat di awal, mengerem halus di akhir. Dipakai semua perpindahan supaya terasa satu aplikasi. */
 val Halus = CubicBezierEasing(.05f, .7f, .1f, 1f)
+
+/** Semua animasi berjalan setengah dari durasi yang tertulis di kodenya, dikalikan lagi dengan skala animasi di pengaturan HP. */
+object Tempo : MotionDurationScale {
+    private var hp = 1f
+    override val scaleFactor get() = hp * .5f
+
+    fun muat(ctx: Context) { hp = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+}
 
 /**
  * Menyingkirkan tombol tambah saat daftar digulir turun, supaya jumlah di bawahnya terbaca.

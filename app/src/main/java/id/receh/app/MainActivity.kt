@@ -54,7 +54,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -81,7 +83,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Bahasa.muat(this)
         if (savedInstanceState == null) bukaForm(intent)
-        setContent { CompositionLocalProvider(LocalIndication provides Tekan) { Terkunci(vm) { val b = vm.buku; if (b != null) CompositionLocalProvider(LocalSuara provides rememberSuara(vm)) { Aplikasi(vm, b) } else if (vm.gagalBuka) GagalBuka(vm) } } }
+        Tempo.muat(this)
+        @OptIn(ExperimentalComposeUiApi::class)
+        val induk = window.decorView.createLifecycleAwareWindowRecomposer(Tempo, lifecycle)
+        setContent(induk) { CompositionLocalProvider(LocalIndication provides Tekan) { Terkunci(vm) { val b = vm.buku; if (b != null) CompositionLocalProvider(LocalSuara provides rememberSuara(vm)) { Aplikasi(vm, b) } else if (vm.gagalBuka) GagalBuka(vm) } } }
         // Vm harus sudah dibuat di sini: snapshotFlow tidak boleh menulis state, sedangkan Vm mengisi tema saat dibuat
         val v = vm
         lifecycleScope.launch { snapshotFlow { v.pakaiKunci }.collect(::samarkan) }
@@ -112,6 +117,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Tempo.muat(this)
         vm.kembali()
     }
 
