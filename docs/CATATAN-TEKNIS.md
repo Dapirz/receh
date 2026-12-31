@@ -42,7 +42,7 @@
 - Tanggal berulang selalu dihitung dari `mulai`, bukan dari catatan terakhir, supaya tanggal 31 tidak bergeser permanen ke 28.
 - Mengubah pola lewat sebuah catatan ikut membawa isian yang diubah di catatan itu. Tanpa mengubah pola, aturannya tidak tersentuh.
 - Foto disimpan di tabel `foto` di database yang sama, jadi ikut ke cadangan. Ukurannya harus di bawah 2 MB karena batas baca SQLite di Android.
-- Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Durasinya dipotong setengah oleh `Tempo`, lalu ikut skala animasi di pengaturan HP. Angka di `tween` ditulis dalam durasi penuh.
+- Semua gerakan memakai kurva `Halus` dan indikasi tekan di `ui/Gerak.kt`. Durasinya dikali 0,75 oleh `Tempo`, lalu ikut skala animasi di pengaturan HP. Angka di `tween` ditulis dalam durasi penuh.
 - Tombol tambah menyingkir saat daftar digulir turun (`Sembunyi` di `ui/Gerak.kt`). Dengan TalkBack tombolnya tetap di tempat.
 - Simpan di form selalu bisa ditekan. `Isian.kurang` menentukan bagian mana yang dibuka kalau belum lengkap.
 - Geseran mendatar yang dimulai di grafik harian memilih hari. Di luar grafik, geseran mengganti bulan.

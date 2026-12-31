@@ -34,10 +34,10 @@ import kotlinx.coroutines.launch
 /** Cepat di awal, mengerem halus di akhir. Dipakai semua perpindahan supaya terasa satu aplikasi. */
 val Halus = CubicBezierEasing(.05f, .7f, .1f, 1f)
 
-/** Semua animasi berjalan setengah dari durasi yang tertulis di kodenya, dikalikan lagi dengan skala animasi di pengaturan HP. */
+/** Semua animasi berjalan tiga perempat dari durasi yang tertulis di kodenya, dikalikan lagi dengan skala animasi di pengaturan HP. */
 object Tempo : MotionDurationScale {
     private var hp = 1f
-    override val scaleFactor get() = hp * .5f
+    override val scaleFactor get() = hp * .75f
 
     fun muat(ctx: Context) { hp = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
 }
