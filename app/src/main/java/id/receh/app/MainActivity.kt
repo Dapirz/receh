@@ -1,7 +1,13 @@
 package id.receh.app
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.WindowCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.graphics.toArgb
@@ -91,6 +97,12 @@ class MainActivity : ComponentActivity() {
         val v = vm
         lifecycleScope.launch { snapshotFlow { v.pakaiKunci }.collect(::samarkan) }
         lifecycleScope.launch { snapshotFlow { W.tema to (v.lembar != null && !v.terkunci) }.collect { (t, lembar) -> warnaiJendela(t, lembar) } }
+        // ganti hari juga selagi layarnya menyala lewat tengah malam
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) { v.segarkanHari(); delay(Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay()).toMillis() + 200) }
+            }
+        }
         // layar pembuka tetap tampil sampai datanya terbaca
         val akar = findViewById<View>(android.R.id.content)
         akar.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -135,11 +147,6 @@ class MainActivity : ComponentActivity() {
     private fun bukaForm(i: Intent) {
         if (i.getBooleanExtra(BUKA_FORM, false) && vm.isian == null) { vm.segarkanHari(); vm.baru(vm.hariIni) }
         i.removeExtra(BUKA_FORM)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        vm.segarkanHari()
     }
 }
 

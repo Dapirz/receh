@@ -60,7 +60,14 @@ class DataTest {
         try {
             kosongkan(); hapusFile()
             val b = d.buku(akun(0)); val i = b.akun.id
-            d.tambah(i, c(b, 100))
+            CadanganOtomatis.nyalakan(ctx, true)
+            assertEquals("masih kosong", 0, jalan().size)
+            // saldo awal dan talangan saja juga data yang harus aman
+            d.sesuaikan(b.akun, b.dompet.first().id, 2_000_000_00, kini, "Saldo awal")
+            val utang = d.simpanTalangan(i, null, null, null, listOf(Talangan(0, "Andi", "Makan", 300_000_00, kini, b.dompet.first().id)), null).second
+            assertEquals(0, isi(jalan().single()))
+            CadanganOtomatis.nyalakan(ctx, false); hapusFile()
+            d.tambah(i, c(b, 100)); utang.forEach { d.hapusTalangan(it) }
             assertEquals("mati", 0, jalan().size)
             CadanganOtomatis.nyalakan(ctx, true)
             val satu = jalan().single(); assertEquals(1, isi(satu))
@@ -342,6 +349,32 @@ class DataTest {
         d.close(); assertThrows(GagalBaca::class.java) { Cadangan.pulihkan(ctx, isi, "tes.db") }; d = Data(ctx, "tes.db")
         assertEquals("data yang sekarang kembali", asli, d.buku(akun(0)).catatan)
         kosong.delete()
+    }
+
+    @Test fun mengubahCatatanMenutupNotifikasinya() {
+        val n = ctx.getSystemService(android.app.NotificationManager::class.java)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val a = d.buku(akun(0)); val dua = listOf(c(a, 100_000_00, "Tagihan"), c(a, 50_000_00, "Air")).map { it.copy(id = d.tambah(a.akun.id, it)) }
+        fun tampil(harus: Int): Int { repeat(20) { if (n.activeNotifications.count { it.id >= 1000 } == harus) return harus; Thread.sleep(100) }; return n.activeNotifications.count { it.id >= 1000 } }
+        n.cancelAll(); CatatOtomatis.beriTahu(ctx, dua, d); assertEquals(2, tampil(2))
+        CatatOtomatis.tutup(ctx, dua[0].id); assertEquals("hanya miliknya yang ditutup", 1, tampil(1))
+        n.cancelAll()
+    }
+
+    @Test fun pemulihanGagalTidakMenyentuhDataLama() {
+        d.close()
+        val asli = ctx.getDatabasePath("tes.db"); asli.setLastModified(1_000_000_000_000)
+        // versi 4 dengan akun tanpa dompet lolos pemeriksaan awal dan baru gagal setelah dibuka
+        Data(ctx, "tes2.db").use { x ->
+            x.tambah(x.akun()[0].first.id, c(x.buku(x.akun()[0].first), 100))
+            x.writableDatabase.run { execSQL("INSERT INTO akun(nama, warna) VALUES('Kosong', 0)"); execSQL("INSERT INTO tempel(akun, teks) SELECT max(id), 'x' FROM akun") }
+        }
+        val c = Cadangan.periksa(ctx, ctx.getDatabasePath("tes2.db").inputStream().let { i -> val f = java.io.File(ctx.cacheDir, "v4.db"); f.outputStream().use { o -> i.use { it.copyTo(o) } }
+            android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, 0).use { it.execSQL("DROP TABLE tag"); it.execSQL("DROP TABLE talangan"); it.version = 4 }; f.inputStream() })
+        assertThrows(GagalBaca::class.java) { Cadangan.pulihkan(ctx, c, "tes.db") }
+        assertEquals("database lama tidak pernah diganti", 1_000_000_000_000, asli.lastModified())
+        assertEquals("tidak ada sisa", emptyList<String>(), asli.parentFile!!.list()!!.filter { it.contains(".baru") })
+        ctx.deleteDatabase("tes2.db"); d = Data(ctx, "tes.db"); assertEquals(2, d.akun().size)
     }
 
     @Test fun pemulihanMenungguAlarm() {

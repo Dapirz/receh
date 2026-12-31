@@ -51,6 +51,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -134,12 +135,17 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
     val alamat = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.foto", fotoKamera(ctx)) }
     val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.ambilFoto(alamat) }
     val galeri = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::ambilFoto) }
+    DisposableEffect(kamera, galeri) {
+        vm.ambilDari = { lewatKamera ->
+            vm.lembar = null
+            if (!lewatKamera) galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            else try { kamera.launch(alamat) } catch (e: ActivityNotFoundException) { vm.kabari(tr("Tidak ada aplikasi kamera di HP ini", "There is no camera app on this phone")) }
+        }
+        onDispose { vm.ambilDari = {} }
+    }
     fun foto() {
         fokus.clearFocus()
-        vm.lembar = Lembar.PilihFoto(
-            { vm.lembar = null; try { kamera.launch(alamat) } catch (e: ActivityNotFoundException) { vm.kabari(tr("Tidak ada aplikasi kamera di HP ini", "There is no camera app on this phone")) } },
-            { vm.lembar = null; galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        )
+        vm.lembar = Lembar.PilihFoto
     }
 
     val mengetik = f.langkah == Langkah.Nama || f.langkah == Langkah.Ket

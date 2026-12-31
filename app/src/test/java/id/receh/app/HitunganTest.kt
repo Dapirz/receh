@@ -186,6 +186,9 @@ class HitunganTest {
         assertEquals(17_133_33L, keSen("17133.33")); assertEquals(1_000_000_000L, keSen("1.0E7")); assertEquals(0L, keSen("0.0")); assertEquals(17_000_00L, keSen(" 17000.0 "))
         org.junit.Assert.assertThrows(GagalBaca::class.java) { keSen("abc") }
         org.junit.Assert.assertThrows(GagalBaca::class.java) { keSen("9e99") }
+        // dua baris sebesar ini membuat saldonya melewati batas Long dan berbalik minus
+        org.junit.Assert.assertThrows(GagalBaca::class.java) { keSen("50000000000000000") }
+        assertEquals(100_000_000_000_000L, keSen("1000000000000"))
     }
 
     @Test fun `nama kategori tanpa emoji`() {

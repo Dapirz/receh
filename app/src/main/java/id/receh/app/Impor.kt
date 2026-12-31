@@ -29,9 +29,14 @@ class IsiLama(
 
 class HasilImpor(val akun: String, val baru: Int, val sudahAda: Int, val masuk: Long, val keluar: Long, val terhapus: Int, val takDikenal: Int, val saldo: List<Pair<Dompet, Long>>)
 
+/** Rp 1 triliun. Sejauh ini puluhan ribu catatan pun tidak melewati batas Long saat dijumlahkan. */
+private val PALING_BESAR = BigDecimal("1000000000000")
+
 /** "17133.33" menjadi 1713333, tanpa lewat pecahan biner. */
 fun keSen(teks: String): Long = try {
-    BigDecimal(teks.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
+    val n = BigDecimal(teks.trim())
+    if (n.abs() > PALING_BESAR) throw GagalBaca(tr("Ada jumlah yang terlalu besar di file itu.", "That file has an amount that is too large."))
+    n.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
 } catch (e: ArithmeticException) {
     throw GagalBaca(tr("Ada jumlah yang tidak bisa dibaca di file itu.", "That file has an amount that can't be read."))
 } catch (e: NumberFormatException) {

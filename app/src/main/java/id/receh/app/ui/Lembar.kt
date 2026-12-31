@@ -140,7 +140,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         Lembar.Filter -> { Kepala(vm, "Filter"); IsiFilter(vm, b) }
         Lembar.PilihPola -> { Kepala(vm, tr("Berulang", "Repeat")); IsiPola(vm) }
         Lembar.DaftarUlang -> { Kepala(vm, tr("Catatan berulang", "Recurring entries")); IsiDaftarUlang(vm, b) }
-        is Lembar.PilihFoto -> { Kepala(vm, tr("Foto", "Photo")); IsiFoto(vm, l) }
+        Lembar.PilihFoto -> { Kepala(vm, tr("Foto", "Photo")); IsiFoto(vm) }
         is Lembar.AturUlang -> {
             val u = l.aturan
             var isi by remember { mutableStateOf("${u.isi.sen / 100}") }

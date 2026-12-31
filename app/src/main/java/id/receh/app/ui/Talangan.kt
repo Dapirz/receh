@@ -46,7 +46,7 @@ fun IsiTeman(vm: Vm, b: Buku) {
     val sen = keSen(uang, f.milik)
     val bisa = orang.isNotBlank() && sen > 0 && sen <= f.milik
     fun tambah() {
-        if (!bisa) return
+        if (!bisa || vm.lembar != Lembar.IsiTeman) return
         val n = orang.trim()
         val lama = f.teman.firstOrNull { it.orang.equals(n, true) }
         vm.isian = f.copy(teman = if (lama == null) f.teman + BagianTeman(n, sen) else f.teman.map { if (it === lama) it.copy(sen = it.sen + sen) else it }).let { if (it.id == 0L) it.lanjut() else it }

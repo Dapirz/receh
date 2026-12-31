@@ -77,11 +77,11 @@ fun gambarFoto(vm: Vm, id: Long?, baru: ByteArray?): ImageBitmap? {
 
 /** Foto di form: ketuk untuk melihat, cubit untuk memperbesar. */
 @Composable
-fun ColumnScope.IsiFoto(vm: Vm, l: Lembar.PilihFoto) {
+fun ColumnScope.IsiFoto(vm: Vm) {
     val f = vm.isian
     if (f?.adaFoto != true) {
-        Tombol(tr("Ambil dengan kamera", "Take a photo"), Modifier.padding(top = 10.dp).fillMaxWidth(), ikon = R.drawable.ic_camera, klik = l.kamera)
-        Tombol(tr("Pilih dari galeri", "Choose from gallery"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, ikon = R.drawable.ic_image, latar = W.Dasar, klik = l.galeri)
+        Tombol(tr("Ambil dengan kamera", "Take a photo"), Modifier.padding(top = 10.dp).fillMaxWidth(), ikon = R.drawable.ic_camera, klik = { vm.ambilDari(true) })
+        Tombol(tr("Pilih dari galeri", "Choose from gallery"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, ikon = R.drawable.ic_image, latar = W.Dasar, klik = { vm.ambilDari(false) })
         return
     }
     var besar by remember { mutableFloatStateOf(1f) }
@@ -103,8 +103,8 @@ fun ColumnScope.IsiFoto(vm: Vm, l: Lembar.PilihFoto) {
     }
     Row(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
         Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusFoto() }
-        Tombol("", utama = false, ikon = R.drawable.ic_image, latar = W.Dasar, keterangan = tr("Ganti dari galeri", "Replace from gallery"), klik = l.galeri)
-        Tombol(tr("Foto ulang", "Retake"), Modifier.weight(1f), ikon = R.drawable.ic_camera, klik = l.kamera)
+        Tombol("", utama = false, ikon = R.drawable.ic_image, latar = W.Dasar, keterangan = tr("Ganti dari galeri", "Replace from gallery"), klik = { vm.ambilDari(false) })
+        Tombol(tr("Foto ulang", "Retake"), Modifier.weight(1f), ikon = R.drawable.ic_camera, klik = { vm.ambilDari(true) })
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.Context
 import android.provider.MediaStore
 import android.util.Log
 import java.io.File
+import java.io.FileOutputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -48,8 +49,10 @@ object CadanganOtomatis {
             d.cadangkan(salinan)
             val isi = salinan.inputStream().use { Cadangan.periksa(ctx, it) }
             hapusSementara(isi.file)
-            val dulu = s.getInt("otomatis_isi", 0)
-            if (!paksa && (isi.catatan == 0 || ada.isNotEmpty() && dulu >= 20 && isi.catatan < dulu / 2)) {
+            // tanpa ingatan, anggap cadangan yang sudah ada berisi catatan
+            val dulu = s.getInt("otomatis_isi", 1)
+            val paling = if (dulu >= 20) dulu / 2 else minOf(dulu, 1)
+            if (!paksa && (isi.kosong || ada.isNotEmpty() && isi.catatan < paling)) {
                 if (ada.isNotEmpty()) s.edit().putString("otomatis_masalah", Masalah.Susut.name).apply()
                 return
             }
@@ -82,7 +85,9 @@ object CadanganOtomatis {
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: error("Tidak bisa membuat file")
         try {
-            val n = (r.openOutputStream(uri) ?: error("Tidak bisa menulis")).use { o -> f.inputStream().use { it.copyTo(o) } }
+            val n = (r.openFileDescriptor(uri, "w") ?: error("Tidak bisa menulis")).use { p ->
+                FileOutputStream(p.fileDescriptor).use { o -> f.inputStream().use { it.copyTo(o) }.also { o.fd.sync() } }
+            }
             check(n == f.length()) { "File tidak lengkap" }
             check(r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1) { "File tidak jadi" }
         } catch (e: Exception) {

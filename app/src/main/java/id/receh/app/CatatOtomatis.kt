@@ -24,6 +24,11 @@ object CatatOtomatis {
 
     fun teks(c: Catatan, d: Data) = tr("${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} tercatat", "${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} added")
 
+    private fun nomor(id: Long) = 1000 + (id % 1_000_000).toInt()
+
+    /** Setelah catatannya diubah atau dihapus di aplikasi, tombol Batalkan di notifikasinya tidak berlaku lagi. */
+    fun tutup(ctx: Context, id: Long) = ctx.getSystemService(NotificationManager::class.java).cancel(nomor(id))
+
     fun beriTahu(ctx: Context, isi: List<Catatan>, d: Data) {
         if (isi.isEmpty() || !Pengingat.bolehNotifikasi(ctx)) return
         val n = ctx.getSystemService(NotificationManager::class.java)
@@ -32,7 +37,7 @@ object CatatOtomatis {
         fun dasar(judul: String) = Notification.Builder(ctx, "berulang").setSmallIcon(R.drawable.ic_receipt_fill).setContentTitle(judul).setContentIntent(buka).setAutoCancel(true)
         if (isi.size > 3) return n.notify(2, dasar(tr("${isi.size} catatan berulang tercatat", "${isi.size} recurring entries added")).setContentText(tr("Buka Receh untuk memeriksanya.", "Open Receh to check them.")).build())
         for (c in isi) {
-            val no = 1000 + (c.id % 1_000_000).toInt()
+            val no = nomor(c.id)
             val batal = PendingIntent.getBroadcast(
                 ctx, no, Intent(ctx, TerimaAlarm::class.java).setAction(TerimaAlarm.BATALKAN).putExtra("id", c.id).putExtra("no", no),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
