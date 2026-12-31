@@ -398,17 +398,20 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
 private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik: (Long) -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp),
 ) {
+    // di layar kecil ikon dan hurufnya mengalah, supaya "Transport" tidak patah di tengah kata
+    val kecil = jendela().width < 360.dp
+    val huruf = if (kecil) sempit(12, 12.dp) else sempit(13, 13.dp)
     isi.chunked(3).forEach { baris ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
             baris.forEach { (id, nama, ikon) ->
                 val ya = id == dipilih
                 Row(
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else W.Naik)
-                        .clickable(role = Role.RadioButton) { klik(id) }.semantics { selected = ya }.padding(horizontal = 7.dp),
-                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+                        .clickable(role = Role.RadioButton) { klik(id) }.semantics { selected = ya }.padding(horizontal = if (kecil) 5.dp else 7.dp),
+                    Arrangement.spacedBy(if (kecil) 5.dp else 6.dp), Alignment.CenterVertically,
                 ) {
-                    if (ikon != null) GambarKategori(ikon, 26.dp) else Ik(R.drawable.ic_wallet, if (ya) W.DiTerang else W.Tinta, 20.dp)
-                    T(nama, teks(sempit(13, 13.dp), 500, if (ya) W.DiTerang else W.Tinta).copy(lineHeight = sempit(15, 16.dp)), Modifier.weight(1f), 2)
+                    if (ikon != null) GambarKategori(ikon, if (kecil) 22.dp else 26.dp) else Ik(R.drawable.ic_wallet, if (ya) W.DiTerang else W.Tinta, 20.dp)
+                    T(nama, teks(huruf, 500, if (ya) W.DiTerang else W.Tinta).copy(lineHeight = sempit(15, 16.dp)), Modifier.weight(1f), 2)
                 }
             }
             repeat(3 - baris.size) { Box(Modifier.weight(1f)) }
