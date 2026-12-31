@@ -371,9 +371,9 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     private fun beri(teks: String, urungkan: (() -> Unit)? = null) {
         val p = Pesan(teks, urungkan)
         pesan = p
-        // yang bisa diurungkan diberi waktu lebih, dan pengaturan aksesibilitas HP bisa memperpanjangnya
+        // 5 detik, kecuali pengaturan aksesibilitas HP memperpanjangnya
         val lama = getApplication<Application>().getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
-            if (urungkan == null) 5_000 else 10_000,
+            5_000,
             AccessibilityManager.FLAG_CONTENT_TEXT or if (urungkan == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS,
         )
         viewModelScope.launch { delay(lama.toLong()); if (pesan === p) pesan = null }
