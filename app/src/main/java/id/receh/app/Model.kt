@@ -125,8 +125,8 @@ fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Tal
 fun List<Catatan>.jumlah(j: Jenis) = sumOf { if (it.jenis == j) it.sen else 0L }
 
 /**
- * Saran catatan, hanya dari yang pernah dicatat dengan jenis yang sama. Yang depannya cocok
- * didahulukan, lalu yang paling sering. Isinya catatan terakhir dengan nama itu.
+ * Saran catatan, hanya dari yang pernah dicatat dengan jenis yang sama. Yang persis sama paling atas,
+ * lalu yang depannya cocok, lalu yang paling sering. Isinya catatan terakhir dengan nama itu.
  */
 fun saran(catatan: List<Catatan>, jenis: Jenis, ketikan: String, maks: Int = 5): List<Catatan> {
     val q = ketikan.trim().lowercase()
@@ -134,9 +134,9 @@ fun saran(catatan: List<Catatan>, jenis: Jenis, ketikan: String, maks: Int = 5):
     return catatan.asSequence()
         .filter { it.jenis == jenis && it.nama.contains(q, true) }
         .groupBy { it.nama.trim().lowercase() }
-        .filterKeys { q in it && it != q }
+        .filterKeys { q in it }
         .entries
-        .sortedWith(compareByDescending<Map.Entry<String, List<Catatan>>> { it.key.startsWith(q) }.thenByDescending { it.value.size })
+        .sortedWith(compareByDescending<Map.Entry<String, List<Catatan>>> { it.key == q }.thenByDescending { it.key.startsWith(q) }.thenByDescending { it.value.size })
         .take(maks)
         .map { it.value.first() }
 }

@@ -39,7 +39,14 @@ class HitunganTest {
         val isi = buku(listOf(c(Jenis.Keluar, 1, "Makan malam"), c(Jenis.Keluar, 2, "Makan siang"), c(Jenis.Keluar, 3, "makan siang"), c(Jenis.Keluar, 4, "Uang makan"), c(Jenis.Keluar, 5, "Uang makan"), c(Jenis.Keluar, 6, "Uang makan"), c(Jenis.Masuk, 7, "Makanan dijual"))).catatan
         assertEquals(listOf("makan siang", "Makan malam", "Uang makan"), saran(isi, Jenis.Keluar, "MAK").map { it.nama })
         assertEquals("nominal dari yang terbaru", 300L, saran(isi, Jenis.Keluar, "mak").first().sen)
-        assertTrue("sudah persis sama", saran(isi, Jenis.Keluar, "Makan malam").isEmpty())
+        assertEquals("sudah persis sama", listOf("Makan malam"), saran(isi, Jenis.Keluar, "Makan malam").map { it.nama })
+    }
+
+    @Test fun `nama yang persis sama tetap disarankan, paling atas`() {
+        val isi = buku(listOf(c(Jenis.Keluar, 1, "AI"), c(Jenis.Keluar, 2, "dubai"), c(Jenis.Keluar, 3, "dubai"), c(Jenis.Keluar, 4, "Air"), c(Jenis.Keluar, 5, "Air"), c(Jenis.Keluar, 6, "👍"), c(Jenis.Keluar, 7, "Kopi 👍"), c(Jenis.Keluar, 8, "Kopi 👍"))).catatan
+        for (q in listOf("AI", "ai", "AI ")) assertEquals(listOf("AI", "Air", "dubai"), saran(isi, Jenis.Keluar, q).map { it.nama })
+        assertEquals(listOf("👍", "Kopi 👍"), saran(isi, Jenis.Keluar, "👍").map { it.nama })
+        assertEquals(listOf("Kopi 👍"), saran(isi, Jenis.Keluar, "kopi 👍").map { it.nama })
     }
 
     @Test fun `rata-rata melewati libur yang kosong`() {

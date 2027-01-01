@@ -150,6 +150,8 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
 
     val mengetik = f.langkah == Langkah.Nama || f.langkah == Langkah.Ket
     var bawahNama by remember { mutableFloatStateOf(0f) }
+    // daftar saran menutup setelah dipilih, dan terbuka lagi begitu namanya diketik
+    var sudahPilih by remember(f.form) { mutableStateOf(false) }
     val akar = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val gulir = rememberScrollState()
     // hanya terasa di layar pendek: baris yang sedang diisi dibawa ke tempat yang kelihatan
@@ -219,7 +221,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                             R.drawable.ic_tag, f.tag.firstOrNull()?.plus(if (f.tag.size > 1) " +${f.tag.size - 1}" else "") ?: "Tag".takeIf { f.nama.isEmpty() && f.langkah != Langkah.Nama },
                             if (f.tag.isEmpty()) tr("Beri tag", "Add tag") else "Tag: ${f.tag.joinToString()}", f.tag.isNotEmpty(),
                         ) { fokus.clearFocus(); vm.lembar = Lembar.PilihTag }
-                    }) { ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
+                    }) { sudahPilih = false; ubah(f.copy(nama = it, langkah = Langkah.Nama)) }
                 }
                 Ketik(tr("Keterangan", "Details"), f.ket, 80, f.langkah == Langkah.Ket, ImeAction.Done, { ubah(f.copy(langkah = Langkah.Ket)) }, { ke(Langkah.Tidak) },
                     ekor = {
@@ -243,15 +245,17 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
             }
             if (!mengetik) Panel(vm, b, f, ::lanjut)
         }
-        if (f.langkah == Langkah.Nama) {
-            val hasil = remember(b, f.jenis, f.nama) { saran(b.catatan, f.jenis, f.nama) }
+        if (f.langkah == Langkah.Nama && !sudahPilih) {
+            // catatan yang sedang diubah bukan saran untuk dirinya sendiri
+            val lain = remember(b, f.id) { b.catatan.filter { it.id != f.id } }
+            val hasil = remember(lain, f.jenis, f.nama) { saran(lain, f.jenis, f.nama) }
             if (hasil.isNotEmpty()) Column(
                 Modifier.padding(start = 106.dp, end = 20.dp, top = with(LocalDensity.current) { bawahNama.toDp() }.coerceAtLeast(0.dp))
                     .fillMaxWidth().clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(W.Atas).verticalScroll(rememberScrollState()),
             ) {
                 hasil.forEach { c ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { ubah(f.pakai(c) { id -> b.dompetAktif.any { it.id == id } }) }.padding(horizontal = 12.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sudahPilih = true; ubah(f.pakai(c) { id -> b.dompetAktif.any { it.id == id } }) }.padding(horizontal = 12.dp),
                         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                     ) {
                         T(tandai(c.nama, f.nama.trim()), teks(15.sp, 500), Modifier.weight(1f), 1)
