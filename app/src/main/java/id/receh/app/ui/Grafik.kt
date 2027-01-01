@@ -114,7 +114,11 @@ private fun Gelombang(g: SaldoHarian, hari: Int, pilihan: Int, hariIni: LocalDat
     val tepi = W.Garis
     val dasar = W.Dasar
     val tinta = W.Tinta
-    val uraian = tr("Saldo dari ${g.tgl(awal).teks(hariIni)} sampai hari ini. Tertinggi ${rp(atas)}, terendah ${rp(titik.minOf { g.sen[it] })}", "Balance from ${g.tgl(awal).teks(hariIni)} to today. Highest ${rp(atas)}, lowest ${rp(titik.minOf { g.sen[it] })}")
+    val uraian = remember(titik, hariIni, Bahasa.en) {
+        // dari saldonya sendiri, bukan [atas] dan [bawah] yang selalu memuat nol
+        val (tinggi, rendah) = rp(titik.maxOf { g.sen[it] }) to rp(titik.minOf { g.sen[it] })
+        tr("Saldo dari ${g.tgl(awal).teks(hariIni)} sampai hari ini. Tertinggi $tinggi, terendah $rendah", "Balance from ${g.tgl(awal).teks(hariIni)} to today. Highest $tinggi, lowest $rendah")
+    }
     Box(
         Modifier.padding(top = 18.dp).fillMaxWidth().height(210.dp).semantics { contentDescription = uraian }.pointerInput(g, hari) {
             awaitEachGesture {
