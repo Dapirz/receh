@@ -320,9 +320,10 @@ private fun Rakit.isian(teks: String, b: Buku, hariIni: LocalDate, semua: Long?,
     val sama = pernah?.takeIf { it.jenis == jenis }
     val acuan = sama ?: awalan?.takeIf { it.jenis == jenis }
     fun aktif(id: Long?) = id?.takeIf { x -> b.dompetAktif.any { it.id == x } }
+    val kategori = b.kategori(acuan?.kategori)?.takeIf { !it.arsip }?.id
     return Isian(
         jenis = jenis, tgl = tgl ?: hariIni, sen = sen,
-        kategori = b.kategori(acuan?.kategori)?.takeIf { !it.arsip }?.id ?: tebakKategori(b, jenis, nama),
+        kategori = kategori ?: tebakKategori(b, jenis, nama), sub = acuan?.sub.takeIf { kategori != null },
         dompet = dompet ?: semua ?: aktif(acuan?.dompet) ?: b.dompetAktif.singleOrNull()?.id ?: aktif(b.catatan.firstOrNull { it.jenis == jenis }?.dompet),
         nama = sama?.nama ?: nama.replaceFirstChar { it.uppercase() },
         ket = listOf(teks(rinci), teks(ket)).filter { it.isNotEmpty() }.joinToString(" ").take(80), langkah = Langkah.Tidak, ucap = teks(ucap),

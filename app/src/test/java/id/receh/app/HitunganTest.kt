@@ -5,6 +5,7 @@ import id.receh.app.ui.Latar
 import id.receh.app.ui.Tema
 import id.receh.app.ui.Sembunyi
 import id.receh.app.ui.hariDi
+import id.receh.app.ui.labelBulan
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.graphics.luminance
@@ -220,8 +221,8 @@ class HitunganTest {
         val b = buku(listOf(c(Jenis.Keluar, 15_000, "Sate; \"pedas\""), c(Jenis.Masuk, 1, "=1+1", kat = null).copy(sen = 17_133_33)))
         val baris = keCsv(b).lines()
         assertTrue(baris[0].startsWith("\uFEFFTanggal;"))
-        assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000;\"\"", baris[1])
-        assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33;\"\""))
+        assertEquals("2026-12-26;Keluar;\"Food\";\"Cash\";\"\";\"Sate; \"\"pedas\"\"\";\"\";15000;\"\";\"\"", baris[1])
+        assertTrue(baris[2].endsWith("\"'=1+1\";\"\";17133,33;\"\";\"\""))
     }
 
     private fun d(s: String) = LocalDate.parse(s)
@@ -354,8 +355,8 @@ class HitunganTest {
     @Test fun `csv memuat talangan di kedua tanggalnya`() {
         val baris = keCsv(bukuTalangan(listOf(c(Jenis.Keluar, 30_000, "Makan")), listOf(utang(1, "Andi", 20_000, kini.minusDays(2), kini.plusDays(1))))).trim().lines()
         assertEquals(4, baris.size)
-        assertEquals("2026-12-24;Talangan;\"\";\"Cash\";\"\";\"Andi\";\"Makan\";20000;\"\"", baris[1])
-        assertEquals("2026-12-27;Talangan dibayar;\"\";\"\";\"Simpanan\";\"Andi\";\"Makan\";20000;\"\"", baris[3])
+        assertEquals("2026-12-24;Talangan;\"\";\"Cash\";\"\";\"Andi\";\"Makan\";20000;\"\";\"\"", baris[1])
+        assertEquals("2026-12-27;Talangan dibayar;\"\";\"\";\"Simpanan\";\"Andi\";\"Makan\";20000;\"\";\"\"", baris[3])
     }
 
     @Test fun `tag dihitung disaring dan dicari`() {
@@ -365,7 +366,7 @@ class HitunganTest {
         assertEquals("saldo tidak ikut tersaring", setOf("Jogja", "Kuliner"), b.saring(Saring(tag = setOf("Kuliner"))).tag.keys)
         assertEquals(listOf("Gudeg"), Cari(tag = setOf("Jogja"), dari = d("2026-12-01")).hasil(b).map { it.nama })
         assertEquals(2, Cari(q = "#jogja").hasil(b).size); assertFalse(Cari(tag = setOf("Jogja")).kosong)
-        assertTrue(keCsv(b).lines()[2].endsWith(";20;\"Jogja, Kuliner\""))
+        assertTrue(keCsv(b).lines()[2].endsWith(";20;\"Jogja, Kuliner\";\"\""))
     }
 
     @Test fun `nama tag dirapikan dan tidak dobel`() {
@@ -375,5 +376,77 @@ class HitunganTest {
         assertEquals("Jogja", b.cariTag("#jogja ")); assertEquals("Solo", b.cariTag("Solo")); assertEquals(null, b.cariTag(" "))
         val f = Isian(tgl = kini, sen = 100, dompet = 1, kategori = 1, tag = listOf("Jogja"))
         assertEquals(listOf("Jogja"), f.catatan().tag); assertEquals("transfer tanpa tag", emptyList<String>(), f.copy(jenis = Jenis.Transfer, ke = 2).catatan().tag)
+    }
+
+    private val minuman = Sub(1, 1, "Minuman")
+    private val belanja = Sub(2, 1, "Belanja dapur")
+    private fun bukuSub(isi: List<Catatan>) = buku(isi).let { Buku(it.akun, it.dompet, it.kategori, it.catatan, emptyList(), emptyList(), sub = listOf(minuman, belanja)) }
+
+    @Test fun `sub tampil bersama kategorinya dan bisa dicari`() {
+        val b = bukuSub(listOf(c(Jenis.Keluar, 18_000, "Kopi").copy(sub = 1), c(Jenis.Keluar, 15_000, "Sate")))
+        assertEquals(listOf("Food", "Food / Minuman"), b.catatan.map(b::tempat))
+        assertEquals(listOf("Kopi"), Cari(q = "minuman").hasil(b).map { it.nama })
+        assertEquals("tanpa nama tetap memakai kategorinya", "Food", b.judul(b.catatan.last().copy(nama = "")))
+        assertEquals(listOf(minuman, belanja), b.subDari(1)); assertEquals(emptyList<Sub>(), b.subDari(null))
+        assertEquals("filter tidak membuang daftar subnya", 2, b.saring(Saring(kategori = setOf(1))).subDari(1).size)
+        val csv = keCsv(b).lines()
+        assertTrue("kolom barunya di ujung supaya kolom lama tidak bergeser", csv[0].endsWith(";Tag;Subkategori")); assertTrue(csv[1].endsWith(";\"Minuman\"")); assertTrue(csv[2].endsWith(";\"\""))
+    }
+
+    @Test fun `saran mengisi sub hanya kalau kategorinya sama`() {
+        val dulu = c(Jenis.Keluar, 18_000, "Kopi").copy(sub = 1)
+        val f = Isian(tgl = kini, nama = "kop")
+        assertEquals(1L to 1L, f.pakai(dulu).let { it.kategori to it.sub })
+        assertEquals("kategorinya sudah dipilih, subnya belum", 1L, f.copy(kategori = 1).pakai(dulu).sub)
+        assertEquals("yang sudah dipilih tidak ditimpa", 2L, f.copy(kategori = 1, sub = 2).pakai(dulu).sub)
+        assertEquals("kategori lain tidak ikut mendapat sub Food", null, f.copy(kategori = 9).pakai(dulu).sub)
+        assertEquals(1L, f.copy(kategori = 1, sub = 1, dompet = 1).catatan().sub)
+        assertEquals(null, f.copy(jenis = Jenis.Transfer, sub = 1, dompet = 1, ke = 2).catatan().sub)
+    }
+
+    @Test fun `pembagian per sub`() {
+        val b = bukuSub(listOf(c(Jenis.Keluar, 10).copy(sub = 1), c(Jenis.Keluar, 50).copy(sub = 2), c(Jenis.Keluar, 20).copy(sub = 1), c(Jenis.Keluar, 20)))
+        assertEquals(listOf(Triple("Belanja dapur", 1, 50_00L), Triple("Minuman", 2, 30_00L), Triple(null, 1, 20_00L)), perSub(b, b.catatan).map { Triple(it.sub?.nama, it.n, it.jumlah) })
+        assertEquals("tanpa sub selalu paling bawah", null, perSub(b, listOf(c(Jenis.Keluar, 99), c(Jenis.Keluar, 1).copy(sub = 1))).last().sub)
+        assertEquals(listOf(30, 50, 20), listOf(30L, 50L, 20L).map { persen(it, 100) }); assertEquals(0, persen(5, 0))
+    }
+
+    @Test fun `saldo harian berakhir di saldo sekarang`() {
+        val isi = listOf(
+            c(Jenis.Sesuai, 100_000, tgl = d("2026-12-20")), c(Jenis.Keluar, 150_000, tgl = d("2026-12-22")), c(Jenis.Transfer, 5_000, tgl = d("2026-12-23"), ke = 2),
+            c(Jenis.Masuk, 80_000, tgl = d("2026-12-25")), c(Jenis.Keluar, 1_000, tgl = d("2026-12-25")),
+        )
+        val b = bukuTalangan(isi, listOf(utang(1, "Andi", 20_000, d("2026-12-21"), d("2026-12-26")), utang(2, "Budi", 3_000, d("2026-12-24"))))
+        val g = saldoHarian(b, kini)!!
+        assertEquals(d("2026-12-20"), g.mulai)
+        assertEquals(listOf(100L, 80, -70, -70, -73, 6, 26).map { it * 1000_00 }, g.sen.toList())
+        assertEquals(b.saldo.values.sum(), g.sen.last()); assertEquals(d("2026-12-22"), g.tgl(2))
+        assertEquals(null, saldoHarian(buku(emptyList()), kini))
+        // tanggal HP pernah salah: yang sudah terlewat tetap ikut saldo hari ini
+        assertEquals(listOf(-10_00L), saldoHarian(buku(listOf(c(Jenis.Keluar, 10, tgl = kini.plusDays(3)))), kini)!!.sen.toList())
+    }
+
+    @Test fun `grafik saldo diringkas tanpa kehilangan puncak dan dasar`() {
+        val g = SaldoHarian(d("2025-01-01"), LongArray(700) { if (it == 333) -5_00 else if (it == 444) 900_00 else 100_00 })
+        val t = g.titik(600, 90)
+        assertTrue(t.size in 2..200); assertEquals(100, t.first()); assertEquals(699, t.last()); assertEquals(t.sorted().distinct(), t)
+        assertTrue(333 in t && 444 in t)
+        assertEquals("yang pendek apa adanya", (690..699).toList(), g.titik(10, 90))
+        assertEquals("rentang yang lebih panjang dari datanya", 0, g.titik(5000, 90).first())
+    }
+
+    @Test fun `hemat atau tekor per bulan`() {
+        val b = buku(listOf(c(Jenis.Masuk, 100, tgl = d("2026-10-05")), c(Jenis.Keluar, 30, tgl = d("2026-10-06")), c(Jenis.Keluar, 40, tgl = d("2026-12-01")), c(Jenis.Sesuai, 999, tgl = d("2026-12-02"))))
+        assertEquals(listOf("2026-12" to -40_00L, "2026-11" to 0L, "2026-10" to 70_00L), sisaBulanan(b, kini, 12).map { "${it.first}" to it.second })
+        assertEquals(2, sisaBulanan(b, kini, 2).size)
+    }
+
+    @Test fun `nama bulan di bawah grafik saldo`() {
+        fun l(a: String, b: String) = labelBulan(d(a), d(b)).map { it.second }
+        assertEquals(listOf("Agu", "Sep", "Okt", "Nov", "Des", "2027"), l("2026-07-05", "2027-01-05"))
+        assertEquals(listOf("Mar", "Mei", "Jul", "Sep", "Nov", "2027"), l("2026-01-05", "2027-01-05"))
+        assertEquals(listOf("2025", "Jul", "2026", "Jul"), l("2024-10-01", "2026-12-26").filter { it != "Okt" })
+        assertTrue(l("1990-01-01", "2026-12-26").size in 3..6); assertEquals(emptyList<String>(), l("2026-12-26", "2026-12-26"))
+        labelBulan(d("2026-07-05"), d("2027-01-05")).forEach { assertTrue(it.first in 0f..1f) }
     }
 }

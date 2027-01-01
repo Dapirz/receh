@@ -24,6 +24,7 @@
 | `ui/Kunci.kt` | Layar kunci, lembar atur PIN, dan sidik jari atau wajah |
 | `ui/Tag.kt`, `ui/Talangan.kt` | Lembar dan rincian tag, dan talangan teman |
 | `ui/Kaca.kt` | Menu bawah dan tombol tambah, dengan atau tanpa efek kaca |
+| `ui/Grafik.kt` | Perjalanan saldo: grafik saldo harian dan sisa tiap bulan, dibuka dari layar Saldo |
 | `ui/Hitung.kt` | Layar kalkulator di atas form. Terbuka selama `Isian.kalkulator` terisi |
 | `backdrop/` | Efek kaca dari AndroidLiquidGlass (Kyant, Apache 2.0), disalin dari Artefact. Lihat `backdrop/NOTICE` |
 
@@ -32,6 +33,8 @@
 - Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
 - Talangan teman ada di tabel `talangan`, terpisah dari `catatan`. Mengurangi saldo dompet yang membayar, dan menambah saldo dompet penerima (`lunas_ke`) saat dibayar, tapi tidak dihitung sebagai pengeluaran atau pemasukan. Bayar sebagian memecah barisnya jadi dua.
 - Tag disimpan di kolom `tag` pada `catatan` dan `ulang`, namanya dipisah baris baru. Tabel `tag` hanya menyimpan urutan dan tag yang belum dipakai, jadi daftar lengkapnya selalu dari `semuaTag()`. Transfer tidak punya tag.
+- Subkategori ada di tabel `sub`, dan catatannya menunjuk lewat kolom `sub` pada `catatan` dan `ulang`. Kolom `kategori` tetap terisi kategori utamanya, jadi hitungan per kategori tidak perlu tahu soal sub. `sub` harus selalu milik `kategori` yang sama: di form, ganti keduanya lewat `Isian.pilihKategori`. Menghapus sub hanya mengosongkan kolom itu, dan bisa diurungkan.
+- `saldoHarian` baru dihitung setelah Perjalanan saldo dibuka (`Rinci.Saldo`), jangan ditaruh di `Buku`. Hari terakhirnya harus sama dengan jumlah `Buku.saldo`, dijaga oleh tes. Grafik yang panjang diringkas oleh `titik` tanpa membuang puncak dan dasarnya.
 - PIN disimpan sebagai hash PBKDF2 dengan garam di setelan, bukan di database, jadi tidak ikut cadangan. Kunci hanya menutup layar: isi layarnya baru dibuat setelah dibuka pertama kali, dan terkunci lagi setelah ditinggal 30 detik (`TENGGANG`).
 - Penyesuaian saldo mengubah saldo, tapi tidak dihitung sebagai pemasukan atau pengeluaran.
 - Impor mengenali catatan dari `sumber_uid`, jadi aman diulang. Catatan yang dihapus hanya ditandai (`dihapus = 1`) supaya tidak muncul lagi saat impor ulang.

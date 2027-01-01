@@ -101,7 +101,7 @@ fun IsiCepat(vm: Vm, b: Buku) {
                     T(listOf(f.nama.ifEmpty { k?.nama ?: tr("Tanpa nama", "No name") }, f.ket).filter { it.isNotEmpty() }.joinToString("  "), teks(15.sp, 500), baris = 1)
                     val kurang = f.jenis != Jenis.Transfer && k == null || f.dompet == null
                     T(
-                        listOfNotNull(k?.nama ?: tr("Pilih kategori", "Choose category").takeIf { f.jenis != Jenis.Transfer }, f.dompet?.let(b::namaDompet) ?: tr("pilih dompet", "choose wallet"), f.tgl.teks(vm.hariIni).takeIf { f.tgl != vm.hariIni }).joinToString(", "),
+                        listOfNotNull(b.namaKategori(f.kategori, f.sub).ifEmpty { null } ?: tr("Pilih kategori", "Choose category").takeIf { f.jenis != Jenis.Transfer }, f.dompet?.let(b::namaDompet) ?: tr("pilih dompet", "choose wallet"), f.tgl.teks(vm.hariIni).takeIf { f.tgl != vm.hariIni }).joinToString(", "),
                         teks(13.sp, warna = if (kurang) W.Minus else W.Redup), baris = 1,
                     )
                 }

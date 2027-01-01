@@ -44,6 +44,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -96,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import id.receh.app.Buku
 import id.receh.app.Isian
 import id.receh.app.Jenis
+import id.receh.app.Kategori
 import id.receh.app.LEMBAR
 import id.receh.app.Langkah
 import id.receh.app.R
@@ -170,7 +174,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                 Pilihan(jenis.map { it.second to (it.first == f.jenis) }, Modifier.weight(1f)) {
                     if (jenis[it].first != f.jenis) {
                         fokus.clearFocus()
-                        ubah(f.copy(jenis = jenis[it].first, kategori = null, ke = null, teman = emptyList()).let { n -> if (n.id == 0L) n.lanjut() else n.copy(langkah = if (n.jenis == Jenis.Transfer) Langkah.Ke else Langkah.Kategori) })
+                        ubah(f.copy(jenis = jenis[it].first, kategori = null, sub = null, ke = null, teman = emptyList()).let { n -> if (n.id == 0L) n.lanjut() else n.copy(langkah = if (n.jenis == Jenis.Transfer) Langkah.Ke else Langkah.Kategori) })
                     }
                 }
             }
@@ -193,7 +197,7 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                     Isi(tr("Ke", "To"), b.namaDompet(f.ke), f.langkah == Langkah.Ke, diminta = diminta == Langkah.Ke) { ke(Langkah.Ke) }
                 } else {
                     val k = b.kategori(f.kategori)
-                    Isi(tr("Kategori", "Category"), k?.nama.orEmpty(), f.langkah == Langkah.Kategori, k?.ikon, diminta == Langkah.Kategori, ekor = {
+                    Isi(tr("Kategori", "Category"), b.namaKategori(f.kategori, f.sub), f.langkah == Langkah.Kategori, k?.ikon, diminta == Langkah.Kategori, ekor = {
                         Ekor(R.drawable.ic_plus, tr("Baru", "New").takeIf { k == null }, tr("Tambah kategori", "Add category")) { fokus.clearFocus(); vm.lembar = Lembar.IsiKategori(f.jenis, null, dariForm = true) }
                     }) { ke(Langkah.Kategori) }
                     Isi(tr("Dompet", "Wallet"), b.namaDompet(f.dompet), f.langkah == Langkah.Dompet, diminta = diminta == Langkah.Dompet, ekor = {
@@ -393,7 +397,14 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
     label = "panel",
 ) { langkah ->
     when (langkah) {
-        Langkah.Kategori -> Kisi(b.kategori.filter { it.jenis == f.jenis && !it.arsip }.map { Triple(it.id, it.nama, it.ikon) }, f.kategori) { lanjut(f.copy(kategori = it)) }
+        Langkah.Kategori -> {
+            val isi = b.kategori.filter { it.jenis == f.jenis && !it.arsip }
+            // yang punya sub menunggu subnya dipilih, tapi sudah bisa disimpan tanpa itu
+            fun pilih(id: Long) = f.pilihKategori(id).let { if (b.subDari(id).isEmpty() || id == f.kategori) lanjut(it) else vm.isian = it.copy(langkah = Langkah.Kategori) }
+            val k = isi.firstOrNull { it.id == f.kategori && b.subDari(it.id).isNotEmpty() }
+            if (k == null) Kisi(isi.map { Triple(it.id, it.nama, it.ikon) }, f.kategori, { b.subDari(it).isNotEmpty() }, ::pilih)
+            else DuaKolom(b, isi, k, f.sub, ::pilih, { lanjut(f.pilihKategori(k.id, it)) }) { vm.lembar = Lembar.IsiSub(k, null, dariForm = true) }
+        }
         Langkah.Dompet -> Kisi(b.dompetAktif.map { Triple(it.id, it.nama, null) }, f.dompet) { lanjut(f.copy(dompet = it, ke = f.ke.takeIf { k -> k != it })) }
         Langkah.Ke -> {
             val lain = b.dompetAktif.filter { it.id != f.dompet }
@@ -405,7 +416,7 @@ private fun Panel(vm: Vm, b: Buku, f: Isian, lanjut: (Isian) -> Unit) = Animated
 }
 
 @Composable
-private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik: (Long) -> Unit) = Column(
+private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, bercabang: (Long) -> Boolean = { false }, klik: (Long) -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp),
 ) {
     // di layar kecil ikon dan hurufnya mengalah, supaya "Transport" tidak patah di tengah kata
@@ -422,9 +433,52 @@ private fun Kisi(isi: List<Triple<Long, String, String?>>, dipilih: Long?, klik:
                 ) {
                     if (ikon != null) GambarKategori(ikon, if (kecil) 22.dp else 26.dp) else Ik(R.drawable.ic_wallet, if (ya) W.DiTerang else W.Tinta, 20.dp)
                     T(nama, teks(huruf, 500, if (ya) W.DiTerang else W.Tinta).copy(lineHeight = sempit(15, 16.dp)), Modifier.weight(1f), 2)
+                    if (bercabang(id)) Ik(R.drawable.ic_caret_right, if (ya) W.DiTerang else W.Redup, 12.dp)
                 }
             }
             repeat(3 - baris.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Kategori di kiri, sub dari yang dipilih di kanan. Menekan kategorinya sekali lagi berarti tanpa sub. */
+@Composable
+private fun DuaKolom(b: Buku, kategori: List<Kategori>, dipilih: Kategori, sub: Long?, klik: (Long) -> Unit, pilihSub: (Long?) -> Unit, baru: () -> Unit) = Row(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
+    val jarak = Arrangement.spacedBy(6.dp)
+    LazyColumn(Modifier.weight(.48f).fillMaxHeight(), rememberLazyListState((kategori.indexOf(dipilih) - 1).coerceAtLeast(0)), verticalArrangement = jarak) {
+        items(kategori, key = { it.id }) { k ->
+            val ya = k.id == dipilih.id
+            val warna = if (ya) W.DiTerang else W.Tinta
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else Color.Transparent)
+                    .clickable(onClickLabel = if (ya) tr("Pakai tanpa sub", "Use without a subcategory") else null, role = Role.RadioButton) { klik(k.id) }.semantics { selected = ya }.padding(horizontal = 9.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                GambarKategori(k.ikon, 26.dp)
+                T(k.nama, teks(sempit(14, 15.dp), 500, warna), Modifier.weight(1f), 1)
+                if (b.subDari(k.id).isNotEmpty()) Ik(R.drawable.ic_caret_right, if (ya) warna else W.Redup, 14.dp)
+            }
+        }
+    }
+    LazyColumn(Modifier.weight(.52f).fillMaxHeight(), verticalArrangement = jarak) {
+        items(b.subDari(dipilih.id), key = { it.id }) { s ->
+            val ya = s.id == sub
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (ya) W.Terang else W.Naik)
+                    .clickable(role = Role.RadioButton) { pilihSub(s.id) }.semantics { selected = ya }.padding(horizontal = 13.dp),
+                Alignment.CenterStart,
+            ) { T(s.nama, teks(sempit(14, 15.dp), 500, if (ya) W.DiTerang else W.Tinta), baris = 1) }
+        }
+        item("bawah") {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                listOf(tr("Tanpa sub", "None") to { pilihSub(null) }, tr("Baru", "New") to baru).forEachIndexed { i, (s, aksi) ->
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = aksi)
+                            .semantics(true) { contentDescription = if (i == 0) tr("Tanpa subkategori", "No subcategory") else tr("Tambah subkategori", "Add subcategory") },
+                        Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+                    ) { if (i == 1) Ik(R.drawable.ic_plus, W.Redup, 15.dp); T(s, teks(sempit(13, 14.dp), 500, W.Redup), baris = 1) }
+                }
+            }
         }
     }
 }

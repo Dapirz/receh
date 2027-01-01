@@ -234,7 +234,11 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             tampil.forEachIndexed { i, k ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Ubah", "Edit"), role = Role.Button) { vm.lembar = Lembar.IsiKategori(l.jenis, k) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     GambarKategori(k.ikon, 30.dp)
-                    T(k.nama, teks(16.sp, 500), Modifier.weight(1f), 1)
+                    val sub = b.subDari(k.id)
+                    Column(Modifier.weight(1f)) {
+                        T(if (sub.isEmpty()) k.nama else "${k.nama} (${sub.size})", teks(16.sp, 500), baris = 1)
+                        if (sub.isNotEmpty()) T(sub.joinToString { it.nama }, teks(13.sp, warna = W.Redup), baris = 1)
+                    }
                     Row {
                         TombolIkon(R.drawable.ic_arrow_up, tr("Naikkan ${k.nama}", "Move ${k.nama} up"), aktif = i > 0) { vm.geserKategori(k, -1) }
                         TombolIkon(R.drawable.ic_arrow_down, tr("Turunkan ${k.nama}", "Move ${k.nama} down"), aktif = i < tampil.lastIndex) { vm.geserKategori(k, 1) }
@@ -261,6 +265,21 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
                 GambarKategori(ikon, 48.dp)
                 Box(Modifier.weight(1f)) { Kotak(nama, tr("Nama kategori", "Category name"), l.lama == null, selesai = { vm.simpanKategori(l.jenis, l.lama, nama, ikon, l.dariForm) }) { nama = it.take(24) } }
             }
+            l.lama?.let { k ->
+                val sub = b.subDari(k.id)
+                Row(
+                    Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(14.dp)).background(W.Dasar).clickable(role = Role.Button) {
+                        // nama atau ikon yang sudah diubah ikut disimpan, supaya tidak hilang
+                        val ke = Lembar.AturSub(k)
+                        if (nama.isBlank() || nama.trim() == k.nama && ikon == k.ikon) vm.lembar = ke else vm.simpanKategori(l.jenis, k, nama, ikon, tujuan = ke)
+                    }.padding(16.dp, 8.dp),
+                    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+                ) {
+                    T(tr("Subkategori", "Subcategories"), teks(15.sp, 500))
+                    T(if (sub.isEmpty()) tr("Belum ada", "None yet") else sub.joinToString { it.nama }, teks(14.sp, warna = W.Redup).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), Modifier.weight(1f), 1)
+                    Ik(R.drawable.ic_caret_right, W.Redup, 16.dp)
+                }
+            }
             // yang bukan emoji diabaikan, dan emoji baru menggantikan yang lama
             Kotak(if (ikon in IKON) "" else ikon, tr("Emoji lain dari keyboard", "Another emoji from the keyboard"), false, selesai = { fokus.clearFocus() }) { ikon = if (it.isEmpty()) "lain" else emojiDari(it) ?: ikon }
             Column(Modifier.padding(top = 14.dp).heightIn(max = 270.dp).clip(RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
@@ -280,6 +299,34 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 if (l.lama != null && b.kategori.count { it.jenis == l.jenis && !it.arsip } > 1) Tombol(if (b.catatan.any { it.kategori == l.lama.id }) tr("Sembunyikan", "Hide") else tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusKategori(l.lama) }
                 Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank()) { vm.simpanKategori(l.jenis, l.lama, nama, ikon, l.dariForm) }
+            }
+        }
+        is Lembar.AturSub -> {
+            val k = b.kategori(l.kategori.id) ?: l.kategori
+            val sub = b.subDari(k.id)
+            Kepala(vm, tr("Sub ${k.nama}", "${k.nama} subcategories"))
+            if (sub.isEmpty()) Penjelasan(tr("Untuk membagi ${k.nama} jadi lebih rinci, misalnya Minuman dan Belanja dapur di Makan. Saat mencatat boleh dikosongkan.", "Splits ${k.nama} into smaller parts, like Drinks and Groceries under Food. It's optional when you add an entry."))
+            sub.forEachIndexed { i, s ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Ubah", "Edit"), role = Role.Button) { vm.lembar = Lembar.IsiSub(k, s) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    T(s.nama, teks(16.sp, 500), Modifier.weight(1f), 1)
+                    Row {
+                        TombolIkon(R.drawable.ic_arrow_up, tr("Naikkan ${s.nama}", "Move ${s.nama} up"), aktif = i > 0) { vm.geserSub(s, -1) }
+                        TombolIkon(R.drawable.ic_arrow_down, tr("Turunkan ${s.nama}", "Move ${s.nama} down"), aktif = i < sub.lastIndex) { vm.geserSub(s, 1) }
+                    }
+                }
+            }
+            TombolPutus(tr("Tambah sub", "Add subcategory")) { vm.lembar = Lembar.IsiSub(k, null) }
+            Tombol(tr("Kembali ke kategori", "Back to categories"), tombol, false, latar = W.Dasar) { vm.lembar = Lembar.AturKategori(k.jenis) }
+        }
+        is Lembar.IsiSub -> {
+            var nama by remember { mutableStateOf(l.lama?.nama.orEmpty()) }
+            val simpan = { vm.simpanSub(l.kategori, l.lama, nama, l.dariForm) }
+            Kepala(vm, if (l.lama == null) tr("Sub baru di ${l.kategori.nama}", "New subcategory in ${l.kategori.nama}") else tr("Ubah sub", "Edit subcategory"))
+            Kotak(nama, tr("Nama sub", "Subcategory name"), l.lama == null, selesai = simpan) { nama = it.take(24) }
+            if (l.lama != null) T(tr("Menghapus sub tidak menghapus catatannya. Catatannya tetap di ${l.kategori.nama}.", "Deleting it keeps the entries. They stay in ${l.kategori.nama}."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 10.dp))
+            Row(tombol, Arrangement.spacedBy(9.dp)) {
+                if (l.lama != null) Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusSub(l.kategori, l.lama) }
+                Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = nama.isNotBlank(), klik = simpan)
             }
         }
         Lembar.CatatCepat -> {

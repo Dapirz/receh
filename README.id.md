@@ -75,6 +75,8 @@ Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? 
 - **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
+- **Subkategori** kalau perlu lebih rinci, misalnya Minuman di Makan. Boleh dikosongkan, dan pembagiannya ada di Statistik.
+- **Perjalanan saldo**: grafik saldo tiap hari, dan bulan mana yang tersisa atau tekor.
 - **Cari dan filter** menurut dompet, kategori, tag, waktu, atau jumlah.
 - **Kalkulator** di form catatan, untuk tambah, kurang, kali, dan bagi.
 - **Foto struk** yang tersimpan bersama catatannya dan ikut ke cadangan.

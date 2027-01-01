@@ -47,6 +47,8 @@ data class Isian(
     val tgl: LocalDate,
     val sen: Long = 0,
     val kategori: Long? = null,
+    /** Boleh kosong, dan hanya berarti bersama [kategori]. Ganti lewat [pilihKategori]. */
+    val sub: Long? = null,
     val dompet: Long? = null,
     val ke: Long? = null,
     val nama: String = "",
@@ -93,6 +95,9 @@ data class Isian(
         },
     )
 
+    /** Kategori lain berarti subnya juga lepas. */
+    fun pilihKategori(id: Long?, s: Long? = null) = copy(kategori = id, sub = s)
+
     fun angka(teks: String): Isian {
         val baru = (sen / 100).toString() + teks
         val n = baru.toLongOrNull() ?: return this
@@ -116,6 +121,7 @@ data class Isian(
     fun pakai(c: Catatan, bisa: (Long) -> Boolean = { true }) = copy(
         nama = c.nama,
         kategori = kategori ?: c.kategori,
+        sub = sub ?: c.sub.takeIf { kategori == null || kategori == c.kategori },
         sen = if (total == 0L) c.sen else sen,
         ke = if (jenis == Jenis.Transfer && dompet == null && ke == null) c.ke?.takeIf(bisa) else ke,
         dompet = dompet ?: c.dompet.takeIf(bisa),
@@ -124,6 +130,7 @@ data class Isian(
     fun catatan() = Catatan(
         id, jenis, tgl, milik, kategori.takeIf { jenis != Jenis.Transfer }, dompet!!,
         ke.takeIf { jenis == Jenis.Transfer }, nama.trim(), ket.trim(), ulang, foto, if (jenis == Jenis.Transfer) emptyList() else tag,
+        sub.takeIf { jenis != Jenis.Transfer && kategori != null },
     )
 
     companion object { const val MAKS = 999_999_999L }
@@ -151,6 +158,8 @@ sealed interface Lembar {
     data class AturKategori(val jenis: Jenis) : Lembar
     /** [dariForm]: kategori barunya langsung dipakai di isian yang sedang terbuka. */
     data class IsiKategori(val jenis: Jenis, val lama: Kategori?, val dariForm: Boolean = false) : Lembar
+    data class AturSub(val kategori: Kategori) : Lembar
+    data class IsiSub(val kategori: Kategori, val lama: Sub?, val dariForm: Boolean = false) : Lembar
     data object AturWarna : Lembar
     data object IsiTeman : Lembar
     data object DaftarTalangan : Lembar
@@ -174,10 +183,15 @@ enum class Jangka(private val id: String, private val en: String) {
     val judul get() = tr(id, en)
 }
 
-/** Yang sedang dibuka di Statistik. */
+const val TANPA_SUB = -1L
+
+/** Yang sedang dibuka di Statistik atau Saldo. */
 sealed interface Rinci {
-    data class Kategori(val id: Long) : Rinci
+    /** [sub] menyaring isinya: null untuk semua, [TANPA_SUB] untuk yang tidak diberi sub. */
+    data class Kategori(val id: Long, val sub: Long? = null) : Rinci
     data class Tag(val nama: String) : Rinci
+    /** Grafik di layar Saldo. Isinya baru dihitung setelah ini terbuka. */
+    data object Saldo : Rinci
 }
 
 class Pesan(val teks: String, val urungkan: (() -> Unit)?)
@@ -216,7 +230,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val b = buku ?: return emptyList()
         return daftarCepat[b.akun.id].orEmpty().map { f ->
             fun ada(id: Long?) = id?.takeIf { x -> b.dompetAktif.any { it.id == x } }
-            f.copy(kategori = b.kategori(f.kategori)?.takeIf { it.jenis == f.jenis && !it.arsip }?.id, dompet = ada(f.dompet), ke = ada(f.ke))
+            val k = b.kategori(f.kategori)?.takeIf { it.jenis == f.jenis && !it.arsip }?.id
+            f.copy(kategori = k, sub = b.sub(f.sub)?.takeIf { it.kategori == k }?.id, dompet = ada(f.dompet), ke = ada(f.ke))
         }
     }
     private var ucapanTerakhir by mutableStateOf(0L to "")
@@ -436,7 +451,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     fun buka(c: Catatan) {
         lembar = null
-        isian = Isian(c.id, c.jenis, c.tgl, c.sen, c.kategori, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto, tag = c.tag)
+        isian = Isian(c.id, c.jenis, c.tgl, c.sen, c.kategori, c.sub, c.dompet, c.ke, c.nama, c.ket, Langkah.Tidak, buku?.aturan(c)?.pola, buku?.aturan(c)?.id, c.foto, tag = c.tag)
     }
 
     fun simpan(lagi: Boolean) {
@@ -765,7 +780,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({ lembar = null; beri(tr("Selamat mencatat lagi", "Welcome back")) }, ulangDulu = asli != null) { akhiriLibur(b.akun, l, hariIni, b.dompetAktif.first().id, asli) }
     }
 
-    fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String, dariForm: Boolean = false) {
+    fun simpanKategori(jenis: Jenis, lama: Kategori?, nama: String, ikon: String, dariForm: Boolean = false, tujuan: Lembar = Lembar.AturKategori(jenis)) {
         val n = nama.trim()
         val b = buku ?: return
         if (n.isEmpty()) return
@@ -773,8 +788,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         if (ada != null && !dariForm) return beri(tr("Kategori $n sudah ada", "$n already exists"))
         var id = 0L
         jalankan({
-            lembar = if (dariForm) null else Lembar.AturKategori(jenis)
-            if (dariForm) isian?.takeIf { it.jenis == jenis }?.copy(kategori = id)?.let { isian = if (it.id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
+            lembar = if (dariForm) null else tujuan
+            if (dariForm) isian?.takeIf { it.jenis == jenis }?.pilihKategori(id)?.let { isian = if (it.id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
         }) {
             // dari form, yang sudah ada langsung dipakai, dan yang tersembunyi ditampilkan lagi
             if (ada != null) { id = ada.id; if (ada.arsip) tampilkanKategori(id) } else id = simpanKategori(b.akun.id, lama?.id ?: 0, jenis, n, ikon)
@@ -789,6 +804,35 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val tampil = semua.filter { it.jenis == k.jenis && !it.arsip }
         val tukar = tampil.getOrNull(tampil.indexOf(k) + arah) ?: return
         jalankan { urutkanKategori(semua.map { if (it == k) tukar.id else if (it == tukar) k.id else it.id }) }
+    }
+
+    fun simpanSub(k: Kategori, lama: Sub?, nama: String, dariForm: Boolean = false) {
+        val n = nama.trim()
+        val b = buku ?: return
+        if (n.isEmpty()) return
+        val ada = b.subDari(k.id).firstOrNull { it.id != lama?.id && it.nama.equals(n, true) }
+        if (ada != null && !dariForm) return beri(tr("$n sudah ada di ${k.nama}", "$n already exists in ${k.nama}"))
+        var id = ada?.id ?: 0L
+        // Urungkan dari penghapusan sebelumnya akan memunculkan nama yang sama dua kali
+        tutupPesan()
+        jalankan({
+            lembar = if (dariForm) null else Lembar.AturSub(k)
+            if (dariForm) isian?.takeIf { it.jenis == k.jenis }?.pilihKategori(k.id, id)?.let { isian = if (it.id == 0L) it.lanjut() else it.copy(langkah = Langkah.Tidak) }
+        }) { if (ada == null) id = simpanSub(b.akun.id, k.id, lama?.id ?: 0, n) }
+    }
+
+    fun hapusSub(k: Kategori, s: Sub) {
+        lateinit var h: Data.SubLama
+        jalankan({
+            lembar = Lembar.AturSub(k)
+            beri(tr("${s.nama} dihapus, catatannya tetap di ${k.nama}", "${s.nama} deleted, its entries stay in ${k.nama}")) { urung { urungkanSub(h) } }
+        }) { h = hapusSub(s.id) }
+    }
+
+    fun geserSub(s: Sub, arah: Int) {
+        val isi = buku!!.subDari(s.kategori)
+        val tukar = isi.getOrNull(isi.indexOf(s) + arah) ?: return
+        jalankan { urutkanSub(isi.map { if (it == s) tukar.id else if (it == tukar) s.id else it.id }) }
     }
 
     fun aturPengingat(jam: java.time.LocalTime?) {

@@ -166,4 +166,9 @@ class UcapanTest {
         assertEquals(listOf("Sarapan=15000", "Parkir=2000"), ringkas("sarapan nasi uduk 15 ribu pakai cash, parkir 2 ribu"))
         assertEquals(listOf("Coffee=18000", "Parking=2000"), ringkas("coffee 18 thousand with cash, parking 2 thousand"))
     }
+
+    @Test fun `sub ikut dari catatan terakhir dengan nama itu`() {
+        val s = Buku(b.akun, b.dompet, b.kategori, listOf(c("Kopi susu", 3).copy(sub = 7), c("Kopi hitam", 3)), emptyList(), emptyList(), sub = listOf(Sub(7, 3, "Minuman")))
+        assertEquals(listOf(7L, null), uraikan("kopi susu 18 ribu, kopi hitam 10 ribu", s, kini).map { it.sub })
+    }
 }

@@ -438,6 +438,46 @@ class DataTest {
         assertEquals("Kopi", d.buku(akun(0)).kategori.first().nama)
     }
 
+    @Test fun aturSubkategori() {
+        val i = akun(0).id
+        fun b() = d.buku(akun(0))
+        val food = b().kategori.first()
+        val minum = d.simpanSub(i, food.id, 0, "Minuman"); val jajan = d.simpanSub(i, food.id, 0, "Jajan")
+        assertEquals(listOf("Minuman", "Jajan"), b().subDari(food.id).map { it.nama })
+        d.simpanSub(i, food.id, minum, "Kopi"); d.urutkanSub(listOf(jajan, minum))
+        assertEquals(listOf(jajan to "Jajan", minum to "Kopi"), b().subDari(food.id).map { it.id to it.nama })
+        assertEquals("akun lain tidak ikut", 0, d.buku(akun(1)).sub.size)
+        val satu = d.simpan(i, c(b(), 100).copy(sub = minum), Pola.Harian, null); val hapus = d.tambah(i, c(b(), 200).copy(sub = minum)); d.hapus(i, hapus); d.tambah(i, c(b(), 300).copy(sub = jajan))
+        assertEquals(minum, d.aturan(i).single().isi.sub)
+        d.catatUlang(kini.plusDays(1)); assertEquals("yang berulang ikut subnya", 2, b().catatan.count { it.sub == minum })
+        val lama = b().catatan
+        val h = d.hapusSub(minum)
+        assertEquals(listOf(jajan), b().sub.map { it.id }); assertEquals("catatannya tetap di kategorinya", lama.map { it.id to food.id }, b().catatan.map { it.id to it.kategori })
+        assertEquals(1, b().catatan.count { it.sub != null }); assertNull(d.aturan(i).single().isi.sub)
+        d.urungkanSub(h)
+        assertEquals(lama, b().catatan); assertEquals(listOf(jajan, minum), b().sub.map { it.id }); assertEquals(minum, d.aturan(i).single().isi.sub)
+        d.hapus(i, hapus, false); assertEquals("yang sudah dihapus juga kembali subnya", minum, b().catatan.first { it.id == hapus }.sub)
+        // mengganti sub di satu catatan bersama polanya ikut ke aturannya
+        d.simpan(i, b().catatan.first { it.id == satu.id }.copy(sub = jajan), Pola.Minggu1, null); assertEquals(jajan, d.aturan(i).single().isi.sub)
+        // kategori yang tidak dipakai hilang bersama subnya
+        val lain = b().kategori[1]; d.simpanSub(i, lain.id, 0, "X"); d.hapusKategori(lain.id); assertNull(b().kategori(lain.id)); assertEquals(2, b().sub.size)
+        d.kosongkanAkun(i); assertEquals(0, b().sub.size)
+        d.simpanSub(i, b().kategori.first().id, 0, "Y"); d.hapusAkun(i); assertEquals(1, d.akun().size)
+    }
+
+    @Test fun naikDariVersiSebelumSub() {
+        fun tanpaSub(db: android.database.sqlite.SQLiteDatabase) { db.execSQL("ALTER TABLE catatan DROP COLUMN sub"); db.execSQL("ALTER TABLE ulang DROP COLUMN sub"); db.execSQL("DROP TABLE sub"); db.version = 8 }
+        val a = d.buku(akun(0)); d.simpan(a.akun.id, c(a, 100), Pola.Harian, null); val asli = d.buku(akun(0)).catatan
+        val f = java.io.File(ctx.cacheDir, "v8.receh"); d.cadangkan(f)
+        android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use(::tanpaSub)
+        tanpaSub(d.writableDatabase); d.close(); d = Data(ctx, "tes.db")
+        assertEquals(asli, d.buku(akun(0)).catatan); assertEquals(1, d.aturan().size)
+        val s = d.simpanSub(a.akun.id, a.kategori.first().id, 0, "Minuman"); d.ubah(a.akun.id, asli.single().copy(sub = s)); assertEquals(s, d.buku(akun(0)).catatan.single().sub)
+        // cadangan dari 0.10.14
+        d.close(); Cadangan.pulihkan(ctx, Cadangan.periksa(ctx, f.inputStream()), "tes.db"); f.delete(); d = Data(ctx, "tes.db")
+        assertEquals(asli, d.buku(akun(0)).catatan); assertEquals(0, d.buku(akun(0)).sub.size)
+    }
+
     @Test fun berulangTercatatSekaliDenganTanggalAsli() {
         val a = d.buku(akun(0)); val i = a.akun.id
         val s = d.simpan(i, c(a, 800_000_00, "Kos").copy(tgl = LocalDate.of(2026, 10, 31)), Pola.Bulan1, null)

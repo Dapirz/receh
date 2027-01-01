@@ -19,6 +19,8 @@ enum class Jenis(val kode: String) {
 data class Akun(val id: Long, val nama: String, val warna: Int)
 data class Dompet(val id: Long, val nama: String, val arsip: Boolean = false)
 data class Kategori(val id: Long, val jenis: Jenis, val nama: String, val ikon: String, val arsip: Boolean = false)
+/** Pembagian di dalam satu kategori, misalnya Minuman di Makan. Selalu boleh dikosongkan. */
+data class Sub(val id: Long, val kategori: Long, val nama: String)
 data class Libur(val id: Long, val mulai: LocalDate, val selesai: LocalDate?)
 data class Tempel(val id: Long, val teks: String)
 
@@ -36,6 +38,8 @@ data class Catatan(
     val ulang: Long? = null,
     val foto: Long? = null,
     val tag: List<String> = emptyList(),
+    /** Selalu milik [kategori]. */
+    val sub: Long? = null,
 )
 
 /**
@@ -62,8 +66,11 @@ class Buku(
     val talangan: List<Talangan> = emptyList(),
     /** Tag yang ditambah atau diurutkan sendiri. Semuanya ada di [semuaTag]. */
     val daftarTag: List<String> = emptyList(),
+    val sub: List<Sub> = emptyList(),
 ) {
     private val kat = kategori.associateBy { it.id }
+    private val subPer = sub.groupBy { it.kategori }
+    private val subId = sub.associateBy { it.id }
     private val dom = dompet.associateBy { it.id }
     private val perBulan = catatan.groupBy { YearMonth.from(it.tgl) }
 
@@ -78,14 +85,18 @@ class Buku(
     /** Semua tag yang pernah dipakai beserta catatannya, dari yang terakhir dipakai. */
     val tag: Map<String, List<Catatan>> by lazy { catatan.flatMap { c -> c.tag.map { it to c } }.groupBy({ it.first }, { it.second }) }
 
-    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan, daftarTag) else this
+    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan, daftarTag, sub) else this
     fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }
     fun kategori(id: Long?) = id?.let { kat[it] }
+    fun sub(id: Long?) = id?.let { subId[it] }
+    fun subDari(kategori: Long?) = kategori?.let { subPer[it] }.orEmpty()
+    /** "Makan", atau "Makan / Minuman" kalau ada subnya. */
+    fun namaKategori(kategori: Long?, sub: Long?) = listOfNotNull(kategori(kategori)?.nama, sub(sub)?.nama).joinToString(" / ")
     fun namaDompet(id: Long?) = id?.let { dom[it]?.nama }.orEmpty()
     fun bulan(b: YearMonth) = perBulan[b].orEmpty()
     fun judul(c: Catatan) = c.nama.ifBlank { if (c.jenis == Jenis.Transfer) "Transfer" else kategori(c.kategori)?.nama.orEmpty() }
     fun tempat(c: Catatan) =
-        if (c.jenis == Jenis.Transfer) tr("${namaDompet(c.dompet)} ke ${namaDompet(c.ke)}", "${namaDompet(c.dompet)} to ${namaDompet(c.ke)}") else kategori(c.kategori)?.nama.orEmpty()
+        if (c.jenis == Jenis.Transfer) tr("${namaDompet(c.dompet)} ke ${namaDompet(c.ke)}", "${namaDompet(c.dompet)} to ${namaDompet(c.ke)}") else namaKategori(c.kategori, c.sub)
 
     fun sedangLibur(tgl: LocalDate, hariIni: LocalDate) =
         libur.any { tgl >= it.mulai && tgl <= (it.selesai ?: hariIni) }
@@ -121,6 +132,57 @@ fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Tal
     for (t in talangan) { tambah(t.dompet, -t.sen); if (t.lunas != null) tambah(t.lunasKe, t.sen) }
     return s
 }
+
+/** Jumlah uang di semua dompet pada akhir tiap hari, dari [mulai] sampai hari ini. */
+class SaldoHarian(val mulai: LocalDate, val sen: LongArray) {
+    fun tgl(i: Int): LocalDate = mulai.plusDays(i.toLong())
+
+    /**
+     * Hari mana saja dari [n] hari terakhir yang digambar. Yang panjang diringkas menjadi [kotak] bagian, dan
+     * tiap bagian menyumbang titik tertinggi dan terendahnya, supaya puncak dan dasarnya tidak hilang.
+     */
+    fun titik(n: Int, kotak: Int): List<Int> {
+        val awal = (sen.size - n).coerceAtLeast(0)
+        val akhir = sen.lastIndex
+        val banyak = sen.size - awal
+        if (banyak <= kotak * 2) return (awal..akhir).toList()
+        return (0 until kotak).flatMap { k ->
+            val bagian = awal + (banyak.toLong() * k / kotak).toInt() until awal + (banyak.toLong() * (k + 1) / kotak).toInt()
+            listOf(bagian.minBy { sen[it] }, bagian.maxBy { sen[it] })
+        }.plus(listOf(awal, akhir)).distinct().sorted()
+    }
+}
+
+/** Baru dihitung saat grafiknya dibuka. Null kalau belum ada apa-apa. Hari terakhirnya selalu sama dengan jumlah [Buku.saldo]. */
+fun saldoHarian(b: Buku, hariIni: LocalDate): SaldoHarian? {
+    val mulai = (b.catatan.map { it.tgl } + b.talangan.map { it.tgl }).minOrNull()?.let { minOf(it, hariIni) } ?: return null
+    val sen = LongArray((mulai.until(hariIni, java.time.temporal.ChronoUnit.DAYS) + 1).toInt())
+    // tanggal yang belum datang, misalnya karena jam HP pernah salah, sudah ikut di saldo sekarang
+    fun tambah(t: LocalDate, n: Long) { sen[mulai.until(minOf(t, hariIni), java.time.temporal.ChronoUnit.DAYS).toInt()] += n }
+    for (c in b.catatan) when (c.jenis) {
+        Jenis.Masuk, Jenis.Sesuai -> tambah(c.tgl, c.sen)
+        Jenis.Keluar -> tambah(c.tgl, -c.sen)
+        Jenis.Transfer -> Unit
+    }
+    for (t in b.talangan) { tambah(t.tgl, -t.sen); t.lunas?.let { tambah(maxOf(it, mulai), t.sen) } }
+    for (i in 1..sen.lastIndex) sen[i] += sen[i - 1]
+    return SaldoHarian(mulai, sen)
+}
+
+/** Pemasukan dikurangi pengeluaran tiap bulan, dari bulan ini ke belakang, paling banyak [n] bulan. */
+fun sisaBulanan(b: Buku, hariIni: LocalDate, n: Int): List<Pair<YearMonth, Long>> {
+    val awal = YearMonth.from(b.pertama ?: return emptyList())
+    return generateSequence(YearMonth.from(hariIni)) { it.minusMonths(1) }.takeWhile { it >= awal }.take(n).map { m -> m to b.bulan(m).let { it.jumlah(Jenis.Masuk) - it.jumlah(Jenis.Keluar) } }.toList()
+}
+
+/** Satu baris pembagian kategori. [sub] null: catatan yang tidak diberi sub. */
+data class BagianSub(val sub: Sub?, val n: Int, val jumlah: Long)
+
+/** Dari yang terbesar, dan yang tanpa sub paling bawah. [isi] sudah dari satu kategori. */
+fun perSub(b: Buku, isi: List<Catatan>): List<BagianSub> =
+    isi.groupBy { b.sub(it.sub) }.map { (s, c) -> BagianSub(s, c.size, c.sumOf { it.sen }) }.sortedWith(compareBy<BagianSub> { it.sub == null }.thenByDescending { it.jumlah })
+
+fun persen(sen: Long, dari: Long) = if (dari == 0L) 0 else ((sen * 100 + dari / 2) / dari).toInt()
 
 fun List<Catatan>.jumlah(j: Jenis) = sumOf { if (it.jenis == j) it.sen else 0L }
 

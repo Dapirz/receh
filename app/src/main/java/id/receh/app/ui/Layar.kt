@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -72,21 +74,26 @@ private fun isiRentang(vm: Vm, b: Buku, jenis: Jenis, kategori: Long? = null): L
     return remember(b, dari, sampai, jenis, kategori) { b.catatan.filter { it.jenis == jenis && it.sen > 0 && it.tgl in dari..sampai && (kategori == null || it.kategori == kategori) } }
 }
 
+/** Rincian datang dari kanan, dan keluar ke arah yang sama. */
+private fun masukRincian(ya: Boolean): ContentTransform {
+    val arah = if (ya) 1 else -1
+    return fadeIn(tween(200, 40)) + slideInHorizontally(tween(320, easing = Halus)) { arah * it / 8 } togetherWith fadeOut(tween(90)) + slideOutHorizontally(tween(320, easing = Halus)) { -arah * it / 16 }
+}
+
 @Composable
 fun Statistik(vm: Vm, b: Buku) {
     // posisi gulir daftar tetap ada saat kembali dari rincian
     val daftar = rememberLazyListState()
     AnimatedContent(
         vm.rincian,
-        transitionSpec = {
-            val arah = if (targetState != null) 1 else -1
-            fadeIn(tween(200, 40)) + slideInHorizontally(tween(320, easing = Halus)) { arah * it / 8 } togetherWith fadeOut(tween(90)) + slideOutHorizontally(tween(320, easing = Halus)) { -arah * it / 16 }
-        },
+        transitionSpec = { masukRincian(targetState != null) },
         label = "rincian",
+        // memilih sub hanya menyaring isinya, bukan pindah layar
+        contentKey = { if (it is Rinci.Kategori) it.id else it },
     ) { r ->
         val k = (r as? Rinci.Kategori)?.let { b.kategori(it.id) }
         val tag = (r as? Rinci.Tag)?.nama?.takeIf { it in b.tag }
-        if (k != null) Rincian(vm, b, k) else if (tag != null) RincianTag(vm, b, tag) else RingkasanStatistik(vm, b, daftar)
+        if (k != null) Rincian(vm, b, k, r.sub) else if (tag != null) RincianTag(vm, b, tag) else RingkasanStatistik(vm, b, daftar)
     }
 }
 
@@ -94,8 +101,10 @@ fun Statistik(vm: Vm, b: Buku) {
 internal data class Kelompok(val kategori: Kategori, val n: Int, val jumlah: Long, val pita: List<Pair<Int, Float>>)
 
 internal fun kelompokkan(b: Buku, isi: List<Catatan>) = isi.groupBy { it.kategori }.mapNotNull { (k, c) ->
-    b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }) }
+    b.kategori(k)?.let { Kelompok(it, c.size, c.sumOf { it.sen }, pita(c)) }
 }.sortedByDescending { it.jumlah }
+
+private fun pita(c: List<Catatan>) = c.groupBy { lembarUntuk(it.sen) }.toSortedMap().map { (w, a) -> w to a.sumOf { it.sen }.toFloat() }
 
 /** Lembaran mana untuk jumlah sebesar apa. */
 @Composable
@@ -181,12 +190,12 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
 }
 
 @Composable
-private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?) {
+private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? = null) {
     if (vm.jangka == Jangka.Bebas) return
     val setahun = vm.jangka == Jangka.Tahun
-    val isi = remember(b, vm.bulan, jenis, kategori, setahun) {
+    val isi = remember(b, vm.bulan, jenis, kategori, sub, setahun) {
         val bulan = if (setahun) (1..12).map { YearMonth.of(vm.bulan.year, it) } else (5 downTo 0).map { vm.bulan.minusMonths(it.toLong()) }
-        bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) }.sumOf { it.sen } }
+        bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) && it.milikSub(sub) }.sumOf { it.sen } }
     }
     val maks = isi.maxOf { it.second }.coerceAtLeast(1)
     T(if (setahun) tr("Ketuk bulannya untuk melihat isinya", "Tap a month to see what's in it") else tr("dalam ribuan rupiah", "in thousands of rupiah"), teks(13.sp, warna = W.Redup))
@@ -212,10 +221,41 @@ private fun TombolTanggal(label: String, tgl: LocalDate, vm: Vm, m: Modifier, kl
     m.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(W.Naik).clickable(role = Role.Button, onClick = klik).padding(14.dp, 8.dp),
 ) { T(label, teks(13.sp, warna = W.Redup)); T(tgl.teks(vm.hariIni), teks(15.sp, 600), baris = 1) }
 
+private fun Catatan.milikSub(s: Long?) = s == null || (sub ?: TANPA_SUB) == s
+
+/** Satu sub dengan bagiannya dari [total]. Warna batangnya sama artinya dengan di halaman depan Statistik. */
 @Composable
-private fun Rincian(vm: Vm, b: Buku, k: Kategori) {
+private fun BarisSub(nama: String, isi: List<Catatan>, total: Long, dipilih: Boolean, jelas: Boolean, klik: () -> Unit) {
+    val jumlah = isi.sumOf { it.sen }
+    val pita = remember(isi) { pita(isi) }
+    val lebar by animateFloatAsState((jumlah.toFloat() / total.coerceAtLeast(1)).coerceIn(.02f, 1f), tween(420, easing = Halus), label = "lebar")
+    val terang by animateFloatAsState(if (jelas) 1f else .4f, tween(260, easing = Halus), label = "terang")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton, onClick = klik).semantics { selected = dipilih }.padding(vertical = 8.dp),
+        Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                T(nama, teks(15.sp, if (dipilih) 700 else 500), Modifier.weight(1f, false), 1)
+                T("${persen(jumlah, total)}%", teks(13.sp, warna = W.Redup), baris = 1)
+            }
+            T(rp(jumlah), angka(15.sp), baris = 1)
+        }
+        Row(Modifier.fillMaxWidth(lebar).height(14.dp).graphicsLayer { alpha = terang }, Arrangement.spacedBy(2.dp)) {
+            pita.forEach { (w, a) -> Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f)) }
+        }
+    }
+}
+
+@Composable
+private fun Rincian(vm: Vm, b: Buku, k: Kategori, pilihan: Long?) {
     BackHandler { vm.rincian = null }
-    val isi = isiRentang(vm, b, k.jenis, k.id)
+    val semua = isiRentang(vm, b, k.jenis, k.id)
+    // kategori tanpa sub tampil seperti biasa
+    val bagian = remember(b, semua) { if (b.subDari(k.id).isEmpty()) emptyList() else perSub(b, semua) }
+    // sub yang dipilih bisa saja tidak ada isinya di bulan lain
+    val sub = pilihan?.takeIf { p -> bagian.any { (it.sub?.id ?: TANPA_SUB) == p } }
+    val isi = remember(semua, sub) { semua.filter { it.milikSub(sub) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -224,10 +264,19 @@ private fun Rincian(vm: Vm, b: Buku, k: Kategori) {
             }
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 GambarKategori(k.ikon, 48.dp)
-                Column { T(k.nama, teks(17.sp, 600)); Besar(isi.sumOf { it.sen }, ukuran = 34) }
+                Column { T(if (sub == TANPA_SUB) tr("${k.nama}, tanpa sub", "${k.nama}, no subcategory") else b.namaKategori(k.id, sub), teks(17.sp, 600)); Besar(isi.sumOf { it.sen }, ukuran = 34) }
             }
             Spacer(Modifier.height(18.dp))
-            Bulanan(vm, b, k.jenis, k.id)
+            Bulanan(vm, b, k.jenis, k.id, sub)
+            if (bagian.isNotEmpty()) Column(Modifier.padding(top = 20.dp)) {
+                val total = semua.sumOf { it.sen }
+                fun buka(s: Long?) { vm.rincian = Rinci.Kategori(k.id, s) }
+                BarisSub(tr("Semua", "All"), semua, total, sub == null, sub == null) { buka(null) }
+                bagian.forEach { g ->
+                    val id = g.sub?.id ?: TANPA_SUB
+                    BarisSub(g.sub?.nama ?: tr("Tanpa sub", "No subcategory"), semua.filter { it.milikSub(id) }, total, sub == id, sub == null || sub == id) { buka(if (sub == id) null else id) }
+                }
+            }
             if (isi.isEmpty()) Kosong(tr("Tidak ada ${vm.sebutWaktu()}", "Nothing ${vm.sebutWaktu()}"), Modifier.padding(top = 20.dp))
         }
         isi.groupBy { it.tgl }.forEach { (tgl, c) ->
@@ -238,11 +287,23 @@ private fun Rincian(vm: Vm, b: Buku, k: Kategori) {
 }
 
 @Composable
-fun Saldo(vm: Vm, b: Buku) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
+fun Saldo(vm: Vm, b: Buku) {
+    val daftar = rememberLazyListState()
+    AnimatedContent(vm.rincian == Rinci.Saldo, transitionSpec = { masukRincian(targetState) }, label = "saldo") { grafik ->
+        if (grafik) GrafikSaldo(vm, b) else DaftarDompet(vm, b, daftar)
+    }
+}
+
+@Composable
+private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Modifier.fillMaxSize(), daftar, contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
     val total = b.saldo.values.sum()
     val sesuai = b.catatan.filter { it.jenis == Jenis.Sesuai }
     item {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(tr("Saldo", "Balance"), teks(18.sp, 600)); TombolAkun(vm, b) }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            T(tr("Saldo", "Balance"), teks(18.sp, 600), Modifier.weight(1f), 1)
+            TombolIkon(R.drawable.ic_trend_up, tr("Perjalanan saldo", "Balance trend")) { vm.rincian = Rinci.Saldo }
+            TombolAkun(vm, b)
+        }
         Besar(total, Modifier.padding(top = 14.dp), warna = if (total < 0) W.Minus else W.Tinta)
         T(tr("uang ${b.akun.nama} sekarang", "in ${b.akun.nama} now"), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
         b.dompetAktif.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {
