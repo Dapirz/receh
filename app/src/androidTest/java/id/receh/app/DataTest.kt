@@ -150,6 +150,53 @@ class DataTest {
         d.kosongkanAkun(a); assertEquals(0, buku().talangan.size)
     }
 
+    @Test fun titipanDipakaiDiubahDanDiurungkan() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        fun buku() = d.buku(akun(0))
+        fun t(orang: String, j: JenisTitip, sen: Long, dompet: Long? = cash) = Titipan(0, orang, j, "", sen, kini, dompet)
+        val masuk = d.simpanTitipan(a, t("Andi", JenisTitip.Masuk, 100_000_00))
+        assertEquals(100_000_00L, buku().saldo[cash]); assertEquals("bukan pemasukan", 0, buku().catatan.size); assertEquals(1, d.jumlahHariIni(a, kini))
+        // belanja 150 ribu: 20 ribu milik sendiri, 130 ribu untuk Andi, jadi kurang 30 ribu
+        val g = buku().bagi(listOf(BagianTeman("andi", 130_000_00)), "Beras", kini, cash)
+        val s = d.simpanTalangan(a, null, c(b, 20_000_00), null, g.talangan, null, g.titip)
+        assertEquals(-50_000_00L, buku().saldo[cash]); assertEquals(0L, buku().sisaTitip("Andi")); assertEquals(30_000_00L, buku().belumBayar.single().single().sen)
+        assertThrows("sudah terpakai", IllegalStateException::class.java) { d.hapusTitipan(a, masuk) }
+        assertThrows(IllegalStateException::class.java) { d.ubahNominalTitipan(a, masuk, 99_999_99) }
+        assertThrows(IllegalStateException::class.java) { d.simpanTitipan(a, t("Andi", JenisTitip.Kembali, 1)) }
+        assertEquals("yang gagal tidak mengubah apa pun", 2, buku().titipan.size); assertEquals(-50_000_00L, buku().saldo[cash])
+        d.urungkanTalangan(a, null, s.first, s.second, null, s.third)
+        assertEquals(100_000_00L, buku().saldo[cash]); assertEquals(100_000_00L, buku().sisaTitip("Andi")); assertEquals(0, buku().talangan.size); assertEquals(0, buku().catatan.size)
+        // dikembalikan, lalu nominalnya diperbaiki
+        val balik = d.simpanTitipan(a, t("ANDI", JenisTitip.Kembali, 40_000_00)); assertEquals(60_000_00L, buku().sisaTitip("Andi")); assertEquals(60_000_00L, buku().saldo[cash])
+        d.ubahNominalTitipan(a, balik, 100_000_00); assertEquals(0L, buku().saldo[cash]); d.hapusTitipan(a, balik); d.hapusTitipan(a, masuk); assertEquals(0, buku().titipan.size)
+        d.hapusTitipan(a, masuk, false); assertEquals(100_000_00L, buku().totalTitip)
+        // pemasukan yang ternyata titipan: saldonya tetap
+        val lama = c(b, 70_000_00, "Dari Budi", Jenis.Masuk).let { it.copy(id = d.tambah(a, it)) }
+        val ganti = d.simpanTitipan(a, t("Budi", JenisTitip.Masuk, 70_000_00), lama.id)
+        assertEquals(170_000_00L, buku().saldo[cash]); assertEquals(0, buku().catatan.size); d.urungkanTitipan(a, ganti, lama.id); assertEquals(lama, buku().catatan.single()); assertEquals(0L, buku().sisaTitip("Budi"))
+        d.simpanTitipan(a, t("Cici", JenisTitip.Masuk, 5_000_00, null)); assertEquals("sudah terhitung", 170_000_00L, buku().saldo[cash]); assertEquals(5_000_00L, buku().sisaTitip("Cici"))
+    }
+
+    @Test fun titipanIkutDompetCadanganDanVersiLama() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        fun buku() = d.buku(akun(0))
+        d.tambahDompet(a, "GoPay"); val gopay = buku().dompet.last().id
+        val id = d.simpanTitipan(a, Titipan(0, "Andi", JenisTitip.Masuk, "", 50_000_00, kini, gopay))
+        assertThrows("masih dipakai titipan", SQLiteConstraintException::class.java) { d.hapusDompet(gopay) }
+        val g = d.gabungkanDompet(gopay, cash); assertEquals(50_000_00L, buku().saldo[cash]); d.urungkanGabung(g); assertEquals(50_000_00L, buku().saldo[gopay])
+        // titipan saja sudah data yang harus aman
+        val f = java.io.File(ctx.cacheDir, "uji-titip.db"); d.cadangkan(f); val isi = Cadangan.periksa(ctx, f.inputStream()); assertEquals(false, isi.kosong)
+        d.hapusTitipan(a, id); d.hapusDompet(gopay); assertEquals(1, buku().dompet.size)
+        d.close(); Cadangan.pulihkan(ctx, isi, "tes.db"); d = Data(ctx, "tes.db"); assertEquals(50_000_00L, buku().sisaTitip("Andi"))
+        // cadangan dari versi 9, yang belum mengenal titipan
+        d.tambah(a, c(b, 100)); d.cadangkan(f); val catatan = buku().catatan
+        android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TABLE titipan"); it.version = 9 }
+        val lama = Cadangan.periksa(ctx, f.inputStream()); d.close(); Cadangan.pulihkan(ctx, lama, "tes.db"); d = Data(ctx, "tes.db"); f.delete()
+        assertEquals(catatan, buku().catatan); assertEquals(0, buku().titipan.size)
+        d.simpanTitipan(a, Titipan(0, "Andi", JenisTitip.Masuk, "", 50_000_00, kini, cash)); assertEquals(50_000_00L, buku().totalTitip)
+        d.kosongkanAkun(a); assertEquals(0, buku().titipan.size)
+    }
+
     @Test fun tagDisimpanDigabungDanDiurungkan() {
         val a = d.buku(akun(0)); val i = a.akun.id; val lain = akun(1)
         fun tag() = d.buku(akun(0)).catatan.sortedBy { it.id }.map { it.tag }

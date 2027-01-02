@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import id.receh.app.Buku
 import id.receh.app.Isian
 import id.receh.app.Jenis
+import id.receh.app.JenisTitip
 import id.receh.app.Kategori
 import id.receh.app.LEMBAR
 import id.receh.app.Langkah
@@ -205,13 +206,20 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                             fokus.clearFocus()
                             if (f.total > 0) vm.lembar = Lembar.IsiTeman else vm.kabari(tr("Isi dulu jumlah yang kamu bayar", "Enter the amount you paid first"))
                         }
+                        // uang orang lain yang cuma dititipkan bukan pemasukan
+                        if (f.jenis == Jenis.Masuk && f.cepat == null && f.pola == null) Ekor(R.drawable.ic_users, tr("Titipan", "Held").takeIf { b.namaDompet(f.dompet).length <= 12 }, tr("Ini uang titipan", "This is someone else's money"), false) {
+                            fokus.clearFocus(); vm.lembar = Lembar.IsiTitipan(JenisTitip.Masuk)
+                        }
                     }) { ke(Langkah.Dompet) }
                     if (f.teman.isNotEmpty()) Row(
                         Modifier.fillMaxWidth().height(48.dp).garisBawah(W.Garis, 1.5.dp).clickable(role = Role.Button) { fokus.clearFocus(); vm.lembar = Lembar.IsiTeman },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        T(tr("Talangan", "Lent"), teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
-                        val siapa = "${f.teman.joinToString { it.orang }} ${rp(f.total - f.milik)}"
+                        val titip = f.teman.sumOf { minOf(it.sen, b.sisaTitip(it.orang)) }
+                        T(if (titip > 0) tr("Teman", "Friends") else tr("Talangan", "Lent"), teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
+                        val bagian = f.total - f.milik
+                        val asal = if (titip == 0L) "" else if (titip == bagian) tr(" dari titipan", " from deposit") else tr(" (${rp(titip)} dari titipan)", " (${rp(titip)} from deposit)")
+                        val siapa = "${f.teman.joinToString { it.orang }} ${rp(bagian)}$asal"
                         T(
                             if (f.milik < 0) tr("Bagian teman melebihi jumlahnya", "Friends' share is more than the total") else tr("$siapa, bagianmu ${rp(f.milik)}", "$siapa, your share ${rp(f.milik)}"),
                             teks(sempit(14, 15.dp), warna = if (f.milik < 0) W.Minus else W.Tinta), Modifier.weight(1f), 2,

@@ -67,6 +67,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         versi7(db)
         versi8(db)
         versi9(db)
+        versi10(db)
         buatAkun(db, tr("Akun 1", "Account 1"), WARNA_AKUN[0])
     }
 
@@ -93,7 +94,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     }
 
     private fun buangIsi(db: SQLiteDatabase, id: String) =
-        listOf("tag", "talangan", "catatan", "ulang", "sub", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
+        listOf("tag", "titipan", "talangan", "catatan", "ulang", "sub", "kategori", "dompet", "libur", "tempel").forEach { db.delete(it, "akun = ?", arrayOf(id)) }
 
     private fun buangAkun(db: SQLiteDatabase, id: String) {
         buangIsi(db, id)
@@ -114,13 +115,21 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         }
         if (lama < 3) versi3(db)
         if (lama < 4) versi4(db)
-        // lebih dulu, karena membuang akun juga membuang talangan, tag, dan subnya
+        // lebih dulu, karena membuang akun juga membuang talangan, titipan, tag, dan subnya
         if (lama < 6) versi6(db)
         if (lama < 8) versi8(db)
         if (lama < 9) versi9(db)
+        if (lama < 10) versi10(db)
         if (lama < 5) versi5(db)
         if (lama < 7) versi7(db)
     }
+
+    /** Uang orang lain yang dipegang. dompet kosong: sudah terhitung di saldo sebelum dicatat. */
+    private fun versi10(db: SQLiteDatabase) = db.execSQL(
+        """CREATE TABLE IF NOT EXISTS titipan(id INTEGER PRIMARY KEY AUTOINCREMENT, akun INTEGER NOT NULL REFERENCES akun(id), orang TEXT NOT NULL,
+            jenis TEXT NOT NULL CHECK(jenis IN ('in', 'out', 'back')), ket TEXT NOT NULL, sen INTEGER NOT NULL CHECK(sen > 0), tgl TEXT NOT NULL,
+            dompet INTEGER REFERENCES dompet(id), dihapus INTEGER NOT NULL DEFAULT 0, CHECK(dompet IS NOT NULL OR jenis = 'in'))""",
+    )
 
     /** Subkategori. Catatan tetap menyimpan kategorinya, jadi yang tanpa sub tidak berubah sama sekali. */
     private fun versi9(db: SQLiteDatabase) {
@@ -184,7 +193,37 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
             talangan = talangan(akun.id),
             daftarTag = daftarTag(akun.id),
             sub = baca("SELECT id, kategori, nama FROM sub WHERE akun = ? ORDER BY urut, id", id) { Sub(getLong(0), getLong(1), getString(2)) },
+            titipan = titipan(akun.id),
         )
+    }
+
+    private fun titipan(akun: Long) = baca("SELECT id, orang, jenis, ket, sen, tgl, dompet FROM titipan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", "$akun") {
+        Titipan(getLong(0), getString(1), JenisTitip.dari(getString(2)), getString(3), getLong(4), LocalDate.parse(getString(5)), angka(6))
+    }
+
+    private fun tambahTitipan(akun: Long, t: Titipan): Long = writableDatabase.insertOrThrow(
+        "titipan", null, nilai("akun" to akun, "orang" to t.orang, "jenis" to t.jenis.kode, "ket" to t.ket, "sen" to t.sen, "tgl" to t.tgl.toString(), "dompet" to t.dompet),
+    )
+
+    /** Yang terpakai tidak boleh melebihi yang dititipkan. Dipanggil di dalam transaksi, jadi perubahannya batal kalau gagal. */
+    private fun cekTitipan(akun: Long) = check(titipan(akun).groupBy { it.orang.lowercase() }.values.all { o -> o.sumOf { it.arah } >= 0 })
+
+    /** [ganti]: pemasukan yang ternyata uang titipan, jadi catatannya dihapus. */
+    fun simpanTitipan(akun: Long, t: Titipan, ganti: Long? = null): Long {
+        var id = 0L
+        writableDatabase.transaksi { if (ganti != null) hapus(akun, ganti); id = tambahTitipan(akun, t); cekTitipan(akun) }
+        return id
+    }
+
+    fun urungkanTitipan(akun: Long, id: Long, ganti: Long?) = writableDatabase.transaksi { buangTitipan(id, true); if (ganti != null) hapus(akun, ganti, false); cekTitipan(akun) }
+
+    private fun buangTitipan(id: Long, ya: Boolean) = check(writableDatabase.update("titipan", nilai("dihapus" to if (ya) 1 else 0), "id = ?", arrayOf("$id")) == 1)
+    fun hapusTitipan(akun: Long, id: Long, ya: Boolean = true) = writableDatabase.transaksi { buangTitipan(id, ya); cekTitipan(akun) }
+
+    fun ubahNominalTitipan(akun: Long, id: Long, sen: Long) = writableDatabase.transaksi {
+        require(sen > 0)
+        check(update("titipan", nilai("sen" to sen), "id = ? AND dihapus = 0", arrayOf("$id")) == 1)
+        cekTitipan(akun)
     }
 
     private fun talangan(akun: Long) = baca("SELECT id, orang, ket, sen, tgl, dompet, lunas, lunas_ke FROM talangan WHERE akun = ? AND dihapus = 0 ORDER BY tgl DESC, id DESC", "$akun") {
@@ -204,22 +243,27 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     /**
      * Simpan bagian sendiri [c] bersama bagian teman [isi]. [c] null kalau semuanya untuk teman; catatan [lama] yang
      * sedang diedit lalu dihapus. [ganti]: talangan yang akhirnya menjadi pengeluaran sendiri, seluruhnya atau sebagian.
+     * [titip]: yang dipotong dari titipan temannya. Hasilnya catatan, id talangan, dan id titipannya.
      */
-    fun simpanTalangan(akun: Long, lama: Catatan?, c: Catatan?, foto: ByteArray?, isi: List<Talangan>, ganti: Talangan?): Pair<Catatan?, List<Long>> {
+    fun simpanTalangan(akun: Long, lama: Catatan?, c: Catatan?, foto: ByteArray?, isi: List<Talangan>, ganti: Talangan?, titip: List<Titipan> = emptyList()): Triple<Catatan?, List<Long>, List<Long>> {
         var s: Catatan? = null
         var id = emptyList<Long>()
+        var idTitip = emptyList<Long>()
         writableDatabase.transaksi {
             if (c != null) s = this@Data.simpan(akun, c, null, foto) else if (lama != null) hapus(akun, lama.id)
             id = isi.map { tambahTalangan(akun, it) }
+            idTitip = titip.map { tambahTitipan(akun, it) }
+            if (titip.isNotEmpty()) cekTitipan(akun)
             // yang diambil alih hanya sebagian: sisanya tetap ditagih
             if (ganti != null) { if (c != null && c.sen < ganti.sen) ubahTalangan(ganti.copy(sen = ganti.sen - c.sen)) else hapusTalangan(ganti.id) }
         }
-        return s to id
+        return Triple(s, id, idTitip)
     }
 
-    fun urungkanTalangan(akun: Long, lama: Catatan?, s: Catatan?, id: List<Long>, ganti: Talangan?) = writableDatabase.transaksi {
+    fun urungkanTalangan(akun: Long, lama: Catatan?, s: Catatan?, id: List<Long>, ganti: Talangan?, titip: List<Long> = emptyList()) = writableDatabase.transaksi {
         if (lama != null) { ubah(akun, lama); hapus(akun, lama.id, false) } else if (s != null) hapus(akun, s.id)
         id.forEach { hapusTalangan(it) }
+        titip.forEach { buangTitipan(it, true) }
         if (ganti != null) { hapusTalangan(ganti.id, false); ubahTalangan(ganti) }
     }
 
@@ -476,7 +520,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
                         Triple(t, "dompet", id("SELECT id FROM $t WHERE dompet = ?1 AND ke IS NOT ?2", *s)),
                         Triple(t, "ke", id("SELECT id FROM $t WHERE ke = ?1 AND dompet <> ?2", *s)),
                     )
-                } + listOf("dompet", "lunas_ke").map { Triple("talangan", it, id("SELECT id FROM talangan WHERE $it = ?", "$dari")) },
+                } + listOf("dompet", "lunas_ke").map { Triple("talangan", it, id("SELECT id FROM talangan WHERE $it = ?", "$dari")) } + Triple("titipan", "dompet", id("SELECT id FROM titipan WHERE dompet = ?", "$dari")),
             )
             update("catatan", nilai("dihapus" to 1), "id IN (${g.transfer.joinToString()})", null)
             update("ulang", nilai("aktif" to 0), "id IN (${g.aturan.joinToString()})", null)
@@ -503,8 +547,9 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     fun hapusDompet(id: Long) = writableDatabase.transaksi {
         fun ada(syarat: String) = baca("SELECT count(*) FROM catatan WHERE (dompet = ?1 OR ke = ?1) AND $syarat", "$id") { getInt(0) }.first() > 0
         delete("talangan", "dihapus = 1 AND (dompet = ? OR lunas_ke = ?)", arrayOf("$id", "$id"))
-        val talangan = baca("SELECT count(*) FROM talangan WHERE dompet = ?1 OR lunas_ke = ?1", "$id") { getInt(0) }.first() > 0
-        if (!talangan && ada("dihapus = 1 AND sumber_uid IS NOT NULL") && !ada("dihapus = 0") && aturan().none { it.isi.dompet == id || it.isi.ke == id }) {
+        delete("titipan", "dihapus = 1 AND dompet = ?", arrayOf("$id"))
+        val dipakai = baca("SELECT (SELECT count(*) FROM talangan WHERE dompet = ?1 OR lunas_ke = ?1) + (SELECT count(*) FROM titipan WHERE dompet = ?1)", "$id") { getInt(0) }.first() > 0
+        if (!dipakai && ada("dihapus = 1 AND sumber_uid IS NOT NULL") && !ada("dihapus = 0") && aturan().none { it.isi.dompet == id || it.isi.ke == id }) {
             update("dompet", nilai("arsip" to 2, "nama" to "#hapus$id"), "id = ?", arrayOf("$id"))
             return@transaksi
         }
@@ -560,11 +605,11 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     fun urutkanKategori(id: List<Long>) = writableDatabase.transaksi { id.forEachIndexed { u, k -> update("kategori", nilai("urut" to u), "id = ?", arrayOf("$k")) } }
 
     fun sedangLibur(akun: Long) = baca("SELECT count(*) FROM libur WHERE selesai IS NULL AND akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$akun") { getInt(0) }.first() > 0
-    /** Untuk pengingat harian. Hari yang isinya cuma talangan juga sudah tercatat, sama seperti di [hariKosong]. */
+    /** Untuk pengingat harian. Hari yang isinya cuma talangan atau titipan juga sudah tercatat, sama seperti di [hariKosong]. */
     fun jumlahHariIni(akun: Long, tgl: LocalDate): Int {
         fun hitung(tabel: String, syarat: String) =
             baca("SELECT count(*) FROM $tabel WHERE dihapus = 0 $syarat AND tgl = ? AND akun = coalesce((SELECT id FROM akun WHERE id = ?), (SELECT min(id) FROM akun))", "$tgl", "$akun") { getInt(0) }.first()
-        return hitung("catatan", "AND jenis <> 'adj'").takeIf { it > 0 } ?: hitung("talangan", "")
+        return hitung("catatan", "AND jenis <> 'adj'").takeIf { it > 0 } ?: (hitung("talangan", "") + hitung("titipan", ""))
     }
 
     /** Masukkan data lama ke [akun]. Yang uid-nya sudah ada dilewati, jadi aman diulang. Gagal di tengah berarti tidak ada yang masuk. */
@@ -650,7 +695,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         readableDatabase.rawQuery(sql, arg).use { c -> buildList(c.count) { while (c.moveToNext()) add(c.baris()) } }
 
     companion object {
-        const val VERSI = 9
+        const val VERSI = 10
         const val MAKS_AKUN = 5
 
         /** Dipegang selama file databasenya diganti, atau dipakai lewat koneksi selain milik layar. */

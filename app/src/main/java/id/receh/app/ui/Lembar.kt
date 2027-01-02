@@ -118,8 +118,8 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             val n = catatan(vm.akun.firstOrNull { it.first.id == l.akun.id }?.second ?: 0)
             Kepala(vm, if (l.kosongkan) tr("Kosongkan $nama?", "Clear $nama?") else tr("Hapus $nama?", "Delete $nama?"))
             T(
-                if (l.kosongkan) tr("$n di akun ini, berikut saldo, talangan, foto, catatan berulang, dan memonya, akan hilang dan tidak bisa dikembalikan.", "$n in this account, along with balances, money owed to you, photos, recurring entries and pinned notes, will be gone for good.")
-                else tr("$n, berikut dompet, talangan, kategori, dan fotonya, akan hilang dan tidak bisa dikembalikan.", "$n, along with the wallets, money owed to you, categories and photos, will be gone for good."),
+                if (l.kosongkan) tr("$n di akun ini, berikut saldo, talangan, titipan, foto, catatan berulang, dan memonya, akan hilang dan tidak bisa dikembalikan.", "$n in this account, along with balances, money owed to you, photos, recurring entries and pinned notes, will be gone for good.")
+                else tr("$n, berikut dompet, talangan, titipan, kategori, dan fotonya, akan hilang dan tidak bisa dikembalikan.", "$n, along with the wallets, money owed to you, categories and photos, will be gone for good."),
                 teks(tebal = 500, warna = W.Minus),
             )
             Spacer(Modifier.height(6.dp))
@@ -168,7 +168,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
             Kotak(isi, tr("Misalnya GoPay", "For example: GoPay"), l.lama == null, selesai = { vm.simpanDompet(l.lama, isi) }) { isi = it.take(20) }
             Row(tombol, Arrangement.spacedBy(9.dp)) {
                 // dompet yang sudah punya catatan tidak bisa dihapus supaya riwayatnya utuh
-                if (l.lama != null && b.dompet.any { it.id != l.lama.id && !it.arsip } && (b.catatan + b.ulang.map { it.isi }).none { it.dompet == l.lama.id || it.ke == l.lama.id } && b.talangan.none { it.dompet == l.lama.id || it.lunasKe == l.lama.id }) Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
+                if (l.lama != null && b.dompet.any { it.id != l.lama.id && !it.arsip } && (b.catatan + b.ulang.map { it.isi }).none { it.dompet == l.lama.id || it.ke == l.lama.id } && b.talangan.none { it.dompet == l.lama.id || it.lunasKe == l.lama.id } && b.titipan.none { it.dompet == l.lama.id }) Tombol(tr("Hapus", "Delete"), utama = false, latar = W.Dasar) { vm.hapusDompet(l.lama) }
                 Tombol(tr("Simpan", "Save"), Modifier.weight(1f), aktif = isi.isNotBlank()) { vm.simpanDompet(l.lama, isi) }
             }
             if (l.lama != null) {
@@ -396,6 +396,17 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
         Lembar.DaftarTalangan -> { Kepala(vm, if (b.belumBayar.isEmpty()) tr("Talangan teman", "Lent to friends") else tr("Belum dibayar teman", "Owed to you")); IsiDaftarTalangan(vm, b) }
         is Lembar.BayarTalangan -> { Kepala(vm, tr("Talangan ${l.orang}", "${l.orang} owes you")); IsiBayarTalangan(vm, b, l.orang) }
         is Lembar.SatuTalangan -> { Kepala(vm, "${l.talangan.orang}, ${rp(l.talangan.sen)}"); IsiSatuTalangan(vm, b, l.talangan) }
+        Lembar.DaftarTitipan -> { Kepala(vm, tr("Uang titipan", "Held for others")); IsiDaftarTitipan(vm, b) }
+        is Lembar.OrangTitipan -> { Kepala(vm, tr("Titipan ${l.orang}", "${l.orang}'s deposit")); IsiOrangTitipan(vm, b, l.orang) }
+        is Lembar.IsiTitipan -> {
+            Kepala(vm, when (l.jenis) {
+                JenisTitip.Masuk -> if (l.orang.isEmpty()) tr("Terima titipan", "Receive a deposit") else tr("Tambah titipan ${l.orang}", "Add to ${l.orang}'s deposit")
+                JenisTitip.Beli -> tr("Belanja untuk ${l.orang}", "Buy for ${l.orang}")
+                JenisTitip.Kembali -> tr("Kembalikan ke ${l.orang}", "Return to ${l.orang}")
+            })
+            IsiTitipan(vm, b, l.jenis, l.orang)
+        }
+        is Lembar.SatuTitipan -> { Kepala(vm, "${l.titipan.orang}, ${rp(l.titipan.sen)}"); IsiSatuTitipan(vm, b, l.titipan) }
         Lembar.AkhiriLibur -> {
             var isi by remember { mutableStateOf("") }
             val d = b.dompetAktif.first()

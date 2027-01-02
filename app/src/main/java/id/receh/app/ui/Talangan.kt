@@ -36,7 +36,7 @@ fun KartuTalangan(vm: Vm, b: Buku) {
 }
 
 /** Kolom rupiah hanya menyimpan angka bulat. Kalau tidak diubah, sen-nya tetap utuh. */
-private fun keSen(isi: String, penuh: Long): Long = isi.toLongOrNull()?.let { if (it == penuh / 100) penuh else it * 100 } ?: 0
+internal fun keSen(isi: String, penuh: Long): Long = isi.toLongOrNull()?.let { if (it == penuh / 100) penuh else it * 100 } ?: 0
 
 @Composable
 fun IsiTeman(vm: Vm, b: Buku) {
@@ -55,7 +55,8 @@ fun IsiTeman(vm: Vm, b: Buku) {
     T(tr("Kamu bayar ${rp(f.total)}. Bagian teman tidak dihitung sebagai pengeluaranmu.", "You paid ${rp(f.total)}. A friend's share doesn't count as your spending."), teks(warna = W.Redup))
     f.teman.forEach { t ->
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).garisBawah(), verticalAlignment = Alignment.CenterVertically) {
-            T(t.orang, teks(15.sp, 500), Modifier.weight(1f), 1); T(rp(t.sen), angka(), baris = 1)
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) { T(t.orang, teks(15.sp, 500), baris = 1); KetTitip(b, t.orang, t.sen, 0.dp) }
+            T(rp(t.sen), angka(), baris = 1)
             TombolIkon(R.drawable.ic_x, tr("Hapus ${t.orang}", "Remove ${t.orang}")) { vm.isian = f.copy(teman = f.teman - t) }
         }
     }
@@ -64,13 +65,15 @@ fun IsiTeman(vm: Vm, b: Buku) {
     if (f.milik <= 0L) return T(if (f.milik < 0) tr("Bagian teman melebihi jumlahnya. Hapus salah satu, atau ubah jumlahnya.", "Friends' share is more than the total. Remove one, or change the amount.") else tr("Semuanya untuk teman, jadi tidak ada yang masuk pengeluaranmu.", "All of it is for friends, so nothing goes into your spending."), teks(warna = if (f.milik < 0) W.Minus else W.Redup), Modifier.padding(top = 14.dp))
     Kotak(orang, tr("Nama teman", "Friend's name"), false) { orang = it.take(30) }
     // hanya nama yang pernah dicatat
-    val kenal = remember(b, f.teman) { b.talangan.map { it.orang }.distinctBy { it.lowercase() }.filter { n -> f.teman.none { it.orang.equals(n, true) } }.take(6) }
+    val kenal = remember(b, f.teman) { (b.titipan.map { it.orang } + b.talangan.map { it.orang }).distinctBy { it.lowercase() }.filter { n -> f.teman.none { it.orang.equals(n, true) } }.take(6) }
     if (kenal.isNotEmpty()) FlowRow(Modifier.padding(top = 9.dp), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) { kenal.forEach { n -> Cip(n, n.equals(orang.trim(), true)) { orang = n } } }
     KotakUang(uang, tr("Bagiannya", "Their share"), ::tambah, false) { uang = it }
     FlowRow(Modifier.padding(top = 9.dp), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
         (2..4).forEach { n -> (f.total / 100 / n).takeIf { it in 1..f.milik / 100 }?.let { r -> Cip(tr("Bagi $n", "Split $n ways"), uang == "$r") { uang = "$r" } } }
         Cip(tr("Semuanya", "All of it"), sen == f.milik) { uang = "${f.milik / 100}" }
     }
+    // kalau namanya sudah ada di atas, jumlahnya akan digabung
+    if (sen <= f.milik) KetTitip(b, orang, sen + (f.teman.firstOrNull { it.orang.equals(orang.trim(), true) }?.sen ?: 0), 8.dp)
     if (sen > f.milik) T(tr("Paling banyak ${rp(f.milik)}", "At most ${rp(f.milik)}"), teks(13.sp, warna = W.Minus), Modifier.padding(top = 8.dp))
     if (sen == f.milik && f.adaFoto) fotoHilang()
     Tombol(tr("Tambah", "Add"), tombol, aktif = bisa) { tambah() }

@@ -42,6 +42,12 @@ Kamu bayar makan 75 ribu untuk bertiga. Tekan ikon dua orang, isi Andi dan Budi,
 
 Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau nominalnya salah catat, tekan utangnya lalu ganti angkanya. Kalau akhirnya kamu traktir, jadikan saja pengeluaranmu.
 
+## Uang titipan
+
+Teman atau keluarga suka menitip uang, lalu minta dibelikan sesuatu? Catat sebagai titipan, dari layar Saldo atau dari form pemasukan. Uangnya ikut di saldo dompet tapi bukan pemasukanmu, dan layar Saldo menunjukkan berapa yang milikmu dan berapa yang titipan.
+
+Waktu kamu membelikan sesuatu, uangnya dipotong dari titipan dan tidak dihitung sebagai pengeluaranmu. Begitu juga kalau namanya kamu masukkan lewat **Teman** saat belanja bareng. Kalau titipannya kurang, sisanya dicatat sebagai talangan. Sisa uangnya juga bisa dikembalikan.
+
 ## Habis berapa liburan kemarin?
 
 Tiket kereta, makan malam, dan oleh-oleh masuk ke tiga kategori yang berbeda. Tekan ikon tag di baris Catatan, beri tag yang sama, lalu Statistik menjumlahkannya. Tag bisa diganti nama, digabung, dan diurutkan di **Lainnya > Atur tag**.

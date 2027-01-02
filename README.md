@@ -42,6 +42,12 @@ You pay 75,000 for three people. Tap the people icon, add Andi and Budi, and onl
 
 If a friend pays part of it, the rest stays on the list. If you entered the wrong amount, tap it and change the number. If it turns out to be your treat, make it your own expense.
 
+## Holding money for others
+
+Friends or family leave money with you and ask you to buy things? Record it as a deposit, from the Balance screen or from the income form. It's part of your wallet balance but not your income, and the Balance screen shows how much is yours and how much is theirs.
+
+When you buy something for them, it comes out of their deposit and doesn't count as your spending. This also happens when you add them under **Friends** on a shared purchase. If the deposit isn't enough, the rest is recorded as money they owe you. You can also return what's left.
+
 ## What did that trip cost?
 
 A train ticket, dinner and souvenirs land in three different categories. Tap the tag icon in the Note row, give them all the same tag, and Stats adds them up. You can rename, merge and reorder tags under **More > Manage tags**.

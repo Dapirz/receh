@@ -19,8 +19,8 @@ android {
         applicationId = "id.receh.app"
         minSdk = 31
         targetSdk = 37
-        versionCode = 42
-        versionName = "0.11.5"
+        versionCode = 43
+        versionName = "0.12.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

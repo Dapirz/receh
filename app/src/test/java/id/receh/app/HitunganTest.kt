@@ -352,6 +352,35 @@ class HitunganTest {
         assertEquals("bagian teman melebihi jumlahnya", false, f.copy(sen = 10_000_00).siap)
     }
 
+    private fun titip(id: Long, orang: String, j: JenisTitip, rupiah: Long, tgl: LocalDate = kini, dompet: Long? = 1) = Titipan(id, orang, j, "", rupiah * 100, tgl, dompet)
+    private fun bukuTitipan(isi: List<Catatan>, t: List<Titipan>) = Buku(Akun(1, "A", 0), listOf(cash, simpan), emptyList(), isi, emptyList(), emptyList(), titipan = t)
+
+    @Test fun `titipan ikut di saldo tapi bukan pemasukan atau pengeluaran`() {
+        val t = listOf(titip(5, "andi", JenisTitip.Kembali, 10_000, dompet = 2), titip(4, "Andi", JenisTitip.Beli, 30_000), titip(3, "Budi", JenisTitip.Masuk, 50_000, dompet = null), titip(2, "Andi", JenisTitip.Masuk, 100_000, kini.minusDays(3)))
+        val b = bukuTitipan(listOf(c(Jenis.Masuk, 200_000)), t)
+        assertEquals(270_000_00L, b.saldo[1]); assertEquals(-10_000_00L, b.saldo[2])
+        assertEquals(60_000_00L, b.sisaTitip(" ANDI ")); assertEquals("sudah terhitung di saldo", 50_000_00L, b.sisaTitip("Budi")); assertEquals(0L, b.sisaTitip("Cici"))
+        assertEquals(110_000_00L, b.totalTitip); assertEquals(200_000_00L, b.bulan(YearMonth.from(kini)).jumlah(Jenis.Masuk))
+        assertEquals("titipannya tidak hilang saat disaring", b.totalTitip, b.saring(Saring(dompet = setOf(2))).totalTitip)
+        val h = saldoHarian(b, kini)!!; assertEquals(kini.minusDays(3), h.mulai); assertEquals(100_000_00L, h.sen.first()); assertEquals(b.saldo.values.sum(), h.sen.last())
+        // yang tidak mengubah saldo juga tidak memanjangkan grafiknya
+        assertEquals(null, saldoHarian(bukuTitipan(emptyList(), listOf(titip(1, "Budi", JenisTitip.Masuk, 5, dompet = null))), kini))
+    }
+
+    @Test fun `bagian teman dipotong dari titipan dulu, kurangnya jadi talangan`() {
+        val b = bukuTitipan(emptyList(), listOf(titip(1, "Andi", JenisTitip.Masuk, 50_000)))
+        val cukup = b.bagi(listOf(BagianTeman("andi", 50_000_00), BagianTeman("Budi", 20_000_00)), "Beras", kini, 2)
+        assertEquals(listOf(Titipan(0, "andi", JenisTitip.Beli, "Beras", 50_000_00, kini, 2)), cukup.titip); assertEquals(listOf("Budi" to 20_000_00L), cukup.talangan.map { it.orang to it.sen })
+        val kurang = b.bagi(listOf(BagianTeman("Andi", 70_000_00)), "Beras", kini, 2)
+        assertEquals(50_000_00L, kurang.titip.single().sen); assertEquals(20_000_00L, kurang.talangan.single().sen)
+    }
+
+    @Test fun `csv memuat titipan dengan dompet asal dan tujuannya`() {
+        val baris = keCsv(bukuTitipan(emptyList(), listOf(titip(2, "Andi", JenisTitip.Beli, 30_000), titip(1, "Andi", JenisTitip.Masuk, 100_000, kini.minusDays(1), 2)))).trim().lines()
+        assertEquals("2026-12-25;Titipan masuk;\"\";\"\";\"Simpanan\";\"Andi\";\"\";100000;\"\";\"\"", baris[1])
+        assertEquals("2026-12-26;Belanja titipan;\"\";\"Cash\";\"\";\"Andi\";\"\";30000;\"\";\"\"", baris[2])
+    }
+
     @Test fun `csv memuat talangan di kedua tanggalnya`() {
         val baris = keCsv(bukuTalangan(listOf(c(Jenis.Keluar, 30_000, "Makan")), listOf(utang(1, "Andi", 20_000, kini.minusDays(2), kini.plusDays(1))))).trim().lines()
         assertEquals(4, baris.size)

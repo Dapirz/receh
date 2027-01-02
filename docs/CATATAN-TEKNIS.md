@@ -22,7 +22,7 @@
 | `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
 | `ui/` | Layar, form, lembar bawah, tema |
 | `ui/Kunci.kt` | Layar kunci, lembar atur PIN, dan sidik jari atau wajah |
-| `ui/Tag.kt`, `ui/Talangan.kt` | Lembar dan rincian tag, dan talangan teman |
+| `ui/Tag.kt`, `ui/Talangan.kt`, `ui/Titipan.kt` | Lembar dan rincian tag, talangan teman, dan uang titipan |
 | `ui/Kaca.kt` | Menu bawah dan tombol tambah, dengan atau tanpa efek kaca |
 | `ui/Grafik.kt` | Perjalanan saldo: grafik saldo harian dan sisa tiap bulan, dibuka dari layar Saldo |
 | `ui/Hitung.kt` | Layar kalkulator di atas form. Terbuka selama `Isian.kalkulator` terisi |
@@ -32,6 +32,7 @@
 
 - Saran catatan hanya dari yang pernah dicatat di akun itu. Tidak ada saran bawaan.
 - Talangan teman ada di tabel `talangan`, terpisah dari `catatan`. Mengurangi saldo dompet yang membayar, dan menambah saldo dompet penerima (`lunas_ke`) saat dibayar, tapi tidak dihitung sebagai pengeluaran atau pemasukan. Bayar sebagian memecah barisnya jadi dua.
+- Uang titipan ada di tabel `titipan`: diterima (`in`), dibelanjakan (`out`), dan dikembalikan (`back`). Ikut di saldo dompetnya, tapi bukan pemasukan atau pengeluaran. `dompet` kosong berarti uangnya sudah terhitung di saldo sebelum dicatat. Bagian teman yang punya titipan dipotong dari situ dulu lewat `Buku.bagi`, dan kurangnya jadi talangan. Sisa per orang tidak boleh minus, dijaga oleh `cekTitipan` di `Data`.
 - Tag disimpan di kolom `tag` pada `catatan` dan `ulang`, namanya dipisah baris baru. Tabel `tag` hanya menyimpan urutan dan tag yang belum dipakai, jadi daftar lengkapnya selalu dari `semuaTag()`. Transfer tidak punya tag.
 - Subkategori ada di tabel `sub`, dan catatannya menunjuk lewat kolom `sub` pada `catatan` dan `ulang`. Kolom `kategori` tetap terisi kategori utamanya, jadi hitungan per kategori tidak perlu tahu soal sub. `sub` harus selalu milik `kategori` yang sama: di form, ganti keduanya lewat `Isian.pilihKategori`. Menghapus sub hanya mengosongkan kolom itu, dan bisa diurungkan.
 - `saldoHarian` baru dihitung setelah Perjalanan saldo dibuka (`Rinci.Saldo`), jangan ditaruh di `Buku`. Hari terakhirnya harus sama dengan jumlah `Buku.saldo`, dijaga oleh tes. Grafik yang panjang diringkas oleh `titik` tanpa membuang puncak dan dasarnya.

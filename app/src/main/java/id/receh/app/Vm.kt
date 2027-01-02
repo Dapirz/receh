@@ -171,6 +171,11 @@ sealed interface Lembar {
     data class AturTag(val nama: String?, val kelola: Boolean) : Lembar
     data class BayarTalangan(val orang: String) : Lembar
     data class SatuTalangan(val talangan: Talangan) : Lembar
+    data object DaftarTitipan : Lembar
+    data class OrangTitipan(val orang: String) : Lembar
+    /** [orang] kosong: namanya diisi di lembarnya. */
+    data class IsiTitipan(val jenis: JenisTitip, val orang: String = "") : Lembar
+    data class SatuTitipan(val titipan: Titipan) : Lembar
     data object CatatCepat : Lembar
     data object MulaiImpor : Lembar
     data class SelesaiImpor(val hasil: HasilImpor) : Lembar
@@ -504,18 +509,71 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val c = f.catatan().takeIf { it.sen > 0 }?.copy(ulang = lama?.ulang)
         val ganti = f.dariTalangan?.let { id -> b.talangan.firstOrNull { it.id == id } ?: return sudahTiada() }
         val untuk = f.nama.trim().ifEmpty { f.ket.trim() }.ifEmpty { b.kategori(f.kategori)?.nama.orEmpty() }
-        val isi = f.teman.map { Talangan(0, it.orang, untuk, it.sen, f.tgl, f.dompet!!) }
-        lateinit var s: Pair<Catatan?, List<Long>>
+        val bagi = b.bagi(f.teman, untuk, f.tgl, f.dompet!!)
+        lateinit var s: Triple<Catatan?, List<Long>, List<Long>>
         jalankan({
             if (lama != null) CatatOtomatis.tutup(getApplication(), lama.id)
             if (lagi) isian = Isian(tgl = f.tgl) else tutupIsian(c)
-            val minus = (buku?.saldo?.get(f.dompet!!) ?: 0) < 0
+            val minus = (buku?.saldo?.get(f.dompet) ?: 0) < 0
             beri(
                 if (minus) tr("${b.namaDompet(f.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(f.dompet)} is now negative, check Balance")
-                else if (isi.isEmpty()) tr("Jadi pengeluaranmu ${rp(f.total)}", "Now your expense: ${rp(f.total)}")
-                else tr("Tersimpan, ${isi.joinToString { "${it.orang} ${rp(it.sen)}" }} belum bayar", "Saved, ${isi.joinToString { "${it.orang} ${rp(it.sen)}" }} to be paid back"),
-            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti) } }
-        }) { s = simpanTalangan(a, lama, c, f.fotoBaru, isi, ganti) }
+                else if (f.teman.isEmpty()) tr("Jadi pengeluaranmu ${rp(f.total)}", "Now your expense: ${rp(f.total)}")
+                else pesanBagi(bagi),
+            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti, s.third) } }
+        }) { s = simpanTalangan(a, lama, c, f.fotoBaru, bagi.talangan, ganti, bagi.titip) }
+    }
+
+    /** Setelah disimpan, jadi sisa titipannya sudah yang baru. */
+    private fun pesanBagi(g: Bagi): String {
+        val utang = g.talangan.joinToString { "${it.orang} ${rp(it.sen)}" }
+        val titip = g.titip.joinToString { "${it.orang} ${rp(buku!!.sisaTitip(it.orang))}" }
+        return listOfNotNull(
+            tr("Tersimpan", "Saved"), tr("sisa titipan $titip", "deposit left: $titip").takeIf { g.titip.isNotEmpty() }, tr("$utang belum bayar", "$utang to be paid back").takeIf { g.talangan.isNotEmpty() },
+        ).joinToString()
+    }
+
+    /** Terima, belanjakan, atau kembalikan titipan. Dari form, tanggalnya ikut form, dan pemasukan yang sedang diubah diganti menjadi titipan. */
+    fun simpanTitipan(jenis: JenisTitip, nama: String, sen: Long, ket: String, dompet: Long?) {
+        if (lembar !is Lembar.IsiTitipan) return // lihat bayarTalangan
+        val b = buku ?: return
+        val a = b.akun.id
+        val f = isian
+        val ganti = f?.id?.takeIf { it != 0L }
+        if (ganti != null && b.catatan.none { it.id == ganti }) return sudahTiada()
+        // ejaan namanya ikut yang sudah ada
+        val orang = nama.trim().let { n -> b.titipPer[n.lowercase()]?.first()?.orang ?: n }
+        val tgl = f?.tgl ?: hariIni
+        fun selesai() { if (f != null) tutupIsian(null); lembar = if (f == null) Lembar.OrangTitipan(orang) else null }
+        fun minus() = dompet?.takeIf { jenis != JenisTitip.Masuk && (buku!!.saldo[it] ?: 0) < 0 }?.let { tr("${b.namaDompet(it)} jadi minus, cek menu Saldo", "${b.namaDompet(it)} is now negative, check Balance") }
+        if (jenis == JenisTitip.Beli) {
+            val bagi = b.bagi(listOf(BagianTeman(orang, sen)), ket.trim(), tgl, dompet!!)
+            lateinit var s: Triple<Catatan?, List<Long>, List<Long>>
+            return jalankan({ selesai(); beri(minus() ?: pesanBagi(bagi)) { urung { urungkanTalangan(a, null, null, s.second, null, s.third) } } }) { s = simpanTalangan(a, null, null, null, bagi.talangan, null, bagi.titip) }
+        }
+        var id = 0L
+        jalankan({
+            if (ganti != null) CatatOtomatis.tutup(getApplication(), ganti)
+            selesai()
+            beri(minus() ?: rp(buku!!.sisaTitip(orang)).let { tr("Titipan $orang sekarang $it", "$orang's deposit is now $it") }) { urung { urungkanTitipan(a, id, ganti) } }
+        }) { id = simpanTitipan(a, Titipan(0, orang, jenis, ket.trim(), sen, tgl, dompet), ganti) }
+    }
+
+    fun ubahNominalTitipan(t: Titipan, sen: Long) {
+        if (lembar !is Lembar.SatuTitipan) return // lihat bayarTalangan
+        val a = buku?.akun?.id ?: return
+        jalankan({
+            lembar = Lembar.OrangTitipan(t.orang)
+            val sisa = rp(buku!!.sisaTitip(t.orang))
+            beri(tr("Titipan ${t.orang} sekarang $sisa", "${t.orang}'s deposit is now $sisa")) { urung { ubahNominalTitipan(a, t.id, t.sen) } }
+        }) { ubahNominalTitipan(a, t.id, sen) }
+    }
+
+    fun hapusTitipan(t: Titipan) {
+        val a = buku?.akun?.id ?: return
+        jalankan({
+            lembar = if (t.orang.lowercase() in buku!!.titipPer) Lembar.OrangTitipan(t.orang) else null
+            beri(tr("Terhapus ${rp(t.sen)}", "Deleted ${rp(t.sen)}")) { urung { hapusTitipan(a, t.id, false) } }
+        }) { hapusTitipan(a, t.id) }
     }
 
     fun bayarTalangan(orang: String, sen: Long, ke: Long) {

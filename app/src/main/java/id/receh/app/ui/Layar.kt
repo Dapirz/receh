@@ -312,6 +312,7 @@ private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Mo
         }
         Besar(total, Modifier.padding(top = 14.dp), warna = if (total < 0) W.Minus else W.Tinta)
         T(tr("uang ${b.akun.nama} sekarang", "in ${b.akun.nama} now"), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
+        if (b.totalTitip > 0) T(tr("${rp(total - b.totalTitip)} uangmu, ${rp(b.totalTitip)} titipan", "${rp(total - b.totalTitip)} yours, ${rp(b.totalTitip)} held for others"), teks(tebal = 500), Modifier.padding(top = 4.dp))
         b.dompetAktif.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {
             Column(Modifier.padding(top = 18.dp).fillMaxWidth().background(W.Naik, RoundedCornerShape(18.dp)).padding(18.dp, 16.dp)) {
                 T(tr("${it.nama} minus", "${it.nama} is negative"), teks(15.sp, 600, W.Minus))
@@ -337,7 +338,9 @@ private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Mo
     item("bawah") {
       Column(Modifier.animateItem()) {
         if (b.talangan.isNotEmpty()) KartuTalangan(vm, b)
+        if (b.titipan.isNotEmpty()) KartuTitipan(vm, b)
         TombolPutus(tr("Tambah dompet", "Add wallet")) { vm.lembar = Lembar.IsiDompet(null) }
+        if (b.titipan.isEmpty()) TombolPutus(tr("Catat uang titipan", "Record money held for someone")) { vm.lembar = Lembar.IsiTitipan(JenisTitip.Masuk) }
         if (b.dompetSembunyi.isNotEmpty()) {
             Judul(tr("Disembunyikan", "Hidden"))
             T(tr("Tekan untuk memunculkannya lagi. Riwayatnya tetap ada.", "Tap to bring it back. Its history stays."), teks(warna = W.Redup), Modifier.padding(top = 2.dp, bottom = 4.dp))

@@ -27,7 +27,7 @@ object Cadangan {
                     throw GagalBaca(tr("Cadangan ini tidak lengkap, ada akun tanpa dompet.", "This backup is incomplete, an account has no wallet."))
                 val ada = if (db.version >= 2) "WHERE dihapus = 0 AND" else "WHERE"
                 fun ada(tabel: String, syarat: String) = db.punyaTabel(tabel) && satu("SELECT count(*) FROM $tabel WHERE $syarat") != "0"
-                val kosong = satu("SELECT count(*) FROM catatan $ada 1") == "0" && !ada("talangan", "dihapus = 0") && !ada("ulang", "aktif = 1") && !ada("tempel", "1")
+                val kosong = satu("SELECT count(*) FROM catatan $ada 1") == "0" && !ada("talangan", "dihapus = 0") && !ada("titipan", "dihapus = 0") && !ada("ulang", "aktif = 1") && !ada("tempel", "1")
                 return IsiCadangan(f, satu("SELECT count(*) FROM catatan $ada jenis <> 'adj'").toInt(), satu("SELECT group_concat(nama, ', ') FROM akun"), satu("SELECT max(tgl) FROM catatan $ada 1"), kosong)
             }
         } catch (e: Exception) {

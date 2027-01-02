@@ -155,18 +155,22 @@ fun keCsv(b: Buku): String = buildString {
     // teks yang diawali tanda rumus diberi petik supaya Excel tidak menjalankannya
     fun s(t: String) = (if (t.isNotEmpty() && t[0] in "=+-@\t\r") "'$t" else t).let { "\"" + it.replace("\"", "\"\"") + "\"" }
     fun jumlah(sen: Long) = BigDecimal.valueOf(sen, 2).let { if (sen % 100 == 0L) it.setScale(0) else it }.toPlainString().replace('.', ',')
-    // talangan ditulis di tanggalnya, dan sekali lagi di tanggal dibayarnya, supaya saldonya bisa dihitung ulang
-    val talangan = b.talangan.flatMap { t ->
+    // talangan ditulis di tanggalnya, dan sekali lagi di tanggal dibayarnya, supaya saldonya bisa dihitung ulang. Titipan cukup sekali, di tanggalnya
+    val lain = b.talangan.flatMap { t ->
         listOfNotNull(
             t.tgl to listOf(t.tgl.toString(), tr("Talangan", "Lent"), s(""), s(b.namaDompet(t.dompet)), s(""), s(t.orang), s(t.ket), jumlah(t.sen), s(""), s("")),
             t.lunas?.let { l -> l to listOf(l.toString(), tr("Talangan dibayar", "Paid back"), s(""), s(""), s(b.namaDompet(t.lunasKe)), s(t.orang), s(t.ket), jumlah(t.sen), s(""), s("")) },
         )
-    }.sortedBy { it.first }.toMutableList()
-    fun tulisTalangan(sampai: LocalDate?) { while (talangan.isNotEmpty() && (sampai == null || talangan[0].first < sampai)) append(talangan.removeAt(0).second.joinToString(";")).append("\r\n") }
+    }.plus(b.titipan.map { t ->
+        val jenis = when (t.jenis) { JenisTitip.Masuk -> tr("Titipan masuk", "Deposit received"); JenisTitip.Beli -> tr("Belanja titipan", "Spent from deposit"); JenisTitip.Kembali -> tr("Titipan kembali", "Deposit returned") }
+        val (dari, ke) = b.namaDompet(t.dompet).let { if (t.jenis == JenisTitip.Masuk) "" to it else it to "" }
+        t.tgl to listOf(t.tgl.toString(), jenis, s(""), s(dari), s(ke), s(t.orang), s(t.ket), jumlah(t.sen), s(""), s(""))
+    }).sortedBy { it.first }.toMutableList()
+    fun tulisLain(sampai: LocalDate?) { while (lain.isNotEmpty() && (sampai == null || lain[0].first < sampai)) append(lain.removeAt(0).second.joinToString(";")).append("\r\n") }
     for (c in b.catatan.asReversed()) {
-        tulisTalangan(c.tgl)
+        tulisLain(c.tgl)
         val jenis = when (c.jenis) { Jenis.Keluar -> tr("Keluar", "Expense"); Jenis.Masuk -> tr("Masuk", "Income"); Jenis.Transfer -> "Transfer"; Jenis.Sesuai -> tr("Penyesuaian", "Adjustment") }
         append(listOf(c.tgl.toString(), jenis, s(b.kategori(c.kategori)?.nama.orEmpty()), s(b.namaDompet(c.dompet)), s(b.namaDompet(c.ke)), s(c.nama), s(c.ket), jumlah(c.sen), s(c.tag.joinToString(", ")), s(b.sub(c.sub)?.nama.orEmpty())).joinToString(";")).append("\r\n")
     }
-    tulisTalangan(null)
+    tulisLain(null)
 }

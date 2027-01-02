@@ -51,6 +51,26 @@ data class Talangan(
     val lunas: LocalDate? = null, val lunasKe: Long? = null,
 )
 
+/** [kode] yang disimpan di database, jangan diubah. */
+enum class JenisTitip(val kode: String) {
+    Masuk("in"), Beli("out"), Kembali("back");
+
+    companion object {
+        fun dari(kode: String) = entries.first { it.kode == kode }
+    }
+}
+
+/**
+ * Uang orang lain yang dipegang pengguna. Ikut di saldo dompetnya, tapi bukan pemasukan, dan belanja untuk orangnya
+ * bukan pengeluaran. [dompet] null: uangnya sudah terhitung di saldo sebelum dicatat, jadi saldonya tidak berubah.
+ */
+data class Titipan(
+    val id: Long, val orang: String, val jenis: JenisTitip, val ket: String, val sen: Long, val tgl: LocalDate, val dompet: Long?,
+) {
+    /** Yang ditambahkan ke sisa titipannya. */
+    val arah get() = if (jenis == JenisTitip.Masuk) sen else -sen
+}
+
 /** Semua isi satu akun, dibaca sekali lalu dihitung di memori. [catatan] urut dari yang terbaru. */
 class Buku(
     val akun: Akun,
@@ -67,6 +87,8 @@ class Buku(
     /** Tag yang ditambah atau diurutkan sendiri. Semuanya ada di [semuaTag]. */
     val daftarTag: List<String> = emptyList(),
     val sub: List<Sub> = emptyList(),
+    /** Dari yang terbaru. */
+    val titipan: List<Titipan> = emptyList(),
 ) {
     private val kat = kategori.associateBy { it.id }
     private val subPer = sub.groupBy { it.kategori }
@@ -74,9 +96,13 @@ class Buku(
     private val dom = dompet.associateBy { it.id }
     private val perBulan = catatan.groupBy { YearMonth.from(it.tgl) }
 
-    val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan, talangan)
+    val saldo: Map<Long, Long> = hitungSaldo(dompet, catatan, talangan, titipan)
     /** Per orang, dari talangan yang paling lama. Huruf besar kecil namanya tidak dibedakan. */
     val belumBayar: List<List<Talangan>> = talangan.filter { it.lunas == null }.sortedWith(compareBy({ it.tgl }, { it.id })).groupBy { it.orang.lowercase() }.values.toList()
+    /** Per orang, dari yang terakhir dicatat, termasuk yang sudah habis. Huruf besar kecil namanya tidak dibedakan. */
+    val titipPer: Map<String, List<Titipan>> = titipan.groupBy { it.orang.lowercase() }
+    val totalTitip = titipan.sumOf { it.arah }
+    fun sisaTitip(orang: String) = titipPer[orang.trim().lowercase()].orEmpty().sumOf { it.arah }
     /** Yang bisa dipilih. Dompet tersembunyi yang ternyata berisi uang muncul lagi, supaya tidak ada saldo yang hilang dari pandangan. */
     val dompetAktif = dompet.filter { !it.arsip || saldo[it.id] != 0L }
     val dompetSembunyi = dompet - dompetAktif.toSet()
@@ -85,7 +111,7 @@ class Buku(
     /** Semua tag yang pernah dipakai beserta catatannya, dari yang terakhir dipakai. */
     val tag: Map<String, List<Catatan>> by lazy { catatan.flatMap { c -> c.tag.map { it to c } }.groupBy({ it.first }, { it.second }) }
 
-    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan, daftarTag, sub) else this
+    fun saring(s: Saring) = if (s.aktif) Buku(akun, dompet, kategori, catatan.filter(s::cocok), libur, tempel, ulang, pertama, talangan, daftarTag, sub, titipan) else this
     fun aturan(c: Catatan) = c.ulang?.let { u -> ulang.firstOrNull { it.id == u } }
     fun kategori(id: Long?) = id?.let { kat[it] }
     fun sub(id: Long?) = id?.let { subId[it] }
@@ -111,7 +137,7 @@ data class HariKosong(val hari: List<LocalDate>, val sejak: LocalDate?, val suda
 /** Seminggu terakhir, atau lebih kalau kosongnya bersambung sampai kemarin. [dicek] dan sebelumnya sudah dipastikan pengguna. */
 fun Buku.hariKosong(hariIni: LocalDate, dicek: LocalDate?): HariKosong? {
     // catatan berulang masuk sendiri, jadi bukan tanda pengguna mencatat, kecuali di hari pengulangannya dibuat
-    val ada = catatan.filter { c -> c.ulang == null || aturan(c)?.mulai == c.tgl }.map { it.tgl }.toSet() + talangan.map { it.tgl }
+    val ada = catatan.filter { c -> c.ulang == null || aturan(c)?.mulai == c.tgl }.map { it.tgl }.toSet() + talangan.map { it.tgl } + titipan.map { it.tgl }
     val pertama = pertama ?: return null
     if (liburAktif != null) return null
     fun kosong(t: LocalDate) = t > pertama && (dicek == null || t > dicek) && t !in ada && !sedangLibur(t, hariIni)
@@ -121,7 +147,7 @@ fun Buku.hariKosong(hariIni: LocalDate, dicek: LocalDate?): HariKosong? {
     return (sambung + lain).sorted().ifEmpty { null }?.let { HariKosong(it, sambung.lastOrNull(), hariIni in ada) }
 }
 
-fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Talangan> = emptyList()): Map<Long, Long> {
+fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Talangan> = emptyList(), titipan: List<Titipan> = emptyList()): Map<Long, Long> {
     val s = dompet.associate { it.id to 0L }.toMutableMap()
     fun tambah(id: Long?, n: Long) { if (id != null) s[id] = (s[id] ?: 0) + n }
     for (c in catatan) when (c.jenis) {
@@ -130,7 +156,20 @@ fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Tal
         Jenis.Transfer -> { tambah(c.dompet, -c.sen); tambah(c.ke, c.sen) }
     }
     for (t in talangan) { tambah(t.dompet, -t.sen); if (t.lunas != null) tambah(t.lunasKe, t.sen) }
+    for (t in titipan) tambah(t.dompet, t.arah)
     return s
+}
+
+/** Bagian teman yang dipotong dari titipannya, dan sisanya yang harus ditagih. */
+class Bagi(val titip: List<Titipan>, val talangan: List<Talangan>)
+
+/** Titipannya dipakai dulu sampai habis. */
+fun Buku.bagi(teman: List<BagianTeman>, ket: String, tgl: LocalDate, dompet: Long): Bagi {
+    val potong = teman.map { it to minOf(it.sen, sisaTitip(it.orang)).coerceAtLeast(0) }
+    return Bagi(
+        potong.filter { it.second > 0 }.map { (t, n) -> Titipan(0, t.orang, JenisTitip.Beli, ket, n, tgl, dompet) },
+        potong.filter { (t, n) -> n < t.sen }.map { (t, n) -> Talangan(0, t.orang, ket, t.sen - n, tgl, dompet) },
+    )
 }
 
 /** Jumlah uang di semua dompet pada akhir tiap hari, dari [mulai] sampai hari ini. */
@@ -155,7 +194,8 @@ class SaldoHarian(val mulai: LocalDate, val sen: LongArray) {
 
 /** Baru dihitung saat grafiknya dibuka. Null kalau belum ada apa-apa. Hari terakhirnya selalu sama dengan jumlah [Buku.saldo]. */
 fun saldoHarian(b: Buku, hariIni: LocalDate): SaldoHarian? {
-    val mulai = (b.catatan.map { it.tgl } + b.talangan.map { it.tgl }).minOrNull()?.let { minOf(it, hariIni) } ?: return null
+    val titip = b.titipan.filter { it.dompet != null }
+    val mulai = (b.catatan.map { it.tgl } + b.talangan.map { it.tgl } + titip.map { it.tgl }).minOrNull()?.let { minOf(it, hariIni) } ?: return null
     val sen = LongArray((mulai.until(hariIni, java.time.temporal.ChronoUnit.DAYS) + 1).toInt())
     // tanggal yang belum datang, misalnya karena jam HP pernah salah, sudah ikut di saldo sekarang
     fun tambah(t: LocalDate, n: Long) { sen[mulai.until(minOf(t, hariIni), java.time.temporal.ChronoUnit.DAYS).toInt()] += n }
@@ -165,6 +205,7 @@ fun saldoHarian(b: Buku, hariIni: LocalDate): SaldoHarian? {
         Jenis.Transfer -> Unit
     }
     for (t in b.talangan) { tambah(t.tgl, -t.sen); t.lunas?.let { tambah(maxOf(it, mulai), t.sen) } }
+    for (t in titip) tambah(t.tgl, t.arah)
     for (i in 1..sen.lastIndex) sen[i] += sen[i - 1]
     return SaldoHarian(mulai, sen)
 }
