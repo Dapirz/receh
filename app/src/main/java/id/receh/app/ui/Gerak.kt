@@ -1,5 +1,20 @@
 package id.receh.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
+import kotlin.math.roundToInt
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -97,6 +112,41 @@ object Tekan : IndicationNodeFactory {
         }
     }
 }
+
+/** Dari 0 ke 1 saat halamannya dibuka atau [kunci] berganti. Dipegang halamannya, bukan barisnya, supaya tidak terulang saat digulir. */
+@Composable
+fun tumbuh(kunci: Any? = null): State<Float> {
+    val p = remember(kunci) { Animatable(0f) }
+    LaunchedEffect(p) { p.animateTo(1f, tween(460, 60, Halus)) }
+    return p.asState()
+}
+
+/** Batang mendatar yang memanjang mengikuti [p]. Hanya memotong gambarnya, jadi tidak ada yang ditata ulang. */
+fun Modifier.memanjang(p: State<Float>, keKiri: Boolean = false) = drawWithContent {
+    val x = size.width * p.value
+    if (p.value >= 1f) drawContent() else if (keKiri) clipRect(left = size.width - x) { this@drawWithContent.drawContent() } else clipRect(right = x) { this@drawWithContent.drawContent() }
+}
+
+/** Selebar [bagian] dari tempatnya. Dibaca saat menata, jadi isinya tidak disusun ulang tiap bingkai. */
+fun Modifier.selebar(bagian: State<Float>) = layout { m, k ->
+    val x = (k.maxWidth * bagian.value).roundToInt()
+    m.measure(k.copy(minWidth = x, maxWidth = x)).let { layout(it.width, it.height) { it.place(0, 0) } }
+}
+
+/** Nilai sebelum yang sekarang, untuk angka yang bergulir. Null saat pertama tampil. */
+@Composable
+fun sebelum(nilai: Long): Long? {
+    val ingat = remember { arrayOfNulls<Long>(1) }
+    val lalu = remember(nilai) { ingat[0] }
+    SideEffect { ingat[0] = nilai }
+    return lalu
+}
+
+/** Kalimat yang berganti dengan halus. */
+@Composable
+fun Berganti(s: String, gaya: TextStyle, m: Modifier = Modifier) = AnimatedContent(
+    s, m, { fadeIn(tween(220, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(false) { _, _ -> tween(260, easing = Halus) } }, label = "kalimat",
+) { T(it, gaya) }
 
 /** Latar pilihan aktif yang meluncur di antara [n] kolom sama lebar. */
 @Composable

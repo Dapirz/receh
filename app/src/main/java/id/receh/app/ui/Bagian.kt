@@ -127,7 +127,7 @@ fun Besar(sen: Long, m: Modifier = Modifier, ukuran: Int = 44, warna: Color = W.
  * yang bergulir cuma gambarnya, jadi tidak ada yang perlu ditunggu. Diam kalau animasi HP dimatikan.
  */
 @Composable
-fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, warna: Color = W.Tinta) {
+fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, ukuran: Int = 44, warna: Color = W.Tinta) {
     val jalan = remember(sen, dari) { Animatable(if (dari == null || dari == sen) 1f else 0f) }
     LaunchedEffect(jalan) { jalan.animateTo(1f, tween(300, 120, Halus)) }
     val ukur = rememberTextMeasurer()
@@ -137,7 +137,7 @@ fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, warna: Color =
         val baru = tata
         val p = jalan.value
         if (p >= 1f || dari == null || tutup || baru == null) return@drawWithContent drawContent()
-        val a = tulisan(dari)
+        val a = tulisan(dari, ukuran)
         val b = baru.layoutInput.text
         val lama = ukur.measure(a, baru.layoutInput.style, maxLines = 1, softWrap = false)
         val arah = if (sen > dari) 1 else -1
@@ -151,7 +151,7 @@ fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, warna: Color =
                 if (c != null) { val l = lama.getBoundingBox(j); translate(k.left - l.left, k.top - l.top - arah * p * k.height) { drawText(lama) } }
             }
         }
-    }, warna = warna) { tata = it }
+    }, ukuran, warna) { tata = it }
 }
 
 @Composable

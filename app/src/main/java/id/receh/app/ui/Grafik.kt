@@ -55,6 +55,7 @@ fun GrafikSaldo(vm: Vm, b: Buku) {
     }?.let { ChronoUnit.DAYS.between(it, vm.hariIni).toInt() + 1 } ?: Int.MAX_VALUE
     val bulanan = remember(b, vm.hariIni, pilihan) { sisaBulanan(b, vm.hariIni, listOf(6, 12, Int.MAX_VALUE)[pilihan]) }
     val maks = remember(bulanan) { bulanan.maxOfOrNull { Math.abs(it.second) }?.coerceAtLeast(1) ?: 1 }
+    val naik = tumbuh(pilihan)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
@@ -71,13 +72,13 @@ fun GrafikSaldo(vm: Vm, b: Buku) {
             Judul(tr("Tersisa atau tekor", "Saved or overspent"))
             T(tr("Pemasukan dikurangi pengeluaran tiap bulan", "Income minus expenses, month by month"), teks(13.sp, warna = W.Redup), Modifier.padding(top = 2.dp))
         }
-        items(bulanan, key = { "${it.first}" }) { (m, v) -> BarisSisa(m, v, maks, vm.hariIni) }
+        items(bulanan, key = { "${it.first}" }) { (m, v) -> BarisSisa(m, v, maks, vm.hariIni, naik, Modifier.animateItem()) }
     }
 }
 
 /** Batangnya mulai dari tengah: ke kanan tersisa, ke kiri tekor. */
 @Composable
-private fun BarisSisa(m: YearMonth, v: Long, maks: Long, hariIni: LocalDate) = Column(Modifier.padding(top = 14.dp).fillMaxWidth().semantics(true) {}) {
+private fun BarisSisa(m: YearMonth, v: Long, maks: Long, hariIni: LocalDate, naik: State<Float>, letak: Modifier) = Column(letak.padding(top = 14.dp).fillMaxWidth().semantics(true) {}) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         T(m.teks(hariIni), teks(15.sp, 500), Modifier.weight(1f), 1)
         T(plus(v), angka(15.sp, 600), baris = 1)
@@ -85,9 +86,9 @@ private fun BarisSisa(m: YearMonth, v: Long, maks: Long, hariIni: LocalDate) = C
     Row(Modifier.padding(top = 6.dp).fillMaxWidth().height(14.dp), verticalAlignment = Alignment.CenterVertically) {
         val bagian = (Math.abs(v).toFloat() / maks).coerceIn(.01f, 1f)
         val bentuk = RoundedCornerShape(3.dp)
-        Box(Modifier.weight(1f).fillMaxHeight(), Alignment.CenterEnd) { if (v < 0) Box(Modifier.fillMaxWidth(bagian).fillMaxHeight().uang(W.Lembar[0], bentuk, 60f)) }
+        Box(Modifier.weight(1f).fillMaxHeight(), Alignment.CenterEnd) { if (v < 0) Box(Modifier.fillMaxWidth(bagian).memanjang(naik, true).fillMaxHeight().uang(W.Lembar[0], bentuk, 60f)) }
         Box(Modifier.width(2.dp).fillMaxHeight().background(W.Garis))
-        Box(Modifier.weight(1f).fillMaxHeight()) { if (v > 0) Box(Modifier.fillMaxWidth(bagian).fillMaxHeight().uang(W.Lembar[2], bentuk, 60f)) }
+        Box(Modifier.weight(1f).fillMaxHeight()) { if (v > 0) Box(Modifier.fillMaxWidth(bagian).memanjang(naik).fillMaxHeight().uang(W.Lembar[2], bentuk, 60f)) }
     }
 }
 

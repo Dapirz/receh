@@ -1,5 +1,13 @@
 package id.receh.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
@@ -117,9 +125,9 @@ internal fun ArtiWarna() = FlowRow(Modifier.padding(top = 6.dp), Arrangement.spa
 }
 
 @Composable
-internal fun BarisKelompok(isi: Kelompok, maks: Long, semua: Long, m: Modifier = Modifier, klik: () -> Unit) {
+internal fun BarisKelompok(isi: Kelompok, maks: Long, semua: Long, naik: State<Float>, m: Modifier = Modifier, klik: () -> Unit) {
     val (k, n, jumlah, pita) = isi
-    val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
+    val lebar = animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
     Row(
         m.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = klik).padding(vertical = 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -133,7 +141,7 @@ internal fun BarisKelompok(isi: Kelompok, maks: Long, semua: Long, m: Modifier =
                 }
                 T(rp(jumlah), angka(), baris = 1)
             }
-            Row(Modifier.padding(top = 6.dp).fillMaxWidth(lebar).height(20.dp), Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.padding(top = 6.dp).selebar(lebar).memanjang(naik).height(20.dp), Arrangement.spacedBy(2.dp)) {
                 pita.forEach { (w, a) -> Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f)) }
             }
         }
@@ -151,6 +159,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
         kelompokkan(b, isi)
     }
     val maks = kelompok.firstOrNull()?.jumlah ?: 1
+    val naik = tumbuh()
     LazyColumn(Modifier.fillMaxSize(), daftar, PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item("atas") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -163,13 +172,13 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
                 TombolTanggal(tr("Sampai", "To"), vm.sampai, vm, Modifier.weight(1f)) { pilihTanggal(ctx, vm.sampai, vm.hariIni, vm.dari) { vm.sampai = it } }
             }
             val atas = kelompok.firstOrNull()
-            T(
+            Berganti(
                 if (atas == null) tr("Belum ada $sebutan", "No $sebutan yet") else tr("${atas.kategori.nama} paling besar, ${persen(maks, semua)}% dari $sebutan", "${atas.kategori.nama} is the largest, ${persen(maks, semua)}% of $sebutan"),
                 angka(27.sp, 700), Modifier.padding(top = 16.dp),
             )
-            T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
+            Berganti("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
         }
-        items(kelompok, key = { it.kategori.id }) { k -> BarisKelompok(k, maks, semua, Modifier.animateItem()) { vm.rincian = Rinci.Kategori(k.kategori.id) } }
+        items(kelompok, key = { it.kategori.id }) { k -> BarisKelompok(k, maks, semua, naik, Modifier.animateItem()) { vm.rincian = Rinci.Kategori(k.kategori.id) } }
         item("bawah") {
           Column(Modifier.animateItem()) {
             if (isi.isNotEmpty()) {
@@ -201,11 +210,18 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? =
         bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) && it.milikSub(sub) }.sumOf { it.sen } }
     }
     val maks = isi.maxOf { it.second }.coerceAtLeast(1)
+    // posisi batangnya tetap supaya bulan lain tetap bisa ditekan, jadi ganti bulan ditandai semua batang turun lalu naik lagi
+    val naik = remember { Animatable(0f) }
+    LaunchedEffect(vm.bulan, jenis) {
+        if (naik.value > .5f) naik.animateTo(.5f, tween(110))
+        naik.animateTo(1f, tween(460, easing = Halus))
+    }
     T(if (setahun) tr("Ketuk bulannya untuk melihat isinya", "Tap a month to see what's in it") else tr("dalam ribuan rupiah", "in thousands of rupiah"), teks(13.sp, warna = W.Redup))
     Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(164.dp), Arrangement.spacedBy(if (setahun) 5.dp else 10.dp), Alignment.Bottom) {
         isi.forEach { (m, v) ->
             val ya = m == vm.bulan && !setahun
-            val tinggi by animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
+            val tinggi = animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
+            val warna = animateColorAsState(if (ya || setahun && v == maks) W.Terang else W.Garis, tween(260), label = "warna")
             val libur = tr("libur", "off").takeIf { v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni) }
             // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk.
             // setinggi grafiknya, supaya batang yang pendek juga gampang ditekan
@@ -215,7 +231,11 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? =
                 Arrangement.spacedBy(5.dp, Alignment.Bottom), Alignment.CenterHorizontally,
             ) {
                 if (!setahun) T(libur ?: ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
-                Box(Modifier.fillMaxWidth().height(tinggi.dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
+                // tingginya dibaca saat menata, supaya isinya tidak disusun ulang tiap bingkai
+                Box(
+                    Modifier.fillMaxWidth().layout { m, k -> val t = (tinggi.value * naik.value).coerceAtLeast(3f).dp.roundToPx(); m.measure(k.copy(minHeight = t, maxHeight = t)).let { layout(it.width, t) { it.place(0, 0) } } }
+                        .drawBehind { drawRoundRect(warna.value, cornerRadius = CornerRadius(6.dp.toPx())) },
+                )
                 T(if (setahun) m.bln().take(1) else m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
             }
         }
@@ -231,11 +251,11 @@ private fun Catatan.milikSub(s: Long?) = s == null || (sub ?: TANPA_SUB) == s
 
 /** Satu sub dengan bagiannya dari [total]. Warna batangnya sama artinya dengan di halaman depan Statistik. */
 @Composable
-private fun BarisSub(nama: String, isi: List<Catatan>, total: Long, dipilih: Boolean, jelas: Boolean, klik: () -> Unit) {
+private fun BarisSub(nama: String, isi: List<Catatan>, total: Long, naik: State<Float>, dipilih: Boolean, jelas: Boolean, klik: () -> Unit) {
     val jumlah = isi.sumOf { it.sen }
     val pita = remember(isi) { pita(isi) }
-    val lebar by animateFloatAsState((jumlah.toFloat() / total.coerceAtLeast(1)).coerceIn(.02f, 1f), tween(420, easing = Halus), label = "lebar")
-    val terang by animateFloatAsState(if (jelas) 1f else .4f, tween(260, easing = Halus), label = "terang")
+    val lebar = animateFloatAsState((jumlah.toFloat() / total.coerceAtLeast(1)).coerceIn(.02f, 1f), tween(420, easing = Halus), label = "lebar")
+    val terang = animateFloatAsState(if (jelas) 1f else .4f, tween(260, easing = Halus), label = "terang")
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton, onClick = klik).semantics { selected = dipilih }.padding(vertical = 8.dp),
         Arrangement.spacedBy(6.dp),
@@ -247,7 +267,7 @@ private fun BarisSub(nama: String, isi: List<Catatan>, total: Long, dipilih: Boo
             }
             T(rp(jumlah), angka(15.sp), baris = 1)
         }
-        Row(Modifier.fillMaxWidth(lebar).height(14.dp).graphicsLayer { alpha = terang }, Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.selebar(lebar).memanjang(naik).height(14.dp).graphicsLayer { alpha = terang.value }, Arrangement.spacedBy(2.dp)) {
             pita.forEach { (w, a) -> Box(Modifier.weight(a).fillMaxHeight().uang(W.Lembar[w], RoundedCornerShape(3.dp), 60f)) }
         }
     }
@@ -262,6 +282,8 @@ private fun Rincian(vm: Vm, b: Buku, k: Kategori, pilihan: Long?) {
     // sub yang dipilih bisa saja tidak ada isinya di bulan lain
     val sub = pilihan?.takeIf { p -> bagian.any { (it.sub?.id ?: TANPA_SUB) == p } }
     val isi = remember(semua, sub) { semua.filter { it.milikSub(sub) } }
+    val jumlah = remember(isi) { isi.sumOf { it.sen } }
+    val naik = tumbuh()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, BAWAH)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -270,24 +292,24 @@ private fun Rincian(vm: Vm, b: Buku, k: Kategori, pilihan: Long?) {
             }
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 GambarKategori(k.ikon, 48.dp)
-                Column { T(if (sub == TANPA_SUB) tr("${k.nama}, tanpa sub", "${k.nama}, no subcategory") else b.namaKategori(k.id, sub), teks(17.sp, 600)); Besar(isi.sumOf { it.sen }, ukuran = 34) }
+                Column { T(if (sub == TANPA_SUB) tr("${k.nama}, tanpa sub", "${k.nama}, no subcategory") else b.namaKategori(k.id, sub), teks(17.sp, 600)); BesarBergulir(jumlah, sebelum(jumlah), ukuran = 34) }
             }
             Spacer(Modifier.height(18.dp))
             Bulanan(vm, b, k.jenis, k.id, sub)
             if (bagian.isNotEmpty()) Column(Modifier.padding(top = 20.dp)) {
                 val total = semua.sumOf { it.sen }
                 fun buka(s: Long?) { vm.rincian = Rinci.Kategori(k.id, s) }
-                BarisSub(tr("Semua", "All"), semua, total, sub == null, sub == null) { buka(null) }
+                BarisSub(tr("Semua", "All"), semua, total, naik, sub == null, sub == null) { buka(null) }
                 bagian.forEach { g ->
                     val id = g.sub?.id ?: TANPA_SUB
-                    BarisSub(g.sub?.nama ?: tr("Tanpa sub", "No subcategory"), semua.filter { it.milikSub(id) }, total, sub == id, sub == null || sub == id) { buka(if (sub == id) null else id) }
+                    BarisSub(g.sub?.nama ?: tr("Tanpa sub", "No subcategory"), semua.filter { it.milikSub(id) }, total, naik, sub == id, sub == null || sub == id) { buka(if (sub == id) null else id) }
                 }
             }
             if (isi.isEmpty()) Kosong(tr("Tidak ada ${vm.sebutWaktu()}", "Nothing ${vm.sebutWaktu()}"), Modifier.padding(top = 20.dp))
         }
         isi.groupBy { it.tgl }.forEach { (tgl, c) ->
-            item { T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.padding(top = 22.dp, bottom = 2.dp)) }
-            items(c, key = { it.id }) { Baris(b, it) { vm.buka(it) } }
+            item("h$tgl", "hari") { T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.animateItem().padding(top = 22.dp, bottom = 2.dp)) }
+            items(c, key = { it.id }, contentType = { "catatan" }) { Box(Modifier.animateItem()) { Baris(b, it) { vm.buka(it) } } }
         }
     }
 }
@@ -314,7 +336,7 @@ private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Mo
         }
         val dari = remember(b.akun.id, total) { vm.saldoTerlihat[b.akun.id] }
         LaunchedEffect(b.akun.id, total) { vm.saldoTerlihat[b.akun.id] = total }
-        BesarBergulir(total, dari, Modifier.padding(top = 14.dp), if (total < 0) W.Minus else W.Tinta)
+        BesarBergulir(total, dari, Modifier.padding(top = 14.dp), warna = if (total < 0) W.Minus else W.Tinta)
         T(tr("uang ${b.akun.nama} sekarang", "in ${b.akun.nama} now"), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
         if (b.totalTitip > 0) T(tr("${rp(total - b.totalTitip)} uangmu, ${rp(b.totalTitip)} titipan", "${rp(total - b.totalTitip)} yours, ${rp(b.totalTitip)} held for others"), teks(tebal = 500), Modifier.padding(top = 4.dp))
         b.dompetAktif.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {
@@ -360,7 +382,7 @@ private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Mo
     }
     items(sesuai, key = { it.id }) { c ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp).garisBawah().clickable(role = Role.Button) { vm.lembar = Lembar.Penyesuaian(c) },
+            Modifier.animateItem().fillMaxWidth().heightIn(min = 58.dp).garisBawah().clickable(role = Role.Button) { vm.lembar = Lembar.Penyesuaian(c) },
             Arrangement.SpaceBetween, Alignment.CenterVertically,
         ) {
             Column { T(c.nama); T("${c.tgl.teks(vm.hariIni)}, ${b.namaDompet(c.dompet)}", teks(13.sp, warna = W.Redup)) }
@@ -470,7 +492,9 @@ private fun BagianPengingat(vm: Vm) {
             ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
         }
     }
-    if (jam != null) Tombol(tr("Matikan pengingat", "Turn off reminder"), Modifier.padding(top = 8.dp).fillMaxWidth(), false) { vm.aturPengingat(null) }
+    AnimatedVisibility(jam != null, enter = expandVertically(tween(260, easing = Halus)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = Halus)) + fadeOut(tween(120))) {
+        Tombol(tr("Matikan pengingat", "Turn off reminder"), Modifier.padding(top = 8.dp).fillMaxWidth(), false) { vm.aturPengingat(null) }
+    }
 }
 
 @Composable

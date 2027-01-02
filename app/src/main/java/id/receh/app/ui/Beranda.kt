@@ -202,7 +202,7 @@ private fun Halaman(vm: Vm, b: Buku, asli: Buku, bulan: YearMonth) {
             if (vm.tampilan == Tampilan.Harian && !vm.saring.aktif && bulan == YearMonth.from(vm.hariIni)) KartuPengingat(vm, asli)
             // memo tidak terikat bulan, jadi totalnya tidak ada hubungannya
             if (vm.tampilan == Tampilan.Tempel) return@item
-            Besar(keluar, Modifier.padding(top = 18.dp))
+            BesarBergulir(keluar, sebelum(keluar), Modifier.padding(top = 18.dp))
             FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(19.dp)) {
                 listOf(Triple(tr("Masuk", "Income"), masuk, W.Masuk), Triple(tr("Selisih", "Net"), masuk - keluar, if (masuk < keluar) W.Minus else W.Tinta)).forEach { (s, n, w) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) { T(s, teks(warna = W.Redup)); T(rp(n), angka(15.sp, 600, w), baris = 1) }

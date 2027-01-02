@@ -1,5 +1,8 @@
 package id.receh.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -284,6 +287,18 @@ private fun Pemberitahuan(vm: Vm, bawah: Boolean) {
     }
 }
 
+/** Isi lembar yang berganti tanpa ditutup dulu muncul dengan halus, dan hari sebelum atau sesudahnya datang dari arahnya. */
+@Composable
+private fun Modifier.gantiLembar(l: Lembar): Modifier {
+    val lalu = remember { arrayOfNulls<Lembar>(1) }
+    // yang pertama sudah naik bersama lembarnya
+    val p = remember(l) { Animatable(if (lalu[0] == null) 1f else 0f) }
+    val arah = remember(l) { val d = (lalu[0] as? Lembar.Hari)?.tgl; if (d == null || l !is Lembar.Hari) 0 else l.tgl.compareTo(d).coerceIn(-1, 1) }
+    SideEffect { lalu[0] = l }
+    LaunchedEffect(p) { p.animateTo(1f, tween(280, easing = Halus)) }
+    return graphicsLayer { alpha = p.value; translationX = arah * (1 - p.value) * 36.dp.toPx() }
+}
+
 @Composable
 private fun LembarBawah(vm: Vm, b: Buku) {
     val l = vm.lembar
@@ -304,7 +319,7 @@ private fun LembarBawah(vm: Vm, b: Buku) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(W.Naik)
                     .clickable(interactionSource = null, indication = null) { }
                     .imePadding().navigationBarsPadding().animateContentSize(tween(260, easing = Halus)).then(if (terakhir is Lembar.Cari || terakhir is Lembar.PilihFoto) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp, 14.dp, 20.dp, 18.dp),
-            ) { terakhir?.let { IsiLembar(vm, b, it) } }
+            ) { terakhir?.let { Box(Modifier.gantiLembar(it)) { IsiLembar(vm, b, it) } } }
             if (l == null) Penahan()
         }
     }
