@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import java.time.ZoneId
 
 /** Catatan berulang di latar belakang. Aplikasi yang sedang dibuka mencatat sendiri lewat Vm. */
@@ -22,10 +23,26 @@ object CatatOtomatis {
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tgl.atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), aksi)
     }
 
-    fun teks(c: Catatan, d: Data): String {
-        val apa = (c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }) + if (Nominal.tutup) "" else " ${rp(c.sen)}"
+    fun nama(c: Catatan, d: Data) = c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }
+
+    fun teks(nama: String, sen: Long, tutup: Boolean = Nominal.tutup): String {
+        val apa = if (tutup) nama else "$nama ${rpAsli(sen)}"
         return tr("$apa tercatat", "$apa added")
     }
+
+    /** Notifikasi yang sudah tampil tidak ikut berubah sendiri, jadi judulnya diganti dengan yang tanpa nominal. Tombol Batalkan tetap ada. */
+    fun samarkan(ctx: Context) {
+        val n = ctx.getSystemService(NotificationManager::class.java)
+        for (s in n.activeNotifications) {
+            // kelompok buatan Android sendiri punya tag
+            if (s.notification.channelId != "berulang" || s.id == 2 || s.tag != null) continue
+            // yang dipasang versi lama tidak membawa judul tersamar
+            val judul = s.notification.extras.getString(JUDUL_SAMAR) ?: tr("Catatan berulang tercatat", "Recurring entry added")
+            n.notify(s.id, Notification.Builder.recoverBuilder(ctx, s.notification).setContentTitle(judul).setOnlyAlertOnce(true).build())
+        }
+    }
+
+    private const val JUDUL_SAMAR = "judul_samar"
 
     private fun nomor(id: Long) = 1000 + (id % 1_000_000).toInt()
 
@@ -48,7 +65,8 @@ object CatatOtomatis {
                 ctx, no, Intent(ctx, TerimaAlarm::class.java).setAction(TerimaAlarm.BATALKAN).putExtra("id", c.id).putExtra("no", no),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            n.notify(no, dasar(teks(c, d)).setContentText(tr("Belum dibayar? Tekan Batalkan.", "Not paid yet? Tap Undo.")).addAction(Notification.Action.Builder(null, tr("Batalkan", "Undo"), batal).build()).build())
+            val nama = nama(c, d)
+            n.notify(no, dasar(teks(nama, c.sen)).addExtras(Bundle().apply { putString(JUDUL_SAMAR, teks(nama, c.sen, true)) }).setContentText(tr("Belum dibayar? Tekan Batalkan.", "Not paid yet? Tap Undo.")).addAction(Notification.Action.Builder(null, tr("Batalkan", "Undo"), batal).build()).build())
         }
     }
 }

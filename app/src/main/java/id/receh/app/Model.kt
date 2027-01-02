@@ -320,6 +320,12 @@ fun rpAsli(sen: Long): String {
     return (if (sen < 0) "-" else "") + utuh + pecahan
 }
 
+/** Letak angka di [lama] yang nilai tempatnya sama dengan huruf ke-[i] di [baru]. Patokannya satuan, karena sen hanya ditulis kalau ada. */
+fun setempat(baru: CharSequence, lama: CharSequence, i: Int): Int {
+    fun satuan(s: CharSequence) = s.indexOf(',').let { if (it < 0) s.length else it }
+    return i - satuan(baru) + satuan(lama)
+}
+
 /** Banyaknya sesuatu, bukan uang. */
 fun ribu(n: Int) = rpAsli(n * 100L)
 

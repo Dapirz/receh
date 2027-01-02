@@ -101,6 +101,12 @@ class HitunganTest {
         assertEquals("<1%", teksPersen(1, 1000)); assertEquals("0%", teksPersen(0, 1000)); assertEquals("20%", teksPersen(200, 1000)); assertEquals("100%", teksPersen(1000, 1000))
     }
 
+    @Test fun `angka bergulir bertemu nilai tempat yang sama`() {
+        fun pasangan(baru: String, lama: String) = baru.indices.map { lama.getOrNull(setempat(baru, lama, it)) ?: '_' }.joinToString("")
+        assertEquals("1.000", pasangan("2.000", "1.000,50")); assertEquals("1.000___", pasangan("2.000,50", "1.000"))
+        assertEquals("_9.500", pasangan("10.000", "9.500")); assertEquals("1.000,25", pasangan("1.000,50", "1.000,25"))
+    }
+
     @Test fun `format rupiah`() {
         assertEquals("0", rp(0)); assertEquals("999", rp(999_00)); assertEquals("1.000", rp(1_000_00))
         assertEquals("-12.345.678", rp(-12_345_678_00)); assertEquals("17.133,33", rp(17_133_33)); assertEquals("0,05", rp(5))

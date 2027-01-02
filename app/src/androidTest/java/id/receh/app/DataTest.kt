@@ -459,6 +459,23 @@ class DataTest {
         } finally { pilihan.edit().putLong("akun", semula).commit(); n.cancelAll() }
     }
 
+    @Test fun notifikasiYangSudahTampilIkutDisamarkan() {
+        val n = ctx.getSystemService(android.app.NotificationManager::class.java)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val a = d.buku(akun(0)); val dua = listOf(c(a, 850_000_00, "Tagihan"), c(a, 50_000_00, "")).map { it.copy(id = d.tambah(a.akun.id, it)) }
+        val pilihan = setelan(ctx); val akunSemula = pilihan.getLong("akun", 0); val samarSemula = pilihan.getBoolean("sembunyi_nominal", false)
+        fun milik() = n.activeNotifications.filter { it.id >= 1000 && it.tag == null }.map { it.notification }
+        fun judul() = milik().map { it.extras.getCharSequence("android.title").toString() }.sorted()
+        fun tunggu(harus: List<String>) { repeat(30) { if (judul() == harus) return; Thread.sleep(100) }; assertEquals(harus, judul()) }
+        try {
+            pilihan.edit().putLong("akun", a.akun.id).commit(); Nominal.pilih(ctx, false)
+            n.cancelAll(); tunggu(emptyList()); CatatOtomatis.beriTahu(ctx, dua, d); tunggu(listOf("Makan 50.000 tercatat", "Tagihan 850.000 tercatat"))
+            Nominal.pilih(ctx, true); tunggu(listOf("Makan tercatat", "Tagihan tercatat"))
+            assertEquals("Batalkan tetap ada", listOf("Batalkan", "Batalkan"), milik().map { it.actions.single().title.toString() })
+            n.cancelAll(); tunggu(emptyList()); CatatOtomatis.beriTahu(ctx, dua, d); tunggu(listOf("Makan tercatat", "Tagihan tercatat"))
+        } finally { pilihan.edit().putLong("akun", akunSemula).commit(); Nominal.pilih(ctx, samarSemula); n.cancelAll() }
+    }
+
     @Test fun pemulihanGagalTidakMenyentuhDataLama() {
         d.close()
         val asli = ctx.getDatabasePath("tes.db"); asli.setLastModified(1_000_000_000_000)

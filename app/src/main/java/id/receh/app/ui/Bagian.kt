@@ -88,6 +88,7 @@ import id.receh.app.Jenis
 import id.receh.app.Nominal
 import id.receh.app.R
 import id.receh.app.rp
+import id.receh.app.setempat
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -140,11 +141,10 @@ fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, warna: Color =
         val b = baru.layoutInput.text
         val lama = ukur.measure(a, baru.layoutInput.style, maxLines = 1, softWrap = false)
         val arah = if (sen > dari) 1 else -1
-        // dicocokkan dari belakang, supaya satuan bertemu satuan
         b.indices.forEach { i ->
             val k = baru.getBoundingBox(i)
-            val j = i - b.length + a.length
-            val c = if (j >= AWALAN.length) a[j] else null
+            val j = setempat(b, a, i)
+            val c = if (j >= AWALAN.length) a.getOrNull(j) else null
             clipRect(k.left, k.top, k.right, k.bottom) {
                 if (i < AWALAN.length || c == b[i]) return@clipRect drawText(baru)
                 translate(0f, arah * (1 - p) * k.height) { drawText(baru) }

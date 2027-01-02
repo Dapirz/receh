@@ -20,6 +20,7 @@ object Nominal {
     fun pilih(ctx: Context, ya: Boolean) {
         setelan(ctx).edit().putBoolean("sembunyi_nominal", ya).apply()
         tutup = ya
+        if (ya) CatatOtomatis.samarkan(ctx)
     }
 }
 

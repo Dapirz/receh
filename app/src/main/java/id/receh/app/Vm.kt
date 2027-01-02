@@ -201,7 +201,10 @@ sealed interface Rinci {
     data object Saldo : Rinci
 }
 
-class Pesan(val teks: String, val urungkan: (() -> Unit)?)
+/** Teksnya dibuat saat digambar, supaya nominalnya ikut tersamar kalau ikon mata ditekan selagi pesannya tampil. */
+class Pesan(private val tulis: () -> String, val urungkan: (() -> Unit)?) {
+    val teks get() = tulis()
+}
 
 class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     private val setelan = setelan(app)
@@ -394,7 +397,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 // lebih dulu, supaya Urungkan milik tindakan pengguna tidak tertimpa
                 // yang tercatat di akun lain tidak diberitahukan dan tidak ikut diurungkan dari sini
                 val sini = oto.filter { o -> b.catatan.any { it.id == o.id } }
-                if (sini.isNotEmpty()) beri(if (sini.size == 1) CatatOtomatis.teks(sini[0], data) else tr("${sini.size} catatan berulang tercatat", "${sini.size} recurring entries added")) { urung { sini.forEach { batalkan(it.id) } } }
+                val satu = sini.singleOrNull()?.let { CatatOtomatis.nama(it, data) }
+                if (sini.isNotEmpty()) beri({ if (satu != null) CatatOtomatis.teks(satu, sini[0].sen) else tr("${sini.size} catatan berulang tercatat", "${sini.size} recurring entries added") }) { urung { sini.forEach { batalkan(it.id) } } }
                 sesudah()
             } catch (e: GagalBaca) {
                 beri(e.message!!)
@@ -412,8 +416,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
-    private fun beri(teks: String, urungkan: (() -> Unit)? = null) {
-        val p = Pesan(teks, urungkan)
+    private fun beri(teks: String, urungkan: (() -> Unit)? = null) = beri({ teks }, urungkan)
+
+    /** Untuk pesan yang memuat nominal. Isinya dihitung sebelum [tulis], karena datanya bisa sudah berubah saat digambar lagi. */
+    private fun beri(tulis: () -> String, urungkan: (() -> Unit)? = null) {
+        val p = Pesan(tulis, urungkan)
         pesan = p
         // 5 detik, kecuali pengaturan aksesibilitas HP memperpanjangnya
         val lama = getApplication<Application>().getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
@@ -505,8 +512,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
             jalankan({
                 if (lagi) isian = Isian(tgl = c.tgl, jenis = c.jenis) else tutupIsian(c)
                 val minus = c.jenis != Jenis.Masuk && (buku?.saldo?.get(c.dompet) ?: 0) < 0
-                val pesan = if (minus) tr("${b.namaDompet(c.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(c.dompet)} is now negative, check Balance") else tr("Tersimpan ${rp(c.sen)}", "Saved ${rp(c.sen)}") + if (f.pola != null) ", ${f.pola.teks.lowercase()}" else ""
-                beri(pesan) { urung { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
+                beri({ if (minus) tr("${b.namaDompet(c.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(c.dompet)} is now negative, check Balance") else tr("Tersimpan ${rp(c.sen)}", "Saved ${rp(c.sen)}") + if (f.pola != null) ", ${f.pola.teks.lowercase()}" else "" }) { urung { if (f.pola != null) batalkanAturan(s.ulang!!) else hapus(a, s.id) } }
             }) { s = simpan(a, c, f.pola, f.fotoBaru) }
         }
     }
@@ -523,21 +529,25 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
             if (lama != null) CatatOtomatis.tutup(getApplication(), lama.id)
             if (lagi) isian = Isian(tgl = f.tgl) else tutupIsian(c)
             val minus = (buku?.saldo?.get(f.dompet) ?: 0) < 0
-            beri(
+            val terbagi = pesanBagi(bagi)
+            beri({
                 if (minus) tr("${b.namaDompet(f.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(f.dompet)} is now negative, check Balance")
                 else if (f.teman.isEmpty()) tr("Jadi pengeluaranmu ${rp(f.total)}", "Now your expense: ${rp(f.total)}")
-                else pesanBagi(bagi),
-            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti, s.third, lama?.let(b::aturan)?.id) } }
+                else terbagi()
+            }) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti, s.third, lama?.let(b::aturan)?.id) } }
         }) { s = simpanTalangan(a, lama, c, f.fotoBaru, bagi.talangan, ganti, bagi.titip) }
     }
 
     /** Setelah disimpan, jadi sisa titipannya sudah yang baru. */
-    private fun pesanBagi(g: Bagi): String {
-        val utang = g.talangan.joinToString { "${it.orang} ${rp(it.sen)}" }
-        val titip = g.titip.joinToString { "${it.orang} ${rp(buku!!.sisaTitip(it.orang))}" }
-        return listOfNotNull(
-            tr("Tersimpan", "Saved"), tr("sisa titipan $titip", "deposit left: $titip").takeIf { g.titip.isNotEmpty() }, tr("$utang belum bayar", "$utang to be paid back").takeIf { g.talangan.isNotEmpty() },
-        ).joinToString()
+    private fun pesanBagi(g: Bagi): () -> String {
+        val sisa = g.titip.map { it.orang to buku!!.sisaTitip(it.orang) }
+        return {
+            val utang = g.talangan.joinToString { "${it.orang} ${rp(it.sen)}" }
+            val titip = sisa.joinToString { (orang, sen) -> "$orang ${rp(sen)}" }
+            listOfNotNull(
+                tr("Tersimpan", "Saved"), tr("sisa titipan $titip", "deposit left: $titip").takeIf { sisa.isNotEmpty() }, tr("$utang belum bayar", "$utang to be paid back").takeIf { g.talangan.isNotEmpty() },
+            ).joinToString()
+        }
     }
 
     /** Terima, belanjakan, atau kembalikan titipan. Dari form, tanggalnya ikut form, dan pemasukan yang sedang diubah diganti menjadi titipan. */
@@ -556,13 +566,15 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         if (jenis == JenisTitip.Beli) {
             val bagi = b.bagi(listOf(BagianTeman(orang, sen)), ket.trim(), tgl, dompet!!)
             lateinit var s: Triple<Catatan?, List<Long>, List<Long>>
-            return jalankan({ selesai(); beri(minus() ?: pesanBagi(bagi)) { urung { urungkanTalangan(a, null, null, s.second, null, s.third) } } }) { s = simpanTalangan(a, null, null, null, bagi.talangan, null, bagi.titip) }
+            return jalankan({ selesai(); val minus = minus(); val terbagi = pesanBagi(bagi); beri({ minus ?: terbagi() }) { urung { urungkanTalangan(a, null, null, s.second, null, s.third) } } }) { s = simpanTalangan(a, null, null, null, bagi.talangan, null, bagi.titip) }
         }
         var id = 0L
         jalankan({
             if (ganti != null) CatatOtomatis.tutup(getApplication(), ganti)
             selesai()
-            beri(minus() ?: rp(buku!!.sisaTitip(orang)).let { tr("Titipan $orang sekarang $it", "$orang's deposit is now $it") }) { urung { urungkanTitipan(a, id, ganti, lama?.let(b::aturan)?.id) } }
+            val minus = minus()
+            val sisa = buku!!.sisaTitip(orang)
+            beri({ minus ?: tr("Titipan $orang sekarang ${rp(sisa)}", "$orang's deposit is now ${rp(sisa)}") }) { urung { urungkanTitipan(a, id, ganti, lama?.let(b::aturan)?.id) } }
         }) { id = simpanTitipan(a, Titipan(0, orang, jenis, ket.trim(), sen, tgl, dompet), ganti) }
     }
 
@@ -571,8 +583,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val a = buku?.akun?.id ?: return
         jalankan({
             lembar = Lembar.OrangTitipan(t.orang)
-            val sisa = rp(buku!!.sisaTitip(t.orang))
-            beri(tr("Titipan ${t.orang} sekarang $sisa", "${t.orang}'s deposit is now $sisa")) { urung { ubahNominalTitipan(a, t.id, t.sen) } }
+            val sisa = buku!!.sisaTitip(t.orang)
+            beri({ tr("Titipan ${t.orang} sekarang ${rp(sisa)}", "${t.orang}'s deposit is now ${rp(sisa)}") }) { urung { ubahNominalTitipan(a, t.id, t.sen) } }
         }) { ubahNominalTitipan(a, t.id, sen) }
     }
 
@@ -580,7 +592,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val a = buku?.akun?.id ?: return
         jalankan({
             lembar = if (t.orang.lowercase() in buku!!.titipPer) Lembar.OrangTitipan(t.orang) else null
-            beri(tr("Terhapus ${rp(t.sen)}", "Deleted ${rp(t.sen)}")) { urung { hapusTitipan(a, t.id, false) } }
+            beri({ tr("Terhapus ${rp(t.sen)}", "Deleted ${rp(t.sen)}") }) { urung { hapusTitipan(a, t.id, false) } }
         }) { hapusTitipan(a, t.id) }
     }
 
@@ -591,7 +603,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({
             lembar = null
             val sisa = buku!!.belumBayar.firstOrNull { it[0].orang.equals(orang, true) }?.sumOf { it.sen } ?: 0
-            beri(if (sisa == 0L) tr("$orang sudah lunas", "$orang has paid you back") else tr("$orang bayar ${rp(sen)}, sisa ${rp(sisa)}", "$orang paid ${rp(sen)}, ${rp(sisa)} left")) { urung { urungkanBayar(hasil!!) } }
+            beri({ if (sisa == 0L) tr("$orang sudah lunas", "$orang has paid you back") else tr("$orang bayar ${rp(sen)}, sisa ${rp(sisa)}", "$orang paid ${rp(sen)}, ${rp(sisa)} left") }) { urung { urungkanBayar(hasil!!) } }
         }) { hasil = bayarTalangan(a, orang, sen, ke, hariIni) }
     }
 
@@ -600,15 +612,16 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({
             lembar = null
             val dompet = buku!!.namaDompet(t.dompet)
-            beri(
-                if (sen > t.sen && (buku!!.saldo[t.dompet] ?: 0) < 0) tr("$dompet jadi minus, cek menu Saldo", "$dompet is now negative, check Balance")
-                else tr("Talangan ${t.orang} jadi ${rp(sen)}", "${t.orang} now owes ${rp(sen)}"),
-            ) { urung { ubahNominalTalangan(t, t.sen) } }
+            val minus = sen > t.sen && (buku!!.saldo[t.dompet] ?: 0) < 0
+            beri({
+                if (minus) tr("$dompet jadi minus, cek menu Saldo", "$dompet is now negative, check Balance")
+                else tr("Talangan ${t.orang} jadi ${rp(sen)}", "${t.orang} now owes ${rp(sen)}")
+            }) { urung { ubahNominalTalangan(t, t.sen) } }
         }) { ubahNominalTalangan(t, sen) }
     }
 
     fun hapusTalangan(t: Talangan) = jalankan({ lembar = null; beri(tr("Talangan ${t.orang} terhapus", "Removed what ${t.orang} owed")) { urung { hapusTalangan(t.id, false) } } }) { hapusTalangan(t.id) }
-    fun belumLunas(t: Talangan) = jalankan({ lembar = null; beri(tr("${t.orang} belum bayar ${rp(t.sen)}", "${t.orang} still owes ${rp(t.sen)}")) { urung { lunasLagi(t) } } }) { belumLunas(t) }
+    fun belumLunas(t: Talangan) = jalankan({ lembar = null; beri({ tr("${t.orang} belum bayar ${rp(t.sen)}", "${t.orang} still owes ${rp(t.sen)}") }) { urung { lunasLagi(t) } } }) { belumLunas(t) }
 
     /** Temannya tidak jadi bayar. Talangannya baru hilang setelah pengeluarannya disimpan. */
     fun jadikanPengeluaran(t: Talangan) {
@@ -768,7 +781,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
             CatatOtomatis.tutup(getApplication(), id)
             isian = null
             lembar = null
-            beri(tr("Terhapus ${rp(c.sen)}", "Deleted ${rp(c.sen)}") + if (b.aturan(c) != null) tr(", pengulangannya tetap jalan", ", it will still repeat") else "") { urung { hapus(b.akun.id, id, false) } }
+            beri({ tr("Terhapus ${rp(c.sen)}", "Deleted ${rp(c.sen)}") + if (b.aturan(c) != null) tr(", pengulangannya tetap jalan", ", it will still repeat") else "" }) { urung { hapus(b.akun.id, id, false) } }
         }) { hapus(b.akun.id, id) }
     }
 
@@ -980,6 +993,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         // nomor kategori dan dompetnya milik data sebelumnya
         daftarCepat = emptyMap()
         isian = null
+        saldoTerlihat.clear()
         // notifikasi lama menunjuk nomor catatan dari data sebelumnya
         getApplication<Application>().getSystemService(android.app.NotificationManager::class.java).cancelAll()
         beri(tr("Data dipulihkan", "Data restored"))
