@@ -72,7 +72,7 @@ Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? 
 
 - **Belajar dari kebiasaanmu.** Saran hanya berasal dari yang pernah kamu catat, jadi di hari pertama memang belum ada.
 - **Mode libur.** Hari libur tidak ikut dihitung ke rata-rata, dan pengingat ikut diam.
-- **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur.
+- **Hari yang terlewat** ditanyakan saat Receh dibuka: catat, memang kosong, atau libur. Lupa satu catatan saja? Tekan nama harinya di daftar.
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Subkategori** kalau perlu lebih rinci, misalnya Minuman di Makan. Boleh dikosongkan, dan pembagiannya ada di Statistik.

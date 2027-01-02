@@ -72,7 +72,7 @@ The lock covers Receh's screen only, so backup files can still be opened. Forgot
 
 - **Learns from you.** Suggestions come only from what you've recorded, so there are none on day one.
 - **Holiday mode.** Those days don't drag down your daily average, and reminders stay quiet.
-- **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday.
+- **Missed days** show up when you open Receh: add an entry, say nothing was spent, or mark a holiday. Missed just one entry? Tap that day in the list.
 - **Recurring entries** for rent, subscriptions and anything else that comes back.
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Subcategories** when you want more detail, like Drinks under Food. They're optional, and Stats shows the split.
