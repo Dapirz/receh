@@ -286,16 +286,12 @@ private fun LazyListScope.harian(vm: Vm, b: Buku, isi: List<Catatan>, bulan: Yea
     hari.entries.forEachIndexed { i, (tgl, c) ->
         item(key = "h$tgl", contentType = "hari") {
             // menekan harinya menambah catatan di tanggal itu. Yang belum datang hanya ada kalau jam HP pernah salah
-            val bisa = tgl <= vm.hariIni
             Row(
                 Modifier.animateItem().padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable(bisa, onClickLabel = tr("Tambah catatan di tanggal ini", "Add an entry on this day"), role = Role.Button) { vm.baru(tgl) }.padding(vertical = 10.dp),
+                    .clickable(tgl <= vm.hariIni, onClickLabel = tr("Tambah catatan di tanggal ini", "Add an entry on this day"), role = Role.Button) { vm.baru(tgl) }.padding(vertical = 10.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
-                Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.weight(1f, false), 1)
-                    if (bisa) Ik(R.drawable.ic_plus, W.Redup, 14.dp)
-                }
+                T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.weight(1f), 1)
                 T(rp(c.jumlah(Jenis.Keluar)), angka(14.sp, 500, W.Redup))
             }
         }
