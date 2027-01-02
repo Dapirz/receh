@@ -205,6 +205,8 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
     var akun: List<Pair<Akun, Int>> by mutableStateOf(emptyList()); private set
     var buku: Buku? by mutableStateOf(null); private set
     var bulan: YearMonth by mutableStateOf(YearMonth.now())
+    /** Lihat [id.receh.app.akhirGrafik]. Sama di halaman depan Statistik dan di rincian kategori. */
+    var akhirGrafik: YearMonth? = null
     var tab by mutableStateOf(Tab.Catatan)
     var tampilan by mutableStateOf(Tampilan.Harian)
     var saring by mutableStateOf(Saring())

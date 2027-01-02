@@ -449,4 +449,16 @@ class HitunganTest {
         assertTrue(l("1990-01-01", "2026-12-26").size in 3..6); assertEquals(emptyList<String>(), l("2026-12-26", "2026-12-26"))
         labelBulan(d("2026-07-05"), d("2027-01-05")).forEach { assertTrue(it.first in 0f..1f) }
     }
+
+    @Test fun `grafik enam bulan diam selama bulannya masih kelihatan`() {
+        val kini = YearMonth.of(2027, 1)
+        fun akhir(lama: YearMonth?, bulan: YearMonth) = akhirGrafik(lama, bulan, kini)
+        assertEquals("bulan ini paling kanan", kini, akhir(null, kini))
+        assertEquals(kini, akhir(null, YearMonth.of(2026, 12)))
+        assertEquals("batang paling kiri", kini, akhir(kini, YearMonth.of(2026, 8)))
+        val juli = YearMonth.of(2026, 7)
+        assertEquals("mundur melewati tepi kiri", juli, akhir(kini, juli))
+        assertEquals("menekan bulan lain tidak menggesernya", juli, akhir(juli, YearMonth.of(2026, 3)))
+        assertEquals("maju melewati tepi kanan", YearMonth.of(2026, 8), akhir(juli, YearMonth.of(2026, 8)))
+    }
 }

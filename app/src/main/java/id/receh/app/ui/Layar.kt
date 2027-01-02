@@ -193,8 +193,11 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
 private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? = null) {
     if (vm.jangka == Jangka.Bebas) return
     val setahun = vm.jangka == Jangka.Tahun
-    val isi = remember(b, vm.bulan, jenis, kategori, sub, setahun) {
-        val bulan = if (setahun) (1..12).map { YearMonth.of(vm.bulan.year, it) } else (5 downTo 0).map { vm.bulan.minusMonths(it.toLong()) }
+    val kini = YearMonth.from(vm.hariIni)
+    val akhir = akhirGrafik(vm.akhirGrafik, vm.bulan, kini)
+    SideEffect { vm.akhirGrafik = akhir }
+    val isi = remember(b, if (setahun) vm.bulan.year else akhir, jenis, kategori, sub, setahun) {
+        val bulan = if (setahun) (1..12).map { YearMonth.of(vm.bulan.year, it) } else (5 downTo 0).map { akhir.minusMonths(it.toLong()) }
         bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) && it.milikSub(sub) }.sumOf { it.sen } }
     }
     val maks = isi.maxOf { it.second }.coerceAtLeast(1)
@@ -203,12 +206,15 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? =
         isi.forEach { (m, v) ->
             val ya = m == vm.bulan && !setahun
             val tinggi by animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
-            // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk
+            val libur = tr("libur", "off").takeIf { v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni) }
+            // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk.
+            // setinggi grafiknya, supaya batang yang pendek juga gampang ditekan
             Column(
-                Modifier.weight(1f).then(if (setahun) Modifier.clip(RoundedCornerShape(6.dp)).clickable(m <= YearMonth.from(vm.hariIni), role = Role.Button) { vm.bulan = m; vm.jangka = Jangka.Bulan }.semantics(true) { contentDescription = "${m.teks(vm.hariIni)}, ${rp(v)}" } else Modifier),
-                Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).clickable(m <= kini, role = Role.Button) { vm.bulan = m; if (setahun) vm.jangka = Jangka.Bulan }
+                    .semantics(true) { contentDescription = "${m.teks(vm.hariIni)}, ${libur ?: rp(v)}"; if (!setahun) selected = ya },
+                Arrangement.spacedBy(5.dp, Alignment.Bottom), Alignment.CenterHorizontally,
             ) {
-                if (!setahun) T(if (v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni)) tr("libur", "off") else ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
+                if (!setahun) T(libur ?: ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
                 Box(Modifier.fillMaxWidth().height(tinggi.dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
                 T(if (setahun) m.bln().take(1) else m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
             }

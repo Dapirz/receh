@@ -175,6 +175,9 @@ fun sisaBulanan(b: Buku, hariIni: LocalDate, n: Int): List<Pair<YearMonth, Long>
     return generateSequence(YearMonth.from(hariIni)) { it.minusMonths(1) }.takeWhile { it >= awal }.take(n).map { m -> m to b.bulan(m).let { it.jumlah(Jenis.Masuk) - it.jumlah(Jenis.Keluar) } }.toList()
 }
 
+/** Bulan paling kanan di grafik enam bulan. Grafiknya baru bergeser kalau [bulan] ada di luarnya, supaya bulan di kiri dan kanannya tetap bisa ditekan. */
+fun akhirGrafik(lama: YearMonth?, bulan: YearMonth, kini: YearMonth): YearMonth = (lama ?: kini).let { if (bulan in it.minusMonths(5)..it) it else bulan }
+
 /** Satu baris pembagian kategori. [sub] null: catatan yang tidak diberi sub. */
 data class BagianSub(val sub: Sub?, val n: Int, val jumlah: Long)
 
