@@ -1,13 +1,8 @@
 package id.receh.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
@@ -210,18 +205,11 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? =
         bulan.map { m -> m to b.bulan(m).filter { it.jenis == jenis && (kategori == null || it.kategori == kategori) && it.milikSub(sub) }.sumOf { it.sen } }
     }
     val maks = isi.maxOf { it.second }.coerceAtLeast(1)
-    // posisi batangnya tetap supaya bulan lain tetap bisa ditekan, jadi ganti bulan ditandai semua batang turun lalu naik lagi
-    val naik = remember { Animatable(0f) }
-    LaunchedEffect(vm.bulan, jenis) {
-        if (naik.value > .5f) naik.animateTo(.5f, tween(110))
-        naik.animateTo(1f, tween(460, easing = Halus))
-    }
     T(if (setahun) tr("Ketuk bulannya untuk melihat isinya", "Tap a month to see what's in it") else tr("dalam ribuan rupiah", "in thousands of rupiah"), teks(13.sp, warna = W.Redup))
     Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(164.dp), Arrangement.spacedBy(if (setahun) 5.dp else 10.dp), Alignment.Bottom) {
         isi.forEach { (m, v) ->
             val ya = m == vm.bulan && !setahun
-            val tinggi = animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
-            val warna = animateColorAsState(if (ya || setahun && v == maks) W.Terang else W.Garis, tween(260), label = "warna")
+            val tinggi by animateFloatAsState(((if (setahun) 130f else 108f) * v / maks).coerceAtLeast(3f), tween(420, easing = Halus), label = "tinggi")
             val libur = tr("libur", "off").takeIf { v == 0L && b.sedangLibur(m.atDay(15), vm.hariIni) }
             // dua belas kolom terlalu sempit untuk angka, jadi angkanya dibacakan dan muncul setelah diketuk.
             // setinggi grafiknya, supaya batang yang pendek juga gampang ditekan
@@ -231,11 +219,7 @@ private fun Bulanan(vm: Vm, b: Buku, jenis: Jenis, kategori: Long?, sub: Long? =
                 Arrangement.spacedBy(5.dp, Alignment.Bottom), Alignment.CenterHorizontally,
             ) {
                 if (!setahun) T(libur ?: ribuan(v), angka(13.sp, if (ya) 600 else 500, if (ya) W.Tinta else W.Redup), baris = 1)
-                // tingginya dibaca saat menata, supaya isinya tidak disusun ulang tiap bingkai
-                Box(
-                    Modifier.fillMaxWidth().layout { m, k -> val t = (tinggi.value * naik.value).coerceAtLeast(3f).dp.roundToPx(); m.measure(k.copy(minHeight = t, maxHeight = t)).let { layout(it.width, t) { it.place(0, 0) } } }
-                        .drawBehind { drawRoundRect(warna.value, cornerRadius = CornerRadius(6.dp.toPx())) },
-                )
+                Box(Modifier.fillMaxWidth().height(tinggi.dp).background(if (ya || setahun && v == maks) W.Terang else W.Garis, RoundedCornerShape(6.dp)))
                 T(if (setahun) m.bln().take(1) else m.bln(), teks(13.sp, if (ya) 600 else 400, if (ya) W.Tinta else W.Redup))
             }
         }
