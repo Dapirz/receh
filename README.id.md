@@ -40,7 +40,7 @@ Kamu bayar makan 75 ribu untuk bertiga. Tekan ikon dua orang, isi Andi dan Budi,
 
 <p align="center"><img src="docs/gambar/talangan-catat.webp" alt="Form catatan 75 ribu, 50 ribu di antaranya talangan untuk Andi dan Budi" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/talangan.webp" alt="Kartu di layar utama yang menunjukkan Andi dan Budi belum bayar 50 ribu" width="230"></p>
 
-Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau akhirnya kamu traktir, jadikan saja pengeluaranmu.
+Kalau dia baru bayar sebagian, sisanya tetap tercatat. Kalau nominalnya salah catat, tekan utangnya lalu ganti angkanya. Kalau akhirnya kamu traktir, jadikan saja pengeluaranmu.
 
 ## Habis berapa liburan kemarin?
 

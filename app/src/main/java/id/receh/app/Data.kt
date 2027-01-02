@@ -245,6 +245,13 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     }
 
     fun urungkanBayar(b: Bayaran) = writableDatabase.transaksi { b.baru?.let { hapusTalangan(it) }; b.semula.forEach(::ubahTalangan) }
+
+    /** Nominalnya salah catat. Hanya untuk yang belum dibayar, supaya yang sudah masuk ke dompet lain tidak ikut berubah. */
+    fun ubahNominalTalangan(t: Talangan, sen: Long) {
+        require(sen > 0)
+        check(writableDatabase.update("talangan", nilai("sen" to sen), "id = ? AND dihapus = 0 AND lunas IS NULL", arrayOf("${t.id}")) == 1)
+    }
+
     fun belumLunas(t: Talangan) = ubahTalangan(t.copy(lunas = null, lunasKe = null))
     fun lunasLagi(t: Talangan) = ubahTalangan(t)
 

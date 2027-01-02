@@ -527,6 +527,18 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         }) { hasil = bayarTalangan(a, orang, sen, ke, hariIni) }
     }
 
+    fun ubahNominalTalangan(t: Talangan, sen: Long) {
+        if (lembar !is Lembar.SatuTalangan) return // lihat bayarTalangan
+        jalankan({
+            lembar = null
+            val dompet = buku!!.namaDompet(t.dompet)
+            beri(
+                if (sen > t.sen && (buku!!.saldo[t.dompet] ?: 0) < 0) tr("$dompet jadi minus, cek menu Saldo", "$dompet is now negative, check Balance")
+                else tr("Talangan ${t.orang} jadi ${rp(sen)}", "${t.orang} now owes ${rp(sen)}"),
+            ) { urung { ubahNominalTalangan(t, t.sen) } }
+        }) { ubahNominalTalangan(t, sen) }
+    }
+
     fun hapusTalangan(t: Talangan) = jalankan({ lembar = null; beri(tr("Talangan ${t.orang} terhapus", "Removed what ${t.orang} owed")) { urung { hapusTalangan(t.id, false) } } }) { hapusTalangan(t.id) }
     fun belumLunas(t: Talangan) = jalankan({ lembar = null; beri(tr("${t.orang} belum bayar ${rp(t.sen)}", "${t.orang} still owes ${rp(t.sen)}")) { urung { lunasLagi(t) } } }) { belumLunas(t) }
 

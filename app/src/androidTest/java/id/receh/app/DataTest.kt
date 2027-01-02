@@ -112,6 +112,24 @@ class DataTest {
         d.urungkanTalangan(a, lama, null, semua.second, null); assertEquals(lama, d.buku(akun(0)).catatan.single()); assertEquals(-50_000_00L, saldo())
     }
 
+    @Test fun nominalTalanganBisaDiubahSelamaBelumDibayar() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        fun buku() = d.buku(akun(0))
+        d.simpanTalangan(a, null, null, null, listOf(Talangan(0, "Andi", "Makan", 10_000_00, kini, cash), Talangan(0, "Andi", "Kopi", 5_000_00, kini, cash)), null)
+        val makan = buku().talangan.first { it.ket == "Makan" }
+        d.ubahNominalTalangan(makan, 20_000_00)
+        assertEquals(25_000_00L, buku().belumBayar.single().sumOf { it.sen }); assertEquals(-25_000_00L, buku().saldo[cash])
+        assertEquals("yang lain tetap", makan.copy(sen = 20_000_00), buku().talangan.first { it.id == makan.id })
+        d.ubahNominalTalangan(makan, makan.sen); assertEquals(makan, buku().talangan.first { it.id == makan.id }); assertEquals(-15_000_00L, buku().saldo[cash])
+        assertThrows(IllegalArgumentException::class.java) { d.ubahNominalTalangan(makan, 0) }
+        // dibayar sebagian: yang diubah hanya sisanya
+        d.bayarTalangan(a, "Andi", 4_000_00, cash, kini)
+        val sisa = buku().talangan.first { it.lunas == null && it.sen != 10_000_00L && it.sen != 5_000_00L }
+        d.ubahNominalTalangan(sisa, 16_000_00); assertEquals(4_000_00L, buku().talangan.single { it.lunas != null }.sen)
+        d.bayarTalangan(a, "Andi", buku().belumBayar.single().sumOf { it.sen }, cash, kini); assertEquals(0L, buku().saldo[cash])
+        assertThrows("sudah lunas", IllegalStateException::class.java) { d.ubahNominalTalangan(sisa, 1_000_00) }
+    }
+
     @Test fun talanganDibayarSebagianDanDompetnyaDigabung() {
         val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
         d.tambahDompet(a, "GoPay"); val gopay = d.buku(akun(0)).dompet.last().id

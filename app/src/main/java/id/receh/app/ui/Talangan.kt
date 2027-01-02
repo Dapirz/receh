@@ -104,6 +104,8 @@ private fun BarisTalangan(t: Talangan, ket: String, judul: String, klik: () -> U
 ) {
     Column(Modifier.weight(1f)) { T(judul, teks(15.sp, 500), baris = 1); T(listOf(t.ket.takeIf { it != judul }.orEmpty(), ket).filter { it.isNotEmpty() }.joinToString(), teks(13.sp, warna = W.Redup), baris = 1) }
     T(rp(t.sen), angka(), baris = 1)
+    // yang belum lunas bisa diperbaiki nominalnya
+    if (t.lunas == null) Ik(R.drawable.ic_pencil, W.Redup, 18.dp, tr("Ubah", "Edit"))
 }
 
 @Composable
@@ -126,6 +128,27 @@ fun IsiBayarTalangan(vm: Vm, b: Buku, orang: String) {
     Tombol(if (bisa && sen < total) tr("Bayar sebagian", "Partly paid") else tr("Lunas", "Paid back"), tombol, aktif = bisa) { vm.bayarTalangan(isi[0].orang, sen, ke.id) }
 }
 
+/** Saldo dompetnya ikut berubah, karena uang yang keluar untuk temannya juga berubah. */
+@Composable
+private fun UbahNominal(vm: Vm, b: Buku, t: Talangan) {
+    var uang by remember { mutableStateOf("${t.sen / 100}") }
+    val sen = keSen(uang, t.sen)
+    val bisa = sen > 0 && sen != t.sen
+    val simpan = { if (bisa) vm.ubahNominalTalangan(t, sen) }
+    val dibayar = remember(b) { b.talangan.filter { it.lunas != null && it.orang.equals(t.orang, true) && it.ket == t.ket && it.tgl == t.tgl && it.dompet == t.dompet }.sumOf { it.sen } }
+    T(if (dibayar > 0) tr("Sisa utangnya", "What's left to pay") else tr("Dia utang berapa?", "How much do they owe?"), teks(warna = W.Redup), Modifier.padding(top = 16.dp))
+    KotakUang(uang, tr("Jumlah utang", "Amount owed"), simpan, false) { uang = it }
+    val dompet = b.namaDompet(t.dompet)
+    val ket = when {
+        bisa && sen > t.sen -> tr("Saldo $dompet berkurang ${rp(sen - t.sen)}. Pengeluaranmu tidak berubah.", "Your $dompet balance goes down by ${rp(sen - t.sen)}. Your spending stays the same.")
+        bisa -> tr("Saldo $dompet bertambah ${rp(t.sen - sen)}. Pengeluaranmu tidak berubah.", "Your $dompet balance goes up by ${rp(t.sen - sen)}. Your spending stays the same.")
+        dibayar > 0 -> tr("${rp(dibayar)} sudah dibayar, jadi tidak termasuk di sini.", "${rp(dibayar)} is already paid, so it's not included here.")
+        else -> tr("Ubah angkanya kalau salah catat.", "Change the number if it was entered wrong.")
+    }
+    T(ket, teks(13.sp, warna = W.Redup), Modifier.padding(top = 8.dp))
+    Tombol(tr("Simpan", "Save"), tombol, aktif = bisa) { simpan() }
+}
+
 @Composable
 fun IsiSatuTalangan(vm: Vm, b: Buku, t: Talangan) {
     T(listOf(t.ket, tr("dari ${b.namaDompet(t.dompet)}", "from ${b.namaDompet(t.dompet)}"), t.tgl.teksTengah(vm.hariIni)).filter { it.isNotEmpty() }.joinToString(), teks(warna = W.Redup))
@@ -133,6 +156,7 @@ fun IsiSatuTalangan(vm: Vm, b: Buku, t: Talangan) {
         T(tr("Dibayar ${t.lunas.teksTengah(vm.hariIni)}, masuk ke ${b.namaDompet(t.lunasKe)}", "Paid ${t.lunas.teksTengah(vm.hariIni)}, into ${b.namaDompet(t.lunasKe)}"), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
         Tombol(tr("Ternyata belum bayar", "Not paid after all"), tombol, false, latar = W.Dasar) { vm.belumLunas(t) }
     } else {
+        UbahNominal(vm, b, t)
         Tombol(tr("Jadikan pengeluaranku", "Make it my expense"), tombol, false, latar = W.Dasar) { vm.jadikanPengeluaran(t) }
         T(tr("Kalau dia tidak jadi bayar, atau kamu traktir.", "If they won't pay, or it was your treat."), teks(13.sp, warna = W.Redup), Modifier.padding(top = 6.dp))
         Tombol(tr("Hapus, salah catat", "Delete, it was a mistake"), Modifier.padding(top = 9.dp).fillMaxWidth(), false, latar = W.Dasar) { vm.hapusTalangan(t) }

@@ -40,7 +40,7 @@ You pay 75,000 for three people. Tap the people icon, add Andi and Budi, and onl
 
 <p align="center"><img src="docs/gambar/talangan-catat.webp" alt="Entry form with 75,000 paid, 50,000 of it lent to Andi and Budi" width="230">&nbsp;&nbsp;&nbsp;<img src="docs/gambar/talangan.webp" alt="Home screen card showing Andi and Budi owe 50,000" width="230"></p>
 
-If a friend pays part of it, the rest stays on the list. If it turns out to be your treat, make it your own expense.
+If a friend pays part of it, the rest stays on the list. If you entered the wrong amount, tap it and change the number. If it turns out to be your treat, make it your own expense.
 
 ## What did that trip cost?
 
