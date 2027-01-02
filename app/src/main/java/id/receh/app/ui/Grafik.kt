@@ -97,9 +97,10 @@ private fun Gelombang(g: SaldoHarian, hari: Int, pilihan: Int, hariIni: LocalDat
     val akhir = g.sen.lastIndex
     val awal = (g.sen.size - hari.coerceAtMost(g.sen.size))
     val titik = remember(g, hari) { g.titik(hari, 150) }
+    // [g] ikut jadi kunci, karena saldonya bisa berubah walau harinya sama
     // nol selalu kelihatan, supaya tinggi gelombangnya jujur
-    val atas = remember(titik) { maxOf(0L, titik.maxOf { g.sen[it] }) }
-    val bawah = remember(titik) { minOf(0L, titik.minOf { g.sen[it] }) }
+    val atas = remember(g, titik) { maxOf(0L, titik.maxOf { g.sen[it] }) }
+    val bawah = remember(g, titik) { minOf(0L, titik.minOf { g.sen[it] }) }
     var tunjuk by remember(g, hari) { mutableStateOf<Int?>(null) }
     val nilai = g.sen[tunjuk ?: akhir]
     val muncul = remember { Animatable(0f) }
@@ -114,7 +115,7 @@ private fun Gelombang(g: SaldoHarian, hari: Int, pilihan: Int, hariIni: LocalDat
     val tepi = W.Garis
     val dasar = W.Dasar
     val tinta = W.Tinta
-    val uraian = remember(titik, hariIni, Bahasa.en) {
+    val uraian = remember(g, titik, hariIni, Bahasa.en) {
         // dari saldonya sendiri, bukan [atas] dan [bawah] yang selalu memuat nol
         val (tinggi, rendah) = rp(titik.maxOf { g.sen[it] }) to rp(titik.minOf { g.sen[it] })
         tr("Saldo dari ${g.tgl(awal).teks(hariIni)} sampai hari ini. Tertinggi $tinggi, terendah $rendah", "Balance from ${g.tgl(awal).teks(hariIni)} to today. Highest $tinggi, lowest $rendah")

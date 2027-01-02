@@ -185,7 +185,7 @@ data class BagianSub(val sub: Sub?, val n: Int, val jumlah: Long)
 fun perSub(b: Buku, isi: List<Catatan>): List<BagianSub> =
     isi.groupBy { b.sub(it.sub) }.map { (s, c) -> BagianSub(s, c.size, c.sumOf { it.sen }) }.sortedWith(compareBy<BagianSub> { it.sub == null }.thenByDescending { it.jumlah })
 
-fun persen(sen: Long, dari: Long) = if (dari == 0L) 0 else ((sen * 100 + dari / 2) / dari).toInt()
+fun persen(sen: Long, dari: Long) = if (dari == 0L) 0 else (sen * 100.0 / dari).roundToInt()
 
 fun List<Catatan>.jumlah(j: Jenis) = sumOf { if (it.jenis == j) it.sen else 0L }
 

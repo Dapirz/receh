@@ -475,6 +475,9 @@ class DataTest {
         d.urungkanSub(h)
         assertEquals(lama, b().catatan); assertEquals(listOf(jajan, minum), b().sub.map { it.id }); assertEquals(minum, d.aturan(i).single().isi.sub)
         d.hapus(i, hapus, false); assertEquals("yang sudah dihapus juga kembali subnya", minum, b().catatan.first { it.id == hapus }.sub)
+        // kategorinya diganti sebelum Urungkan ditekan: subnya tidak ikut menempel di kategori lain
+        val h2 = d.hapusSub(minum); val pindah = b().catatan.first { it.id == satu.id }.copy(kategori = b().kategori[1].id)
+        d.ubah(i, pindah); d.urungkanSub(h2); assertEquals(pindah, b().catatan.first { it.id == satu.id }); d.ubah(i, lama.first { it.id == satu.id })
         // mengganti sub di satu catatan bersama polanya ikut ke aturannya
         d.simpan(i, b().catatan.first { it.id == satu.id }.copy(sub = jajan), Pola.Minggu1, null); assertEquals(jajan, d.aturan(i).single().isi.sub)
         // kategori yang tidak dipakai hilang bersama subnya

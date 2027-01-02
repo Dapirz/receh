@@ -135,14 +135,12 @@ private fun UbahNominal(vm: Vm, b: Buku, t: Talangan) {
     val sen = keSen(uang, t.sen)
     val bisa = sen > 0 && sen != t.sen
     val simpan = { if (bisa) vm.ubahNominalTalangan(t, sen) }
-    val dibayar = remember(b) { b.talangan.filter { it.lunas != null && it.orang.equals(t.orang, true) && it.ket == t.ket && it.tgl == t.tgl && it.dompet == t.dompet }.sumOf { it.sen } }
-    T(if (dibayar > 0) tr("Sisa utangnya", "What's left to pay") else tr("Dia utang berapa?", "How much do they owe?"), teks(warna = W.Redup), Modifier.padding(top = 16.dp))
+    T(tr("Yang belum dibayar", "Still owed"), teks(warna = W.Redup), Modifier.padding(top = 16.dp))
     KotakUang(uang, tr("Jumlah utang", "Amount owed"), simpan, false) { uang = it }
     val dompet = b.namaDompet(t.dompet)
     val ket = when {
         bisa && sen > t.sen -> tr("Saldo $dompet berkurang ${rp(sen - t.sen)}. Pengeluaranmu tidak berubah.", "Your $dompet balance goes down by ${rp(sen - t.sen)}. Your spending stays the same.")
         bisa -> tr("Saldo $dompet bertambah ${rp(t.sen - sen)}. Pengeluaranmu tidak berubah.", "Your $dompet balance goes up by ${rp(t.sen - sen)}. Your spending stays the same.")
-        dibayar > 0 -> tr("${rp(dibayar)} sudah dibayar, jadi tidak termasuk di sini.", "${rp(dibayar)} is already paid, so it's not included here.")
         else -> tr("Ubah angkanya kalau salah catat.", "Change the number if it was entered wrong.")
     }
     T(ket, teks(13.sp, warna = W.Redup), Modifier.padding(top = 8.dp))

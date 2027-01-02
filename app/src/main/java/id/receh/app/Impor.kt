@@ -32,6 +32,11 @@ class HasilImpor(val akun: String, val baru: Int, val sudahAda: Int, val masuk: 
 /** Rp 1 triliun. Sejauh ini puluhan ribu catatan pun tidak melewati batas Long saat dijumlahkan. */
 private val PALING_BESAR = BigDecimal("1000000000000")
 
+/** Tahun yang tidak masuk akal ikut ditolak, karena grafik dan daftar bulan dihitung sejak catatan pertama. */
+fun keTanggal(teks: String): LocalDate =
+    try { LocalDate.parse(teks) } catch (e: java.time.DateTimeException) { null }?.takeIf { it.year in 1900..2200 }
+        ?: throw GagalBaca(tr("Ada tanggal yang tidak bisa dibaca di file itu.", "That file has a date that can't be read."))
+
 /** "17133.33" menjadi 1713333, tanpa lewat pecahan biner. */
 fun keSen(teks: String): Long = try {
     val n = BigDecimal(teks.trim())
@@ -129,7 +134,7 @@ fun bacaMoneyManager(f: File): IsiLama {
                     else -> {
                         val sen = keSen(s(2))
                         if (sen < 0) { lain++; continue }
-                        val tgl = try { LocalDate.parse(s(3)) } catch (e: java.time.DateTimeException) { throw GagalBaca(tr("Ada tanggal yang tidak bisa dibaca di file itu.", "That file has a date that can't be read.")) }
+                        val tgl = keTanggal(s(3))
                         isi += BarisLama(s(0), jenis, sen, tgl, s(4).toLongOrNull() ?: 0, s(5), s(6), s(7), s(8).takeIf { jenis != Jenis.Sesuai })
                     }
                 }

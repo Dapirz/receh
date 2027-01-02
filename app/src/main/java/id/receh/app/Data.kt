@@ -550,9 +550,10 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         return s
     }
 
+    /** Yang kategorinya sudah diganti sejak itu dibiarkan tanpa sub. */
     fun urungkanSub(s: SubLama) = writableDatabase.transaksi {
         insertOrThrow("sub", null, nilai("id" to s.id, "akun" to s.akun, "kategori" to s.kategori, "nama" to s.nama, "urut" to s.urut))
-        for ((t, isi) in listOf("catatan" to s.catatan, "ulang" to s.ulang)) update(t, nilai("sub" to s.id), "id IN (${isi.joinToString()})", null)
+        for ((t, isi) in listOf("catatan" to s.catatan, "ulang" to s.ulang)) update(t, nilai("sub" to s.id), "id IN (${isi.joinToString()}) AND kategori = ?", arrayOf("${s.kategori}"))
     }
 
     fun tampilkanKategori(id: Long) { writableDatabase.update("kategori", nilai("arsip" to 0), "id = ?", arrayOf("$id")) }

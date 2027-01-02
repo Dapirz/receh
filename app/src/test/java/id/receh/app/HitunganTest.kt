@@ -411,6 +411,17 @@ class HitunganTest {
         assertEquals(listOf(30, 50, 20), listOf(30L, 50L, 20L).map { persen(it, 100) }); assertEquals(0, persen(5, 0))
     }
 
+    @Test fun `persen nominal besar tidak berbalik minus`() {
+        val total = 100_000_000_000_000_000L
+        assertEquals(listOf(100, 50, 33), listOf(total, total / 2, total / 3).map { persen(it, total) })
+        assertEquals("setengah dibulatkan ke atas", 13, persen(125, 1000))
+    }
+
+    @Test fun `tanggal impor yang tidak masuk akal ditolak`() {
+        assertEquals(d("2026-12-20"), keTanggal("2026-12-20"))
+        for (t in listOf("-6000000-01-01", "0001-01-01", "+12026-01-01", "2026-02-30", "")) org.junit.Assert.assertThrows(t, GagalBaca::class.java) { keTanggal(t) }
+    }
+
     @Test fun `saldo harian berakhir di saldo sekarang`() {
         val isi = listOf(
             c(Jenis.Sesuai, 100_000, tgl = d("2026-12-20")), c(Jenis.Keluar, 150_000, tgl = d("2026-12-22")), c(Jenis.Transfer, 5_000, tgl = d("2026-12-23"), ke = 2),

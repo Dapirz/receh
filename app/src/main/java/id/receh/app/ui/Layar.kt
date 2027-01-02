@@ -164,7 +164,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
             }
             val atas = kelompok.firstOrNull()
             T(
-                if (atas == null) tr("Belum ada $sebutan", "No $sebutan yet") else tr("${atas.kategori.nama} paling besar, ${(maks * 100 + semua / 2) / semua}% dari $sebutan", "${atas.kategori.nama} is the largest, ${(maks * 100 + semua / 2) / semua}% of $sebutan"),
+                if (atas == null) tr("Belum ada $sebutan", "No $sebutan yet") else tr("${atas.kategori.nama} paling besar, ${persen(maks, semua)}% dari $sebutan", "${atas.kategori.nama} is the largest, ${persen(maks, semua)}% of $sebutan"),
                 angka(27.sp, 700), Modifier.padding(top = 16.dp),
             )
             T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
