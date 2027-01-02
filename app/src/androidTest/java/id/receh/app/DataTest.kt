@@ -177,6 +177,27 @@ class DataTest {
         d.simpanTitipan(a, t("Cici", JenisTitip.Masuk, 5_000_00, null)); assertEquals("sudah terhitung", 170_000_00L, buku().saldo[cash]); assertEquals(5_000_00L, buku().sisaTitip("Cici"))
     }
 
+    @Test fun berhentiBerulangSaatJadiTitipanAtauTalangan() {
+        val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
+        fun buku() = d.buku(akun(0))
+        fun berulang(j: Jenis) = d.simpan(a, c(b, 50_000_00, "Bulanan", j), Pola.Bulan1, null)
+        // tombolnya baru muncul setelah "Tidak berulang" dipilih, jadi aturannya harus ikut berhenti
+        val masuk = berulang(Jenis.Masuk)
+        val id = d.simpanTitipan(a, Titipan(0, "Andi", JenisTitip.Masuk, "", 50_000_00, kini, cash), masuk.id)
+        assertEquals("titipan", 0, d.aturan(a).size); assertEquals(0, d.catatUlang(kini.plusMonths(1)).size)
+        d.urungkanTitipan(a, id, masuk.id, masuk.ulang); assertEquals(masuk, buku().catatan.single()); assertEquals(masuk.ulang, d.aturan(a).single().id)
+        d.batalkanAturan(masuk.ulang!!)
+        // semuanya untuk teman
+        val keluar = berulang(Jenis.Keluar)
+        val utang = listOf(Talangan(0, "Andi", "Makan", 50_000_00, kini, cash))
+        val s = d.simpanTalangan(a, keluar, null, null, utang, null)
+        assertEquals("talangan", 0, d.aturan(a).size)
+        d.urungkanTalangan(a, keluar, s.first, s.second, null, s.third, keluar.ulang); assertEquals(keluar, buku().catatan.single()); assertEquals(keluar.ulang, d.aturan(a).single().id)
+        // sebagian untuk teman
+        val t = d.simpanTalangan(a, keluar, keluar.copy(sen = 30_000_00), null, listOf(utang[0].copy(sen = 20_000_00)), null); assertEquals(0, d.aturan(a).size)
+        d.urungkanTalangan(a, keluar, t.first, t.second, null, t.third, keluar.ulang); assertEquals(keluar.ulang, d.aturan(a).single().id)
+    }
+
     @Test fun titipanIkutDompetCadanganDanVersiLama() {
         val b = d.buku(akun(0)); val a = b.akun.id; val cash = b.dompet.first().id
         fun buku() = d.buku(akun(0))

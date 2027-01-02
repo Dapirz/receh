@@ -160,6 +160,9 @@ fun hitungSaldo(dompet: List<Dompet>, catatan: List<Catatan>, talangan: List<Tal
     return s
 }
 
+/** Pilihan dompet untuk titipan. Saat [mengubah] pemasukan lama, dompet [asal] tetap ditawarkan walau tersembunyi, supaya uangnya tidak berpindah diam-diam. */
+fun Buku.dompetTitip(asal: Long?, mengubah: Boolean): List<Dompet> = (if (mengubah) dompetSembunyi.filter { it.id == asal } else emptyList()) + dompetAktif
+
 /** Bagian teman yang dipotong dari titipannya, dan sisanya yang harus ditagih. */
 class Bagi(val titip: List<Titipan>, val talangan: List<Talangan>)
 
@@ -192,19 +195,22 @@ class SaldoHarian(val mulai: LocalDate, val sen: LongArray) {
     }
 }
 
+/** Tanggal ngawur dari impor lama ditarik ke sini, supaya grafiknya tidak dihitung dari jutaan tahun lalu. */
+private val TERAWAL = LocalDate.of(1900, 1, 1)
+
 /** Baru dihitung saat grafiknya dibuka. Null kalau belum ada apa-apa. Hari terakhirnya selalu sama dengan jumlah [Buku.saldo]. */
 fun saldoHarian(b: Buku, hariIni: LocalDate): SaldoHarian? {
     val titip = b.titipan.filter { it.dompet != null }
-    val mulai = (b.catatan.map { it.tgl } + b.talangan.map { it.tgl } + titip.map { it.tgl }).minOrNull()?.let { minOf(it, hariIni) } ?: return null
+    val mulai = (b.catatan.map { it.tgl } + b.talangan.map { it.tgl } + titip.map { it.tgl }).minOrNull()?.let { it.coerceIn(TERAWAL, hariIni) } ?: return null
     val sen = LongArray((mulai.until(hariIni, java.time.temporal.ChronoUnit.DAYS) + 1).toInt())
     // tanggal yang belum datang, misalnya karena jam HP pernah salah, sudah ikut di saldo sekarang
-    fun tambah(t: LocalDate, n: Long) { sen[mulai.until(minOf(t, hariIni), java.time.temporal.ChronoUnit.DAYS).toInt()] += n }
+    fun tambah(t: LocalDate, n: Long) { sen[mulai.until(t.coerceIn(mulai, hariIni), java.time.temporal.ChronoUnit.DAYS).toInt()] += n }
     for (c in b.catatan) when (c.jenis) {
         Jenis.Masuk, Jenis.Sesuai -> tambah(c.tgl, c.sen)
         Jenis.Keluar -> tambah(c.tgl, -c.sen)
         Jenis.Transfer -> Unit
     }
-    for (t in b.talangan) { tambah(t.tgl, -t.sen); t.lunas?.let { tambah(maxOf(it, mulai), t.sen) } }
+    for (t in b.talangan) { tambah(t.tgl, -t.sen); t.lunas?.let { tambah(it, t.sen) } }
     for (t in titip) tambah(t.tgl, t.arah)
     for (i in 1..sen.lastIndex) sen[i] += sen[i - 1]
     return SaldoHarian(mulai, sen)

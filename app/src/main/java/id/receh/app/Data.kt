@@ -208,14 +208,26 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
     /** Yang terpakai tidak boleh melebihi yang dititipkan. Dipanggil di dalam transaksi, jadi perubahannya batal kalau gagal. */
     private fun cekTitipan(akun: Long) = check(titipan(akun).groupBy { it.orang.lowercase() }.values.all { o -> o.sumOf { it.arah } >= 0 })
 
+    /** Hapus catatan yang diganti menjadi titipan atau talangan. Pengulangannya ikut berhenti, karena form hanya mengizinkannya setelah "Tidak berulang" dipilih. */
+    private fun hapusDiganti(akun: Long, id: Long) {
+        hapus(akun, id)
+        writableDatabase.update("ulang", nilai("aktif" to 0), "id = (SELECT ulang FROM catatan WHERE id = ?)", arrayOf("$id"))
+    }
+
     /** [ganti]: pemasukan yang ternyata uang titipan, jadi catatannya dihapus. */
     fun simpanTitipan(akun: Long, t: Titipan, ganti: Long? = null): Long {
         var id = 0L
-        writableDatabase.transaksi { if (ganti != null) hapus(akun, ganti); id = tambahTitipan(akun, t); cekTitipan(akun) }
+        writableDatabase.transaksi { if (ganti != null) hapusDiganti(akun, ganti); id = tambahTitipan(akun, t); cekTitipan(akun) }
         return id
     }
 
-    fun urungkanTitipan(akun: Long, id: Long, ganti: Long?) = writableDatabase.transaksi { buangTitipan(id, true); if (ganti != null) hapus(akun, ganti, false); cekTitipan(akun) }
+    /** [aturan]: pengulangan yang ikut dihentikan, kalau ada. */
+    fun urungkanTitipan(akun: Long, id: Long, ganti: Long?, aturan: Long? = null) = writableDatabase.transaksi {
+        buangTitipan(id, true)
+        if (ganti != null) hapus(akun, ganti, false)
+        aturan?.let(::lanjutkanAturan)
+        cekTitipan(akun)
+    }
 
     private fun buangTitipan(id: Long, ya: Boolean) = check(writableDatabase.update("titipan", nilai("dihapus" to if (ya) 1 else 0), "id = ?", arrayOf("$id")) == 1)
     fun hapusTitipan(akun: Long, id: Long, ya: Boolean = true) = writableDatabase.transaksi { buangTitipan(id, ya); cekTitipan(akun) }
@@ -250,7 +262,7 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         var id = emptyList<Long>()
         var idTitip = emptyList<Long>()
         writableDatabase.transaksi {
-            if (c != null) s = this@Data.simpan(akun, c, null, foto) else if (lama != null) hapus(akun, lama.id)
+            if (c != null) s = this@Data.simpan(akun, c, null, foto) else if (lama != null) hapusDiganti(akun, lama.id)
             id = isi.map { tambahTalangan(akun, it) }
             idTitip = titip.map { tambahTitipan(akun, it) }
             if (titip.isNotEmpty()) cekTitipan(akun)
@@ -260,10 +272,12 @@ class Data(ctx: Context, nama: String? = "receh.db") : SQLiteOpenHelper(
         return Triple(s, id, idTitip)
     }
 
-    fun urungkanTalangan(akun: Long, lama: Catatan?, s: Catatan?, id: List<Long>, ganti: Talangan?, titip: List<Long> = emptyList()) = writableDatabase.transaksi {
+    /** [aturan]: pengulangan yang ikut dihentikan, kalau ada. */
+    fun urungkanTalangan(akun: Long, lama: Catatan?, s: Catatan?, id: List<Long>, ganti: Talangan?, titip: List<Long> = emptyList(), aturan: Long? = null) = writableDatabase.transaksi {
         if (lama != null) { ubah(akun, lama); hapus(akun, lama.id, false) } else if (s != null) hapus(akun, s.id)
         id.forEach { hapusTalangan(it) }
         titip.forEach { buangTitipan(it, true) }
+        aturan?.let(::lanjutkanAturan)
         if (ganti != null) { hapusTalangan(ganti.id, false); ubahTalangan(ganti) }
     }
 

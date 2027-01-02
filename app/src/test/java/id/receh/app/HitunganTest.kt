@@ -375,6 +375,19 @@ class HitunganTest {
         assertEquals(50_000_00L, kurang.titip.single().sen); assertEquals(20_000_00L, kurang.talangan.single().sen)
     }
 
+    @Test fun `pemasukan di dompet tersembunyi tetap di dompetnya saat jadi titipan`() {
+        val gopay = Dompet(2, "GoPay", arsip = true)
+        val b = Buku(Akun(1, "A", 0), listOf(cash, gopay), emptyList(), emptyList(), emptyList(), emptyList())
+        assertEquals("yang dipilih paling depan", listOf(gopay, cash), b.dompetTitip(2, true))
+        assertEquals("yang baru tidak ditawari dompet tersembunyi", listOf(cash), b.dompetTitip(2, false))
+        assertEquals(listOf(cash), b.dompetTitip(1, true)); assertEquals(listOf(cash), b.dompetTitip(null, false))
+    }
+
+    @Test fun `tanggal ekstrem dari data lama tidak mematikan grafik`() {
+        val b = buku(listOf(c(Jenis.Masuk, 50_000, tgl = LocalDate.of(-6_000_000, 1, 1)), c(Jenis.Keluar, 20_000)))
+        val h = saldoHarian(b, kini)!!; assertEquals(50_000_00L, h.sen.first()); assertEquals(b.saldo.values.sum(), h.sen.last())
+    }
+
     @Test fun `csv memuat titipan dengan dompet asal dan tujuannya`() {
         val baris = keCsv(bukuTitipan(emptyList(), listOf(titip(2, "Andi", JenisTitip.Beli, 30_000), titip(1, "Andi", JenisTitip.Masuk, 100_000, kini.minusDays(1), 2)))).trim().lines()
         assertEquals("2026-12-25;Titipan masuk;\"\";\"\";\"Simpanan\";\"Andi\";\"\";100000;\"\";\"\"", baris[1])

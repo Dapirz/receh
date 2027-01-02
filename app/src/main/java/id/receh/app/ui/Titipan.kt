@@ -73,7 +73,9 @@ fun IsiOrangTitipan(vm: Vm, b: Buku, orang: String) {
         if (sisa > 0) Tombol(tr("Kembalikan", "Return"), Modifier.weight(1f), false, latar = W.Dasar) { vm.lembar = Lembar.IsiTitipan(JenisTitip.Kembali, orang) }
     }
     T(tr("Riwayat", "History"), teks(15.sp, 600), Modifier.padding(top = 22.dp))
-    isi.forEach { t ->
+    // semua baris di lembar digambar sekaligus, jadi yang panjang dibuka bertahap
+    var tampil by remember { mutableIntStateOf(30) }
+    isi.take(tampil).forEach { t ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).garisBawah().clickable(role = Role.Button) { vm.lembar = Lembar.SatuTitipan(t) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
@@ -84,6 +86,7 @@ fun IsiOrangTitipan(vm: Vm, b: Buku, orang: String) {
             T(plus(t.arah), angka(), baris = 1)
         }
     }
+    if (isi.size > tampil) Tombol(tr("Tampilkan lagi", "Show more"), tombol, false, latar = W.Dasar) { tampil += 30 }
 }
 
 private fun Titipan.sebutan() = when (jenis) {
@@ -98,10 +101,12 @@ fun IsiTitipan(vm: Vm, b: Buku, jenis: JenisTitip, awal: String) {
     val terima = jenis == JenisTitip.Masuk
     // belanja dan pengembalian biasanya dari dompet tempat uangnya disimpan
     val asal = remember { f?.dompet ?: b.titipPer[awal.lowercase()].orEmpty().firstNotNullOfOrNull { it.dompet } }
+    val mengubah = f != null && f.id != 0L
+    val pilihan = remember(b) { b.dompetTitip(asal, mengubah) }
     var orang by remember { mutableStateOf(awal) }
     var uang by remember { mutableStateOf(f?.sen?.takeIf { it > 0 }?.let { "${it / 100}" }.orEmpty()) }
     var ket by remember { mutableStateOf(f?.run { nama.ifBlank { ket } }?.trim().orEmpty()) }
-    var dompet by remember { mutableStateOf<Long?>(b.dompetAktif.firstOrNull { it.id == asal }?.id ?: b.dompetAktif.first().id) }
+    var dompet by remember { mutableStateOf<Long?>((pilihan.firstOrNull { it.id == asal } ?: pilihan.first()).id) }
     val sisa = b.sisaTitip(orang)
     val sen = keSen(uang, if (jenis == JenisTitip.Kembali) sisa else f?.sen ?: 0)
     val bisa = orang.isNotBlank() && sen > 0 && (jenis != JenisTitip.Kembali || sen <= sisa)
@@ -124,11 +129,11 @@ fun IsiTitipan(vm: Vm, b: Buku, jenis: JenisTitip, awal: String) {
     }
     if (jenis != JenisTitip.Kembali) Kotak(ket, if (terima) tr("Untuk apa (boleh kosong)", "What for (optional)") else tr("Beli apa (boleh kosong)", "What you bought (optional)"), false) { ket = it.take(40) }
     // pemasukan yang sedang diubah sudah punya dompet, dan uangnya memang masuk ke situ
-    val bisaSudah = terima && (f == null || f.id == 0L)
-    if (b.dompetAktif.size > 1 || bisaSudah) {
+    val bisaSudah = terima && !mengubah
+    if (pilihan.size > 1 || bisaSudah) {
         T(if (terima) tr("Masuk ke mana?", "Where did it go?") else tr("Dari mana?", "From which wallet?"), teks(warna = W.Redup), Modifier.padding(top = 16.dp, bottom = 8.dp))
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
-            b.dompetAktif.forEach { d -> Cip(d.nama, d.id == dompet) { dompet = d.id } }
+            pilihan.forEach { d -> Cip(d.nama, d.id == dompet) { dompet = d.id } }
             if (bisaSudah) Cip(tr("Sudah terhitung di saldo", "Already in my balance"), dompet == null) { dompet = null }
         }
         if (dompet == null) Ket(tr("Saldomu tidak berubah, hanya ditandai sebagai titipan.", "Your balance stays the same, this part is just marked as theirs."))

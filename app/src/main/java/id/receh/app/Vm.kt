@@ -519,7 +519,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
                 if (minus) tr("${b.namaDompet(f.dompet)} jadi minus, cek menu Saldo", "${b.namaDompet(f.dompet)} is now negative, check Balance")
                 else if (f.teman.isEmpty()) tr("Jadi pengeluaranmu ${rp(f.total)}", "Now your expense: ${rp(f.total)}")
                 else pesanBagi(bagi),
-            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti, s.third) } }
+            ) { urung { urungkanTalangan(a, lama, s.first, s.second, ganti, s.third, lama?.let(b::aturan)?.id) } }
         }) { s = simpanTalangan(a, lama, c, f.fotoBaru, bagi.talangan, ganti, bagi.titip) }
     }
 
@@ -539,7 +539,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         val a = b.akun.id
         val f = isian
         val ganti = f?.id?.takeIf { it != 0L }
-        if (ganti != null && b.catatan.none { it.id == ganti }) return sudahTiada()
+        val lama = ganti?.let { id -> b.catatan.firstOrNull { it.id == id } ?: return sudahTiada() }
         // ejaan namanya ikut yang sudah ada
         val orang = nama.trim().let { n -> b.titipPer[n.lowercase()]?.first()?.orang ?: n }
         val tgl = f?.tgl ?: hariIni
@@ -554,7 +554,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         jalankan({
             if (ganti != null) CatatOtomatis.tutup(getApplication(), ganti)
             selesai()
-            beri(minus() ?: rp(buku!!.sisaTitip(orang)).let { tr("Titipan $orang sekarang $it", "$orang's deposit is now $it") }) { urung { urungkanTitipan(a, id, ganti) } }
+            beri(minus() ?: rp(buku!!.sisaTitip(orang)).let { tr("Titipan $orang sekarang $it", "$orang's deposit is now $it") }) { urung { urungkanTitipan(a, id, ganti, lama?.let(b::aturan)?.id) } }
         }) { id = simpanTitipan(a, Titipan(0, orang, jenis, ket.trim(), sen, tgl, dompet), ganti) }
     }
 
