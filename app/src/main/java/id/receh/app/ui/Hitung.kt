@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import id.receh.app.Kalkulator
 import id.receh.app.R
 import id.receh.app.Vm
-import id.receh.app.rp
+import id.receh.app.rpAsli
 import id.receh.app.tr
 
 /** Kalkulator satu layar penuh di atas form. Susunan tombolnya sama dengan Money Manager. */
@@ -44,7 +44,7 @@ fun LayarKalkulator(vm: Vm, k: Kalkulator) {
             if (k.adaTanda) BasicText(k.tampil, style = teks(20.sp, warna = W.Redup).copy(textAlign = TextAlign.End), maxLines = 1, overflow = TextOverflow.StartEllipsis, autoSize = TextAutoSize.StepBased(15.sp, 20.sp))
             val hasil = when {
                 !k.adaTanda -> k.tampil.ifEmpty { "0" }
-                sen != null -> rp(sen)
+                sen != null -> rpAsli(sen)
                 k.hasil == null -> tr("Tidak bisa dibagi nol", "Can't divide by zero")
                 else -> tr("Terlalu besar", "Too large")
             }

@@ -79,6 +79,28 @@ class HitunganTest {
         assertEquals(0L, ringkas(buku(emptyList()), YearMonth.of(2026, 11), kini).rata)
     }
 
+    @Test fun `riwayat serupa hanya nama dan jenis yang sama, terbaru dulu`() {
+        val b = buku(listOf(
+            c(Jenis.Keluar, 15_000, "Kopi susu", LocalDate.of(2026, 11, 2)), c(Jenis.Keluar, 18_000, " kopi SUSU ", LocalDate.of(2026, 12, 20)), c(Jenis.Keluar, 20_000, "Kopi"),
+            c(Jenis.Masuk, 9_000, "Kopi susu"), c(Jenis.Keluar, 1_000, ""), c(Jenis.Transfer, 5_000, "Kopi susu", ke = 2),
+        ))
+        assertEquals(listOf(18_000_00L, 15_000_00L), b.serupa("kopi susu", Jenis.Keluar).map { it.sen })
+        assertEquals(1, b.serupa("Kopi susu", Jenis.Masuk).size)
+        assertTrue(b.serupa(" ", Jenis.Keluar).isEmpty()); assertTrue(b.serupa("Kopi susu", Jenis.Transfer).isEmpty())
+    }
+
+    @Test fun `nominal yang disembunyikan tersamar, hitungan dan ketikan tidak`() {
+        Nominal.tutup = true
+        try {
+            listOf(rp(0), rp(1_500_00), rp(-12_345_678_50), ribuan(75_000_00)).forEach { s -> assertTrue(s, s.none { it.isDigit() || it == '-' }) }
+            assertEquals("1.500", ribu(1500)); assertEquals("1.500", rpAsli(1_500_00)); assertEquals("1.000+500", Kalkulator.mulai(1_000_00).tanda('+').angka("500").tampil.replace(" ", ""))
+        } finally { Nominal.tutup = false }
+    }
+
+    @Test fun `persen kecil tidak ditulis nol`() {
+        assertEquals("<1%", teksPersen(1, 1000)); assertEquals("0%", teksPersen(0, 1000)); assertEquals("20%", teksPersen(200, 1000)); assertEquals("100%", teksPersen(1000, 1000))
+    }
+
     @Test fun `format rupiah`() {
         assertEquals("0", rp(0)); assertEquals("999", rp(999_00)); assertEquals("1.000", rp(1_000_00))
         assertEquals("-12.345.678", rp(-12_345_678_00)); assertEquals("17.133,33", rp(17_133_33)); assertEquals("0,05", rp(5))

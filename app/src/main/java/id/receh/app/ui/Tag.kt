@@ -129,7 +129,7 @@ fun RincianTag(vm: Vm, b: Buku, nama: String) {
             T("${catatan(isi.size)}, ${isi.rentang(vm.hariIni)}", teks(warna = W.Redup), Modifier.padding(top = 4.dp))
             if (masuk > 0) T(if (keluar > 0) tr("Masuk ${rp(masuk)}, jadi selisihnya ${rp(masuk - keluar)}", "Income ${rp(masuk)}, so the net is ${rp(masuk - keluar)}") else tr("Semuanya pemasukan", "All of it is income"), teks(warna = W.Redup), Modifier.padding(top = 2.dp))
         }
-        items(kelompok, key = { "k${it.kategori.id}" }) { k -> BarisKelompok(k, kelompok[0].jumlah) { vm.lembar = Lembar.Cari(Cari(kategori = setOf(k.kategori.id), tag = setOf(nama))) } }
+        items(kelompok, key = { "k${it.kategori.id}" }) { k -> BarisKelompok(k, kelompok[0].jumlah, keluar) { vm.lembar = Lembar.Cari(Cari(kategori = setOf(k.kategori.id), tag = setOf(nama))) } }
         isi.groupBy { it.tgl }.forEach { (tgl, c) ->
             item { T(tgl.teks(vm.hariIni), teks(15.sp, 600), Modifier.padding(top = 22.dp, bottom = 2.dp)) }
             items(c, key = { it.id }) { Baris(b, it) { vm.buka(it) } }

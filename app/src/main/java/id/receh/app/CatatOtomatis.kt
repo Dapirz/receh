@@ -22,7 +22,10 @@ object CatatOtomatis {
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tgl.atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), aksi)
     }
 
-    fun teks(c: Catatan, d: Data) = tr("${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} tercatat", "${c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }} ${rp(c.sen)} added")
+    fun teks(c: Catatan, d: Data): String {
+        val apa = (c.nama.ifBlank { d.namaKategori(c.kategori) ?: "Transfer" }) + if (Nominal.tutup) "" else " ${rp(c.sen)}"
+        return tr("$apa tercatat", "$apa added")
+    }
 
     private fun nomor(id: Long) = 1000 + (id % 1_000_000).toInt()
 

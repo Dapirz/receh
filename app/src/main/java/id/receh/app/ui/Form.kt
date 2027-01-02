@@ -107,6 +107,9 @@ import id.receh.app.R
 import id.receh.app.Vm
 import id.receh.app.pecah
 import id.receh.app.rp
+import id.receh.app.ribu
+import id.receh.app.rpAsli
+import id.receh.app.serupa
 import id.receh.app.saran
 import id.receh.app.teks
 import kotlin.math.abs
@@ -219,9 +222,9 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         T(if (titip > 0) tr("Teman", "Friends") else tr("Talangan", "Lent"), teks(sempit(15, 16.dp), warna = W.Redup), Modifier.width(98.dp), 1)
                         val bagian = f.total - f.milik
                         val asal = if (titip == 0L) "" else if (titip == bagian) tr(" dari titipan", " from deposit") else tr(" (${rp(titip)} dari titipan)", " (${rp(titip)} from deposit)")
-                        val siapa = "${f.teman.joinToString { it.orang }} ${rp(bagian)}$asal"
+                        val siapa = "${f.teman.joinToString { it.orang }} ${rpAsli(bagian)}$asal"
                         T(
-                            if (f.milik < 0) tr("Bagian teman melebihi jumlahnya", "Friends' share is more than the total") else tr("$siapa, bagianmu ${rp(f.milik)}", "$siapa, your share ${rp(f.milik)}"),
+                            if (f.milik < 0) tr("Bagian teman melebihi jumlahnya", "Friends' share is more than the total") else tr("$siapa, bagianmu ${rpAsli(f.milik)}", "$siapa, your share ${rpAsli(f.milik)}"),
                             teks(sempit(14, 15.dp), warna = if (f.milik < 0) W.Minus else W.Tinta), Modifier.weight(1f), 2,
                         )
                     }
@@ -244,6 +247,12 @@ fun Form(vm: Vm, b: Buku, f: Isian) {
                         }
                     },
                 ) { ubah(f.copy(ket = it, langkah = Langkah.Ket)) }
+                // dari nama yang tersimpan, jadi tidak berubah-ubah selagi diketik
+                val lama = if (f.id != 0L && f.cepat == null) remember(b, f.id) { b.catatan.firstOrNull { it.id == f.id } } else null
+                val kali = remember(b, lama) { lama?.let { b.serupa(it.nama, it.jenis).size } ?: 0 }
+                if (lama != null && kali > 1) Isi(tr("Riwayat", "History"), tr("${ribu(kali)} kali dicatat", "Recorded ${ribu(kali)} times"), false, ekor = { Ik(R.drawable.ic_caret_right, W.Redup, 18.dp) }) {
+                    fokus.clearFocus(); vm.lembar = Lembar.Serupa(lama.nama, lama.jenis)
+                }
             }
             // di luar yang digulir, supaya selalu kelihatan
             Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(9.dp)) {
@@ -302,7 +311,7 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
     val lembar = remember(f.total) { pecah(f.total) }
     BoxWithConstraints(
         m.fillMaxWidth().garisBawah(if (f.langkah == Langkah.Jumlah) W.Terang else Color.Transparent, 1.5.dp)
-            .clickable(onClickLabel = tr("Ubah jumlah", "Edit amount"), onClick = klik).semantics { contentDescription = tr("Jumlah ${rp(f.total)}", "Amount ${rp(f.total)}") },
+            .clickable(onClickLabel = tr("Ubah jumlah", "Edit amount"), onClick = klik).semantics { contentDescription = tr("Jumlah ${rpAsli(f.total)}", "Amount ${rpAsli(f.total)}") },
         Alignment.BottomCenter,
     ) {
         val n = lembar.size
@@ -335,7 +344,7 @@ private fun Jumlah(f: Isian, m: Modifier, klik: () -> Unit) {
         androidx.compose.foundation.text.BasicText(
             buildAnnotatedString {
                 withStyle(SpanStyle(W.Redup, fontSize = 20.sp)) { append("Rp ") }
-                append(rp(f.total))
+                append(rpAsli(f.total))
             },
             Modifier.fillMaxWidth().padding(bottom = 8.dp), gaya, maxLines = 1,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(20.sp, 44.sp),

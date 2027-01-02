@@ -83,6 +83,25 @@ private fun Kepala(vm: Vm, s: String) = Row(Modifier.fillMaxWidth(), Arrangement
 @Composable
 private fun Penjelasan(s: String) = T(s, teks(warna = W.Redup))
 
+/** Seberapa sering dan berapa biasanya, tanpa harus mencari sendiri. */
+@Composable
+private fun IsiSerupa(vm: Vm, b: Buku, l: Lembar.Serupa) {
+    val isi = remember(b, l) { b.serupa(l.nama, l.jenis) }
+    if (isi.isEmpty()) return Penjelasan(tr("Belum ada catatan.", "No entries yet."))
+    val bulanIni = isi.filter { YearMonth.from(it.tgl) == YearMonth.from(vm.hariIni) }
+    val semua = isi.sumOf { it.sen }
+    fun kali(n: Int) = tr("${ribu(n)} kali", "${ribu(n)}x")
+    listOf(
+        tr("Bulan ini", "This month") to if (bulanIni.isEmpty()) tr("Belum ada", "None yet") else "${kali(bulanIni.size)}, ${rp(bulanIni.sumOf { it.sen })}",
+        tr("Sejak awal", "All time") to "${kali(isi.size)}, ${rp(semua)}",
+        tr("Rata-rata sekali", "Average each time") to rp(semua / isi.size / 100 * 100),
+    ).forEach { (k, v) -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).garisBawah(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(k, m = Modifier.weight(1f)); T(v, angka(), baris = 1) } }
+    T(tr("Terakhir dicatat", "Most recent"), teks(15.sp, 600), Modifier.padding(top = 20.dp))
+    isi.take(5).forEach {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).garisBawah(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(it.tgl.teks(vm.hariIni), m = Modifier.weight(1f), baris = 1); T(rp(it.sen), angka(15.sp, 500), baris = 1) }
+    }
+}
+
 @Composable
 fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
     val tombol = Modifier.padding(top = 14.dp).fillMaxWidth()
@@ -388,6 +407,7 @@ fun IsiLembar(vm: Vm, b: Buku, l: Lembar) = Column(Modifier.fillMaxWidth()) {
                 Tombol(tr("Ganti dan pulihkan", "Replace and restore"), Modifier.weight(1f)) { vm.pulihkan(l.isi) }
             }
         }
+        is Lembar.Serupa -> { Kepala(vm, l.nama); IsiSerupa(vm, b, l) }
         is Lembar.AturPin -> { Kepala(vm, if (l.lepas) tr("Matikan kunci", "Turn off lock") else if (vm.pakaiKunci) tr("Ganti PIN", "Change PIN") else tr("Pasang PIN", "Set a PIN")); IsiAturPin(vm, l.lepas) }
         Lembar.PilihTag -> { Kepala(vm, "Tag"); IsiPilihTag(vm, b) }
         Lembar.DaftarTag -> { Kepala(vm, tr("Atur tag", "Manage tags")); IsiDaftarTag(vm, b) }

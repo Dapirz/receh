@@ -234,6 +234,9 @@ fun perSub(b: Buku, isi: List<Catatan>): List<BagianSub> =
 
 fun persen(sen: Long, dari: Long) = if (dari == 0L) 0 else (sen * 100.0 / dari).roundToInt()
 
+/** Yang ada isinya tapi kurang dari setengah persen tidak ditulis 0%. */
+fun teksPersen(sen: Long, dari: Long) = persen(sen, dari).let { if (it == 0 && sen > 0) "<1%" else "$it%" }
+
 fun List<Catatan>.jumlah(j: Jenis) = sumOf { if (it.jenis == j) it.sen else 0L }
 
 /**
@@ -251,6 +254,13 @@ fun saran(catatan: List<Catatan>, jenis: Jenis, ketikan: String, maks: Int = 5):
         .sortedWith(compareByDescending<Map.Entry<String, List<Catatan>>> { it.key == q }.thenByDescending { it.key.startsWith(q) }.thenByDescending { it.value.size })
         .take(maks)
         .map { it.value.first() }
+}
+
+/** Catatan sejenis dengan nama yang sama, dari yang terbaru. Kosong untuk transfer dan yang tidak bernama. */
+fun Buku.serupa(nama: String, jenis: Jenis): List<Catatan> {
+    val n = nama.trim()
+    if (n.isEmpty() || (jenis != Jenis.Masuk && jenis != Jenis.Keluar)) return emptyList()
+    return catatan.filter { it.jenis == jenis && it.nama.trim().equals(n, true) }.sortedWith(compareByDescending<Catatan> { it.tgl }.thenByDescending { it.id })
 }
 
 class RingkasanBulan(val rata: Long, val hariLibur: Int)
@@ -302,18 +312,16 @@ fun pecah(sen: Long, maks: Int = 11): List<Int> {
     return hasil
 }
 
-/** 1500050 menjadi "15.000,50"; tanpa koma kalau sennya nol. */
-fun rp(sen: Long): String {
+/** 1500050 menjadi "15.000,50"; tanpa koma kalau sennya nol. Untuk layar pakai [rp], ini hanya untuk angka yang sedang diketik. */
+fun rpAsli(sen: Long): String {
     val a = Math.abs(sen)
     val utuh = (a / 100).toString().reversed().chunked(3).joinToString(".").reversed()
     val pecahan = if (a % 100 == 0L) "" else "," + (a % 100).toString().padStart(2, '0')
     return (if (sen < 0) "-" else "") + utuh + pecahan
 }
 
-fun ribu(n: Int) = rp(n * 100L)
-
-/** Angka dalam ribuan untuk ruang sempit. */
-fun ribuan(sen: Long): String = rp((sen + 50_000) / 100_000 * 100)
+/** Banyaknya sesuatu, bukan uang. */
+fun ribu(n: Int) = rpAsli(n * 100L)
 
 private val HARI = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 private val BULAN = listOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")

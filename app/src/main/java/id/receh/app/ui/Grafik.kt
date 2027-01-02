@@ -115,7 +115,7 @@ private fun Gelombang(g: SaldoHarian, hari: Int, pilihan: Int, hariIni: LocalDat
     val tepi = W.Garis
     val dasar = W.Dasar
     val tinta = W.Tinta
-    val uraian = remember(g, titik, hariIni, Bahasa.en) {
+    val uraian = remember(g, titik, hariIni, Bahasa.en, Nominal.tutup) {
         // dari saldonya sendiri, bukan [atas] dan [bawah] yang selalu memuat nol
         val (tinggi, rendah) = rp(titik.maxOf { g.sen[it] }) to rp(titik.minOf { g.sen[it] })
         tr("Saldo dari ${g.tgl(awal).teks(hariIni)} sampai hari ini. Tertinggi $tinggi, terendah $rendah", "Balance from ${g.tgl(awal).teks(hariIni)} to today. Highest $tinggi, lowest $rendah")

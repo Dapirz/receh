@@ -290,7 +290,8 @@ private fun LembarBawah(vm: Vm, b: Buku) {
     // isi terakhir tetap digambar selama animasi menutup
     var terakhir by remember { mutableStateOf(l) }
     if (l != null) terakhir = l
-    BackHandler(l != null) { vm.lembar = null }
+    // dipasang saat lembarnya muncul, karena tombol Kembali jatuh ke yang terakhir dipasang. Kalau lebih dulu dari form, yang tertutup malah form-nya
+    if (l != null) BackHandler { vm.lembar = null }
     AnimatedVisibility(l != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(if (W.tema.cerah) .5f else .72f)).clickable(interactionSource = null, indication = null) { vm.lembar = null })
     }

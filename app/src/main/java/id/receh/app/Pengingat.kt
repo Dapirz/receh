@@ -65,6 +65,7 @@ object Pengingat {
 class TerimaAlarm : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         Bahasa.muat(ctx)
+        Nominal.muat(ctx)
         Pengingat.jadwalkan(ctx)
         val tunggu = goAsync()
         Thread {

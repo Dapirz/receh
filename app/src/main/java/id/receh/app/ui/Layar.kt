@@ -117,7 +117,7 @@ internal fun ArtiWarna() = FlowRow(Modifier.padding(top = 6.dp), Arrangement.spa
 }
 
 @Composable
-internal fun BarisKelompok(isi: Kelompok, maks: Long, m: Modifier = Modifier, klik: () -> Unit) {
+internal fun BarisKelompok(isi: Kelompok, maks: Long, semua: Long, m: Modifier = Modifier, klik: () -> Unit) {
     val (k, n, jumlah, pita) = isi
     val lebar by animateFloatAsState((jumlah.toFloat() / maks).coerceIn(.03f, 1f), tween(420, easing = Halus), label = "lebar")
     Row(
@@ -129,7 +129,7 @@ internal fun BarisKelompok(isi: Kelompok, maks: Long, m: Modifier = Modifier, kl
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     T(k.nama, teks(15.sp, 600), Modifier.weight(1f, false), 1)
-                    T(tr("$n kali", "${n}x"), teks(13.sp, warna = W.Redup), baris = 1)
+                    T(tr("$n kali", "${n}x") + ", ${teksPersen(jumlah, semua)}", teks(13.sp, warna = W.Redup), baris = 1)
                 }
                 T(rp(jumlah), angka(), baris = 1)
             }
@@ -169,7 +169,7 @@ private fun RingkasanStatistik(vm: Vm, b: Buku, daftar: LazyListState) {
             )
             T("Rp ${rp(semua)} ${vm.sebutWaktu()}", teks(warna = W.Redup), Modifier.padding(top = 6.dp))
         }
-        items(kelompok, key = { it.kategori.id }) { k -> BarisKelompok(k, maks, Modifier.animateItem()) { vm.rincian = Rinci.Kategori(k.kategori.id) } }
+        items(kelompok, key = { it.kategori.id }) { k -> BarisKelompok(k, maks, semua, Modifier.animateItem()) { vm.rincian = Rinci.Kategori(k.kategori.id) } }
         item("bawah") {
           Column(Modifier.animateItem()) {
             if (isi.isNotEmpty()) {
@@ -243,7 +243,7 @@ private fun BarisSub(nama: String, isi: List<Catatan>, total: Long, dipilih: Boo
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 T(nama, teks(15.sp, if (dipilih) 700 else 500), Modifier.weight(1f, false), 1)
-                T("${persen(jumlah, total)}%", teks(13.sp, warna = W.Redup), baris = 1)
+                T(teksPersen(jumlah, total), teks(13.sp, warna = W.Redup), baris = 1)
             }
             T(rp(jumlah), angka(15.sp), baris = 1)
         }
@@ -308,9 +308,13 @@ private fun DaftarDompet(vm: Vm, b: Buku, daftar: LazyListState) = LazyColumn(Mo
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             T(tr("Saldo", "Balance"), teks(18.sp, 600), Modifier.weight(1f), 1)
             TombolIkon(R.drawable.ic_trend_up, tr("Perjalanan saldo", "Balance trend")) { vm.rincian = Rinci.Saldo }
+            val tutup = Nominal.tutup
+            TombolIkon(if (tutup) R.drawable.ic_eye_slash else R.drawable.ic_eye, if (tutup) tr("Tampilkan nominal", "Show amounts") else tr("Sembunyikan nominal", "Hide amounts")) { vm.sembunyikanNominal(!tutup) }
             TombolAkun(vm, b)
         }
-        Besar(total, Modifier.padding(top = 14.dp), warna = if (total < 0) W.Minus else W.Tinta)
+        val dari = remember(b.akun.id, total) { vm.saldoTerlihat[b.akun.id] }
+        LaunchedEffect(b.akun.id, total) { vm.saldoTerlihat[b.akun.id] = total }
+        BesarBergulir(total, dari, Modifier.padding(top = 14.dp), if (total < 0) W.Minus else W.Tinta)
         T(tr("uang ${b.akun.nama} sekarang", "in ${b.akun.nama} now"), teks(warna = W.Redup), Modifier.padding(top = 4.dp))
         if (b.totalTitip > 0) T(tr("${rp(total - b.totalTitip)} uangmu, ${rp(b.totalTitip)} titipan", "${rp(total - b.totalTitip)} yours, ${rp(b.totalTitip)} held for others"), teks(tebal = 500), Modifier.padding(top = 4.dp))
         b.dompetAktif.firstOrNull { (b.saldo[it.id] ?: 0) < 0 }?.let {

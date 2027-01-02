@@ -19,6 +19,7 @@
 | `Kunci.kt` | PIN aplikasi: menyimpan, memeriksa, dan jeda setelah salah berkali-kali |
 | `Foto.kt` | Mengecilkan foto sebelum disimpan |
 | `Bahasa.kt` | Pilihan bahasa (bawaannya ikut HP), `tr("teks", "text")` untuk semua teks di layar |
+| `Nominal.kt` | Sembunyikan nominal. `rp()` dan `ribuan()` menyamarkan sendiri, `rpAsli()` hanya untuk angka yang sedang diketik, `ribu()` untuk banyaknya sesuatu. Di dalam `remember`, `Nominal.tutup` harus ikut jadi kunci |
 | `Vm.kt` | Keadaan aplikasi, isian form, simpan dan urungkan |
 | `ui/` | Layar, form, lembar bawah, tema |
 | `ui/Kunci.kt` | Layar kunci, lembar atur PIN, dan sidik jari atau wajah |

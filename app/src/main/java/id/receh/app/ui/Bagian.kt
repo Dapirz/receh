@@ -35,7 +35,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +73,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -73,6 +85,7 @@ import id.receh.app.tr
 import id.receh.app.Buku
 import id.receh.app.Catatan
 import id.receh.app.Jenis
+import id.receh.app.Nominal
 import id.receh.app.R
 import id.receh.app.rp
 import kotlin.math.PI
@@ -94,15 +107,52 @@ fun sempit(ukuran: Int, maks: Dp) = with(LocalDensity.current) { if (ukuran.sp.t
 @Composable
 fun jendela() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { DpSize(it.width.toDp(), it.height.toDp()) } }
 
+private const val AWALAN = "Rp "
+
+private fun tulisan(sen: Long, ukuran: Int = 44) = buildAnnotatedString {
+    withStyle(SpanStyle(W.Redup, fontSize = (ukuran * .45f).sp)) { append(AWALAN) }
+    // titiknya diturunkan supaya sejajar dengan "Rp" yang lebih kecil
+    if (Nominal.tutup) withStyle(SpanStyle(baselineShift = BaselineShift(-.2f))) { append(rp(sen)) } else append(rp(sen))
+}
+
 /** Angka besar yang mengecil sendiri kalau tidak muat. */
 @Composable
-fun Besar(sen: Long, m: Modifier = Modifier, ukuran: Int = 44, warna: Color = W.Tinta) = BasicText(
-    buildAnnotatedString {
-        withStyle(SpanStyle(W.Redup, fontSize = (ukuran * .45f).sp)) { append("Rp ") }
-        append(rp(sen))
-    },
-    m, angka(ukuran.sp, 700, warna), maxLines = 1, autoSize = TextAutoSize.StepBased(18.sp, ukuran.sp),
+fun Besar(sen: Long, m: Modifier = Modifier, ukuran: Int = 44, warna: Color = W.Tinta, tertata: (TextLayoutResult) -> Unit = {}) = BasicText(
+    tulisan(sen, ukuran), m, angka(ukuran.sp, 700, warna), onTextLayout = tertata, maxLines = 1, autoSize = TextAutoSize.StepBased(18.sp, ukuran.sp),
 )
+
+/**
+ * [Besar] yang angkanya bergulir dari [dari], hanya di angka yang berubah. Teks aslinya selalu sudah yang baru,
+ * yang bergulir cuma gambarnya, jadi tidak ada yang perlu ditunggu. Diam kalau animasi HP dimatikan.
+ */
+@Composable
+fun BesarBergulir(sen: Long, dari: Long?, m: Modifier = Modifier, warna: Color = W.Tinta) {
+    val jalan = remember(sen, dari) { Animatable(if (dari == null || dari == sen) 1f else 0f) }
+    LaunchedEffect(jalan) { jalan.animateTo(1f, tween(300, 120, Halus)) }
+    val ukur = rememberTextMeasurer()
+    var tata by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val tutup = Nominal.tutup
+    Besar(sen, m.drawWithContent {
+        val baru = tata
+        val p = jalan.value
+        if (p >= 1f || dari == null || tutup || baru == null) return@drawWithContent drawContent()
+        val a = tulisan(dari)
+        val b = baru.layoutInput.text
+        val lama = ukur.measure(a, baru.layoutInput.style, maxLines = 1, softWrap = false)
+        val arah = if (sen > dari) 1 else -1
+        // dicocokkan dari belakang, supaya satuan bertemu satuan
+        b.indices.forEach { i ->
+            val k = baru.getBoundingBox(i)
+            val j = i - b.length + a.length
+            val c = if (j >= AWALAN.length) a[j] else null
+            clipRect(k.left, k.top, k.right, k.bottom) {
+                if (i < AWALAN.length || c == b[i]) return@clipRect drawText(baru)
+                translate(0f, arah * (1 - p) * k.height) { drawText(baru) }
+                if (c != null) { val l = lama.getBoundingBox(j); translate(k.left - l.left, k.top - l.top - arah * p * k.height) { drawText(lama) } }
+            }
+        }
+    }, warna = warna) { tata = it }
+}
 
 @Composable
 fun Ik(@DrawableRes id: Int, warna: Color = W.Tinta, ukuran: Dp = 22.dp, label: String? = null) =
@@ -276,9 +326,9 @@ private fun Tanda(b: Buku, c: Catatan, warna: Color) {
 private fun jumlah(c: Catatan) = if (c.jenis == Jenis.Masuk) plus(c.sen) else AnnotatedString(rp(c.sen))
 
 /** Jumlah dengan tanda plus. Plus di huruf Anybody terlalu kecil, jadi dipinjam dari Onest. */
-fun plus(sen: Long) = buildAnnotatedString {
+fun plus(sen: Long, tulis: (Long) -> String = ::rp) = buildAnnotatedString {
     if (sen > 0) withStyle(SpanStyle(fontFamily = Onest)) { append("+") }
-    append(rp(sen))
+    append(tulis(sen))
 }
 
 /** Baris catatan biasa. Garis kiri memakai warna lembaran sesuai besarnya. */

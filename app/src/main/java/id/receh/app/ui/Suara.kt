@@ -105,7 +105,7 @@ fun IsiCepat(vm: Vm, b: Buku) {
                         teks(13.sp, warna = if (kurang) W.Minus else W.Redup), baris = 1,
                     )
                 }
-                if (f.total > 0) T(if (f.jenis == Jenis.Masuk) plus(f.total) else androidx.compose.ui.text.AnnotatedString(rp(f.total)), angka(16.sp, 500, if (f.jenis == Jenis.Masuk) W.Masuk else W.Tinta), baris = 1)
+                if (f.total > 0) T(if (f.jenis == Jenis.Masuk) plus(f.total, ::rpAsli) else androidx.compose.ui.text.AnnotatedString(rpAsli(f.total)), angka(16.sp, 500, if (f.jenis == Jenis.Masuk) W.Masuk else W.Tinta), baris = 1)
                 else T(tr("Isi jumlah", "Set amount"), teks(13.sp, warna = W.Minus), baris = 1)
                 TombolIkon(R.drawable.ic_x, tr("Buang ${f.nama}", "Remove ${f.nama}")) { vm.buangCepat(i) }
             }

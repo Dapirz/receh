@@ -52,11 +52,11 @@ fun IsiTeman(vm: Vm, b: Buku) {
         vm.isian = f.copy(teman = if (lama == null) f.teman + BagianTeman(n, sen) else f.teman.map { if (it === lama) it.copy(sen = it.sen + sen) else it }).let { if (it.id == 0L) it.lanjut() else it }
         vm.lembar = null
     }
-    T(tr("Kamu bayar ${rp(f.total)}. Bagian teman tidak dihitung sebagai pengeluaranmu.", "You paid ${rp(f.total)}. A friend's share doesn't count as your spending."), teks(warna = W.Redup))
+    T(tr("Kamu bayar ${rpAsli(f.total)}. Bagian teman tidak dihitung sebagai pengeluaranmu.", "You paid ${rpAsli(f.total)}. A friend's share doesn't count as your spending."), teks(warna = W.Redup))
     f.teman.forEach { t ->
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).garisBawah(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) { T(t.orang, teks(15.sp, 500), baris = 1); KetTitip(b, t.orang, t.sen, 0.dp) }
-            T(rp(t.sen), angka(), baris = 1)
+            T(rpAsli(t.sen), angka(), baris = 1)
             TombolIkon(R.drawable.ic_x, tr("Hapus ${t.orang}", "Remove ${t.orang}")) { vm.isian = f.copy(teman = f.teman - t) }
         }
     }
@@ -74,7 +74,7 @@ fun IsiTeman(vm: Vm, b: Buku) {
     }
     // kalau namanya sudah ada di atas, jumlahnya akan digabung
     if (sen <= f.milik) KetTitip(b, orang, sen + (f.teman.firstOrNull { it.orang.equals(orang.trim(), true) }?.sen ?: 0), 8.dp)
-    if (sen > f.milik) T(tr("Paling banyak ${rp(f.milik)}", "At most ${rp(f.milik)}"), teks(13.sp, warna = W.Minus), Modifier.padding(top = 8.dp))
+    if (sen > f.milik) T(tr("Paling banyak ${rpAsli(f.milik)}", "At most ${rpAsli(f.milik)}"), teks(13.sp, warna = W.Minus), Modifier.padding(top = 8.dp))
     if (sen == f.milik && f.adaFoto) fotoHilang()
     Tombol(tr("Tambah", "Add"), tombol, aktif = bisa) { tambah() }
 }

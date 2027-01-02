@@ -224,7 +224,7 @@ fun ColumnScope.IsiCari(vm: Vm, b: Buku, awal: Cari) {
     Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp)) {
         val waktu = periode.firstOrNull { it.second == c.dari to c.sampai }?.first
             ?: if (c.dari == null && c.sampai == null) tr("Periode", "Period") else tr("${c.dari?.teks(kini) ?: "Awal"} sampai ${c.sampai?.teks(kini) ?: "hari ini"}", "${c.dari?.teks(kini) ?: "Start"} to ${c.sampai?.teks(kini) ?: "today"}")
-        val harga = if (c.min == null && c.maks == null) tr("Jumlah", "Amount") else if (c.maks == null) tr("Dari ${rp(c.min!!)}", "From ${rp(c.min!!)}") else if (c.min == null) tr("Sampai ${rp(c.maks!!)}", "Up to ${rp(c.maks!!)}") else tr("${rp(c.min!!)} sampai ${rp(c.maks!!)}", "${rp(c.min!!)} to ${rp(c.maks!!)}")
+        val harga = if (c.min == null && c.maks == null) tr("Jumlah", "Amount") else if (c.maks == null) tr("Dari ${rpAsli(c.min!!)}", "From ${rpAsli(c.min!!)}") else if (c.min == null) tr("Sampai ${rpAsli(c.maks!!)}", "Up to ${rpAsli(c.maks!!)}") else tr("${rpAsli(c.min!!)} sampai ${rpAsli(c.maks!!)}", "${rpAsli(c.min!!)} to ${rpAsli(c.maks!!)}")
         listOf(
             waktu to (c.dari != null || c.sampai != null), b.dompet.filter { it.id in c.dompet }.joinToString(", ") { it.nama }.ifEmpty { tr("Dompet", "Wallet") } to c.dompet.isNotEmpty(),
             b.kategori.filter { it.id in c.kategori }.joinToString(", ") { it.nama }.ifEmpty { tr("Kategori", "Category") } to c.kategori.isNotEmpty(), harga to (c.min != null || c.maks != null),

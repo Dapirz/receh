@@ -146,6 +146,8 @@ sealed interface Lembar {
     data class Cari(val awal: id.receh.app.Cari = id.receh.app.Cari()) : Lembar
     data object Filter : Lembar
     data object PilihPola : Lembar
+    /** Riwayat catatan dengan nama yang sama. */
+    data class Serupa(val nama: String, val jenis: Jenis) : Lembar
     data object DaftarUlang : Lembar
     data class AturUlang(val aturan: Ulang) : Lembar
     data object PilihFoto : Lembar
@@ -259,6 +261,7 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
 
     init {
         Bahasa.muat(app)
+        Nominal.muat(app)
         data = Data(app)
         W.tema = setelan.getString("tema", null).let { n -> if (n == WarnaSendiri.NAMA) warnaSendiri.hari(hariIni).tema() else Tema.bawaan.firstOrNull { it.nama == n } ?: Tema.Hitam }
         Pengingat.jadwalkan(app)
@@ -301,6 +304,11 @@ class Vm(app: Application, simpanan: SavedStateHandle) : AndroidViewModel(app) {
         kaca = k
         setelan.edit().putString("gaya_kaca", k.name).apply()
     }
+
+    fun sembunyikanNominal(ya: Boolean) = Nominal.pilih(getApplication(), ya)
+
+    /** Saldo yang terakhir dilihat di tiap akun, supaya angkanya bergulir dari sana. */
+    val saldoTerlihat = HashMap<Long, Long>()
 
     fun pilihTema(t: Tema) {
         W.tema = t

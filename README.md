@@ -83,6 +83,8 @@ The lock covers Receh's screen only, so backup files can still be opened. Forgot
 - **Up to five accounts**, each with its own entries, wallets and balance.
 - **Subcategories** when you want more detail, like Drinks under Food. They're optional, and Stats shows the split.
 - **Balance trend**: your balance day by day, and which months you saved or overspent.
+- **Hide amounts** with the eye icon in Balance. It covers every screen and notification, and an amount only shows when you open its entry.
+- **Similar entries**: open an entry to see how often you record the same thing and what it usually costs.
 - **Search and filter** by wallet, category, tag, period or amount.
 - **Calculator** in the entry form, to add, subtract, multiply and divide.
 - **Photos** of receipts, stored with the entry and included in backups.

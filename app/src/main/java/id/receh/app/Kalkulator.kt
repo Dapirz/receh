@@ -60,7 +60,7 @@ data class Kalkulator(val rumus: String = "", val selesai: Boolean = false) : ja
     /** Rumus untuk dibaca: "5.000 + 12.000 × 1,1". */
     val tampil get() = buildString {
         var n = ""
-        fun tulis() { if (n.isNotEmpty()) append(rp(n.substringBefore('.').toLong() * 100)).append(if ('.' in n) "," + n.substringAfter('.') else ""); n = "" }
+        fun tulis() { if (n.isNotEmpty()) append(rpAsli(n.substringBefore('.').toLong() * 100)).append(if ('.' in n) "," + n.substringAfter('.') else ""); n = "" }
         rumus.forEach { if (it in TANDA) { tulis(); append(" $it ") } else n += it }
         tulis()
     }.trim()

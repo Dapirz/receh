@@ -82,6 +82,8 @@ Yang dikunci hanya layar Receh, jadi file cadangan tetap bisa dibuka. Lupa PIN? 
 - **Catatan berulang** untuk kos, langganan, dan apa pun yang datang lagi.
 - **Sampai lima akun**, masing-masing dengan catatan, dompet, dan saldo sendiri.
 - **Subkategori** kalau perlu lebih rinci, misalnya Minuman di Makan. Boleh dikosongkan, dan pembagiannya ada di Statistik.
+- **Sembunyikan nominal** dengan ikon mata di Saldo, berlaku di semua layar dan notifikasi. Jumlahnya baru kelihatan kalau catatannya dibuka.
+- **Riwayat serupa**: buka satu catatan untuk melihat seberapa sering kamu mencatat hal yang sama dan rata-ratanya.
 - **Perjalanan saldo**: grafik saldo tiap hari, dan bulan mana yang tersisa atau tekor.
 - **Cari dan filter** menurut dompet, kategori, tag, waktu, atau jumlah.
 - **Kalkulator** di form catatan, untuk tambah, kurang, kali, dan bagi.
